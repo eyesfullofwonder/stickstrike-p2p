@@ -1,0 +1,13 @@
+{
+  "name": "stickstrike-signal",
+  "private": true,
+  "type": "module",
+  "allowScripts": ["esbuild", "workerd"],
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

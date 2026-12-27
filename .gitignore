@@ -1,0 +1,37 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+src-tauri/target/
+
+# Cloudflare Worker local state & secrets
+cf-signal/node_modules/
+cf-signal/.wrangler/
+cf-signal/.dev.vars
+
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Archives, traces & unused backups
+*.zip
+*.gz
+Trace-*.json*
+_archive_unused/
+
+# Local drafts, test pages & non-build assets
+discord_assets/
+generated-sfx-emotes/
+generated-sfx-pickup/
+scripts/
+karakter_test.html
+stick-strike-silahlar.html
+stick-strike-yeni-silahlar.md
+start-vite.bat
+
+# Legacy / misc
+.firebase/
+legacy-ref/
+*.log
+.DS_Store
+Thumbs.db

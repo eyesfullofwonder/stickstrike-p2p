@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default capability for Stick Strike desktop window","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-set-fullscreen","core:window:allow-set-cursor-grab"]}}
