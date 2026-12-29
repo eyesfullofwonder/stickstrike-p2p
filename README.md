@@ -36,11 +36,11 @@ Open `http://localhost:5173` in your browser.
 | `npm run tauri:dev` | Run the Tauri desktop app in dev mode |
 | `npm run tauri:build` | Build the Windows NSIS installer (`src-tauri/target/release/bundle/nsis/`) |
 
-## Code Signing & Security
-
-Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+## Security
 
 All official Windows binaries are built from this repository using GitHub Actions. No secrets, API keys, or local `.env` files are stored in the repository; Cloudflare Worker credentials (`TURN_KEY_ID`, `TURN_API_TOKEN`) are injected only in the Worker runtime environment.
+
+> Note: Windows installers are currently unsigned (SmartScreen may show a warning on first launch). You can inspect the source or build locally with `npm run tauri:build`. Auto-updates are cryptographically signed using the Tauri updater key.
 
 See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
