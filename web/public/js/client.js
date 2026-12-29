@@ -164,7 +164,7 @@ if (_getTauriInvoke()) {
         details = "Training Sandbox";
         status = "Practicing";
         imageKey = "mode_training";
-      } else if (gameState.stageId === "warmup_arena") {
+      } else if (gameState.stageId === "warmup_arena" || (gameState.mode && gameState.mode.type === "training")) {
         details = "Warmup Arena";
         status = `${aliveCount}/${maxP} Players`;
         imageKey = "mode_warmup";
@@ -694,6 +694,11 @@ function initLeaveButton() {
     lobbyLb._hasL = true;
   }
   window.leaveRoomInstantly = () => {
+    const returnToEditor = !!window._isEditorTest;
+    window._isEditorTest = false;
+    const edBackBtn = document.getElementById("editorTestBackBtn");
+    if (edBackBtn) edBackBtn.classList.add("hidden");
+    window._joiningRoom = false;
     releaseGamePointerLock();
     window.hideLeaveModal();
     try {
@@ -719,7 +724,7 @@ function initLeaveButton() {
       gameState.mode = null;
     }
     if (trainingPanel) trainingPanel.style.display = "none";
-    ["game-container", "hud-room-code", "room-lobby-overlay", "matchOverModal", "soloCoopModal", "team-scoreboard"].forEach((id) => {
+    ["game-container", "hud-room-code", "room-lobby-overlay", "matchOverModal", "soloCoopModal", "team-scoreboard", "dm-respawn-center", "dm-action-bar", "dm-weapon-modal", "dm-results-modal"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         el.classList.add("hidden");
@@ -734,6 +739,9 @@ function initLeaveButton() {
       }
     }
     toggleLeaveButton(false);
+    if (returnToEditor && typeof window.openMapEditor === "function") {
+      window.openMapEditor(null, true);
+    }
   };
   confirmBtns.forEach((btn) => {
     btn.onclick = () => {
@@ -788,10 +796,14 @@ function startPreviewLoop() {
   requestAnimationFrame(drawPreview);
 }
 if (lobby && typeof MutationObserver !== "undefined") {
+  let _wasLobbyHidden = lobby.classList.contains("hidden");
   new MutationObserver(() => {
-    if (!lobby.classList.contains("hidden")) {
+    const isHidden = lobby.classList.contains("hidden");
+    const becameVisible = _wasLobbyHidden && !isHidden;
+    _wasLobbyHidden = isHidden;
+    if (becameVisible) {
       startPreviewLoop();
-      if (typeof window._scheduleMenuDemo === "function") window._scheduleMenuDemo(0);
+      if (!window._joiningRoom && typeof window._scheduleMenuDemo === "function") window._scheduleMenuDemo(0);
     }
   }).observe(lobby, { attributes: true, attributeFilter: ["class"] });
 }
@@ -943,13 +955,23 @@ startPreviewLoop();
 let _menuDemoTimer = null;
 let _demoCamSwitchAt = 0;
 let _lastDemoKillCamAt = 0;
-window._stopMenuDemo = function () {
+window._stopMenuDemo = function (killSession = false) {
   if (_menuDemoTimer) { clearTimeout(_menuDemoTimer); _menuDemoTimer = null; }
-  if (!window._isMenuDemo) return;
+  const wasDemo = !!window._isMenuDemo;
   window._isMenuDemo = false;
   document.body.classList.remove("menu-demo-active");
   _finalKillCam = null;
   _localDeathCam = null;
+  if (typeof window._stopAnnouncerNow === "function") window._stopAnnouncerNow();
+  if (killSession && wasDemo) {
+    try {
+      if (socket && typeof socket.leaveSession === "function") socket.leaveSession();
+    } catch {}
+    if (gameContainer) {
+      gameContainer.classList.add("hidden");
+      gameContainer.style.display = "none";
+    }
+  }
 };
 window._scheduleMenuDemo = function (delayMs) {
   if (typeof window === "undefined") return;
@@ -957,7 +979,7 @@ window._scheduleMenuDemo = function (delayMs) {
   const wait = typeof delayMs === "number" ? delayMs : 150;
   const launch = () => {
     _menuDemoTimer = null;
-    if (!lobby || lobby.classList.contains("hidden") || window._isMenuDemo) return;
+    if (!lobby || lobby.classList.contains("hidden") || window._isMenuDemo || window._joiningRoom) return;
     const maps = ["forest_clearing", "snow_fort", "grenade_pit", "laser_lab", "saw_corridor", "desert_canyon", "sword_dojo", "shuriken_rooftops"];
     const mapId = maps[Math.floor(Math.random() * maps.length)];
     window._isMenuDemo = true;
@@ -1411,6 +1433,9 @@ function playSound(type, loop = false, sx, sy) {
   const isEmoteSfx = typeof type === "string" && type.startsWith("emote_");
   if (isEmoteSfx && activeEmoteSfx) return;
   const nowMs = performance.now();
+  if (typeof type === "string" && type.startsWith("ut_") && typeof gameState !== "undefined" && gameState.mode && gameState.mode.type === "deathmatch") {
+    return;
+  }
   if (!loop) {
     if (activeSoundCount >= MAX_CONCURRENT_SOUNDS) return;
     if (lastSoundPlayAt[type] && nowMs - lastSoundPlayAt[type] < (type === "bounce" ? 120 : SOUND_COOLDOWN_MS)) return;
@@ -1431,13 +1456,24 @@ function playSound(type, loop = false, sx, sy) {
     const isQuietSfx = type === "step" || type === "lava" || type === "thorns";
     let baseVol = isAmbientLoop ? ambientVolume * 0.45 : globalVolume * (type === "headshot" || type === "knife_stab" ? 1 : type === "bow_cast" ? 0.15 : type === "ninjastar_throw" ? 0.3 : isQuietSfx ? 0.3 : type === "menu_ui" ? 0.45 : 0.6);
     let panVal = 0;
-    if (!loop && typeof sx === "number" && typeof gameState !== "undefined" && gameState.mode && gameState.mode.type === "team" && typeof camX === "number") {
-      const halfVis = typeof VIEW_W === "number" ? VIEW_W * 0.44 : 700;
-      const dx = sx - camX;
-      if (Math.abs(dx) > halfVis) {
-        const over = Math.abs(dx) - halfVis;
-        panVal = Math.sign(dx) * Math.min(0.92, over / 650);
-        baseVol *= Math.max(0.18, 1 - over / 1700);
+    if (!loop && typeof sx === "number" && typeof gameState !== "undefined" && gameState.mode && typeof camX === "number") {
+      if (gameState.mode.type === "deathmatch") {
+        // Distance-based spatial attenuation & stereo panning across the whole 3400px DM arena (even on-screen!)
+        const ry = typeof sy === "number" && typeof camY === "number" ? (sy - camY) : 0;
+        const rx = sx - camX;
+        const dist = Math.hypot(rx, ry);
+        if (dist > 1450) return;
+        const falloff = dist <= 180 ? 1 : Math.max(0.06, Math.pow(1 - (dist - 180) / 1270, 1.75));
+        baseVol *= falloff;
+        panVal = Math.max(-0.92, Math.min(0.92, rx / 900));
+      } else if (gameState.mode.type === "team") {
+        const halfVis = typeof VIEW_W === "number" ? VIEW_W * 0.44 : 700;
+        const dx = sx - camX;
+        if (Math.abs(dx) > halfVis) {
+          const over = Math.abs(dx) - halfVis;
+          panVal = Math.sign(dx) * Math.min(0.92, over / 650);
+          baseVol *= Math.max(0.18, 1 - over / 1700);
+        }
       }
     }
     const sfxMult = typeof SOUND_GAIN[type] === "number" ? SOUND_GAIN[type] : 1;
@@ -1528,9 +1564,18 @@ function _pumpAnnouncer() {
     _announcerQueue.length = 0;
     return;
   }
+  if (typeof window !== "undefined" && window._isMenuDemo && !window._demoAudioEnabled) {
+    _announcerQueue.length = 0;
+    return;
+  }
   if (audioCtx.state === "suspended") audioCtx.resume();
   const type = _announcerQueue.shift();
   const playBuf = () => {
+    if (typeof window !== "undefined" && window._isMenuDemo && !window._demoAudioEnabled) {
+      _announcerPlaying = false;
+      _announcerQueue.length = 0;
+      return;
+    }
     const list = soundBuffers[type];
     if (!list || list.length === 0) {
       _announcerPlaying = false;
@@ -1545,7 +1590,9 @@ function _pumpAnnouncer() {
     gain.gain.value = Math.min(1, announcerVolume * 1.15);
     src.connect(gain);
     gain.connect(audioCtx.destination);
+    window._activeAnnouncerSrc = src;
     src.onended = () => {
+      if (window._activeAnnouncerSrc === src) window._activeAnnouncerSrc = null;
       _announcerPlaying = false;
       setTimeout(_pumpAnnouncer, 120);
     };
@@ -1565,7 +1612,16 @@ function _pumpAnnouncer() {
     }
   }
 }
+window._stopAnnouncerNow = function () {
+  _announcerQueue.length = 0;
+  if (window._activeAnnouncerSrc) {
+    try { window._activeAnnouncerSrc.stop(); } catch (_) {}
+    window._activeAnnouncerSrc = null;
+  }
+  _announcerPlaying = false;
+};
 function playAnnouncer(type) {
+  if (typeof window !== "undefined" && window._isMenuDemo && !window._demoAudioEnabled) return;
   if (!type || announcerVolume <= 0.001) return;
   if (_announcerQueue.length >= 2) _announcerQueue.shift();
   _announcerQueue.push(type);
@@ -1649,6 +1705,7 @@ socket.on("sfx", (data) => {
     return;
   }
   if (data.type.startsWith("ut_")) {
+    if (typeof gameState !== "undefined" && gameState.mode && gameState.mode.type === "deathmatch") return;
     playAnnouncer(data.type);
   } else {
     const sfxKey = data.type.startsWith("pickup_") && !SOUND_PATHS[data.type] ? "pickup" : data.type;
@@ -2447,10 +2504,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const mapSel = document.getElementById("hostMapSelect");
       const maxSel = document.getElementById("hostMaxPlayers");
       const timeSel = document.getElementById("hostTimeLimit");
-      const mapId = selectedMode === "team" && mapSel && mapSel.value ? mapSel.value : null;
+      const dmMapSel = document.getElementById("hostDmMapSelect");
+      const dmKillSel = document.getElementById("hostDmKillLimit");
+      const dmTimeSel = document.getElementById("hostDmTimeLimit");
+      const mapId = selectedMode === "team" && mapSel && mapSel.value
+        ? mapSel.value
+        : selectedMode === "deathmatch" && dmMapSel && dmMapSel.value
+          ? dmMapSel.value
+          : null;
       const opts = selectedMode === "team" ? {
         maxPlayers: maxSel ? parseInt(maxSel.value, 10) : 10,
         timeLimit: timeSel ? parseInt(timeSel.value, 10) : 180
+      } : selectedMode === "deathmatch" ? {
+        maxPlayers: 10,
+        dmKillLimit: dmKillSel ? parseInt(dmKillSel.value, 10) : 25,
+        timeLimit: dmTimeSel ? parseInt(dmTimeSel.value, 10) : 300
       } : { maxPlayers: 4, timeLimit: null };
       doJoinRoom(null, "", selectedMode || "ffa", mapId, true, opts);
     });
@@ -2499,7 +2567,44 @@ document.addEventListener("DOMContentLoaded", () => {
   const rematchBtn = document.getElementById("matchRematchBtn");
   if (rematchBtn) {
     rematchBtn.addEventListener("click", () => {
-      const modal = document.getElementById("matchOverModal");
+      if (data && data.mode === "deathmatch") {
+    ["dm-respawn-center", "dm-action-bar", "dm-weapon-modal"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
+    const resModal = document.getElementById("dm-results-modal");
+    const resTitle = document.getElementById("dmResTitle");
+    const resSub = document.getElementById("dmResSub");
+    const resBody = document.getElementById("dmResBody");
+    const resFoot = document.getElementById("dmResFoot");
+    if (resModal && resBody) {
+      const rows = Array.isArray(data.dmLeaderboard) ? data.dmLeaderboard : [];
+      if (resTitle) resTitle.textContent = rows[0] ? `\uD83C\uDFC6 ${String(rows[0].name || "WINNER").toUpperCase()} WINS!` : "DEATHMATCH COMPLETE";
+      if (resSub) resSub.textContent = rows[0] ? `${rows[0].kills} KILLS · FINAL STANDINGS` : "FINAL STANDINGS";
+      resBody.innerHTML = rows.map((r, idx) => {
+        const kd = r.deaths > 0 ? (r.kills / r.deaths).toFixed(2) : String(r.kills);
+        const cls = `${r.id === myId ? "is-me " : ""}${idx === 0 ? "rank-1" : ""}`.trim();
+        const medal = idx === 0 ? "\uD83E\uDD47" : idx === 1 ? "\uD83E\uDD48" : idx === 2 ? "\uD83E\uDD49" : `#${idx + 1}`;
+        return `<tr class="${cls}"><td>${medal}</td><td>${String(r.name || "Player").replace(/</g, "&lt;")}</td><td class="num">${r.kills}</td><td class="num">${r.deaths}</td><td class="num">${kd}</td></tr>`;
+      }).join("");
+      resModal.classList.remove("hidden");
+      let rem = Math.max(1, data.dmReturnSec || 10);
+      if (resFoot) resFoot.textContent = `RETURNING TO WARMUP IN ${rem}s...`;
+      if (window._dmResTimer) clearInterval(window._dmResTimer);
+      window._dmResTimer = setInterval(() => {
+        rem--;
+        if (rem <= 0) {
+          clearInterval(window._dmResTimer);
+          window._dmResTimer = null;
+          if (resFoot) resFoot.textContent = "LOADING WARMUP ARENA...";
+        } else if (resFoot) {
+          resFoot.textContent = `RETURNING TO WARMUP IN ${rem}s...`;
+        }
+      }, 1000);
+    }
+    return;
+  }
+  const modal = document.getElementById("matchOverModal");
       if (modal) modal.classList.add("hidden");
       socket.emit("rematch");
     });
@@ -2568,7 +2673,8 @@ function setGameMode(mode) {
   if (summaryEl) {
     const desc = {
       ffa: "FFA (Up to 4 players) \u2014 49 curated chaos maps, random weapons & events.",
-      team: "TEAM (5v5 \u00B7 Red vs Blue) \u2014 4 giant tactical arenas with crate drops & team scoring.",
+      team: "TEAM (5v5 \u00B7 Red vs Blue) \u2014 6 giant tactical arenas with crate drops & team scoring.",
+      deathmatch: "DEATHMATCH (Up to 10 players) \u2014 Timed respawn chaos, loadouts & streak upgrades.",
       training: "Solo sandbox with all 49 maps, weapons, classes, buffs & dummies."
     };
     summaryEl.textContent = desc[mode] || desc.ffa;
@@ -2576,6 +2682,10 @@ function setGameMode(mode) {
   const teamOpts = document.getElementById("hostTeamOptions");
   if (teamOpts) {
     teamOpts.classList.toggle("open", mode === "team");
+  }
+  const dmOpts = document.getElementById("hostDmOptions");
+  if (dmOpts) {
+    dmOpts.classList.toggle("open", mode === "deathmatch");
   }
   const maxSel = document.getElementById("hostMaxPlayers");
   if (maxSel) {
@@ -2611,6 +2721,7 @@ function showRoomError(msg) {
   setTimeout(() => roomErrorDiv.classList.add("hidden"), 3e3);
 }
 function doJoinRoom(roomId, password, mode, mapId, asHost, opts) {
+  window._joiningRoom = true;
   if (typeof window._stopMenuDemo === "function") window._stopMenuDemo();
   const playerName = getPlayerName();
   socket.emit("joinRoom", {
@@ -2626,9 +2737,26 @@ function doJoinRoom(roomId, password, mode, mapId, asHost, opts) {
     browserId,
     mapId: mapId || null,
     maxPlayers: opts && opts.maxPlayers || null,
-    timeLimit: opts && opts.timeLimit || null
+    timeLimit: opts && opts.timeLimit || null,
+    dmKillLimit: opts && opts.dmKillLimit || null,
+    customStage: opts && opts.customStage || null,
+    isEditorTest: !!(opts && opts.isEditorTest)
   });
 }
+window.playCustomMap = (mapData, opts = {}) => {
+  if (!window.CustomMaps) return;
+  const stage = window.CustomMaps.toEngineStage(mapData);
+  if (!stage) return;
+  if (typeof window.closeLobbyDrawer === "function") window.closeLobbyDrawer();
+  const mode = opts.mode || (mapData.mode === "team" ? "team" : mapData.mode === "deathmatch" ? "deathmatch" : "training");
+  doJoinRoom(null, "", mode, stage.id, true, {
+    customStage: stage,
+    isEditorTest: !!opts.isEditorTest,
+    maxPlayers: opts.maxPlayers || (mode === "team" || mode === "deathmatch" ? 10 : 4),
+    timeLimit: opts.timeLimit || (mode === "deathmatch" ? 300 : null),
+    dmKillLimit: opts.dmKillLimit || (mode === "deathmatch" ? 25 : null)
+  });
+};
 window.joinSpecificRoom = (roomId) => {
   if (!socket.connected) {
     showRoomError("Not connected!");
@@ -2656,6 +2784,9 @@ socket.on("joined", (data) => {
   }
   if (typeof window.__ssResetJoinBtn === "function") window.__ssResetJoinBtn();
   if (typeof window.closeLobbyDrawer === "function") window.closeLobbyDrawer();
+  window._isEditorTest = !!(data && data.isEditorTest);
+  const edBackBtn = document.getElementById("editorTestBackBtn");
+  if (edBackBtn) edBackBtn.classList.toggle("hidden", !window._isEditorTest);
   myId = data.playerId;
   const roomCode = (data.roomCode || data.roomId || "").toUpperCase();
   window.__ssRoomCode = roomCode;
@@ -2665,9 +2796,12 @@ socket.on("joined", (data) => {
   if (hudCodeWrap) {
     hudCodeWrap.classList.add("hidden");
   }
+  if (data.mode === "deathmatch" && window._dmSelectedWeapon && socket) {
+    socket.emit("setDmLoadout", window._dmSelectedWeapon);
+  }
   const roomOverlay = document.getElementById("room-lobby-overlay");
   if (roomOverlay) {
-    if (data.mode === "ffa" || data.mode === "training" || window._isEditorTest) {
+    if (data.mode === "ffa" || data.mode === "deathmatch" || data.mode === "training" || window._isEditorTest) {
       roomOverlay.classList.add("hidden");
     } else {
       roomOverlay.classList.remove("hidden");
@@ -2709,7 +2843,7 @@ socket.on("roomInfo", (info) => {
     if (tsbHide) tsbHide.classList.add("hidden");
     return;
   }
-  window._roomMaxPlayers = info.maxPlayers || (info.mode === "team" ? 10 : 8);
+  window._roomMaxPlayers = info.maxPlayers || ((info.mode === "team" || info.mode === "deathmatch") ? 10 : 8);
   window._roomMapList = Array.isArray(info.mapList) ? info.mapList : [];
   window._roomPlayers = Array.isArray(info.players) ? info.players : [];
   window._isRoomHost = info.ownerId === myId || (socket && info.ownerId === socket.id) || !!(window.__ssSocket && window.__ssSocket._role === "host");
@@ -3043,7 +3177,8 @@ socket.on("roomInfo", (info) => {
       socket.emit("returnToLobby");
     }
   }
-  const shouldEnterGame = info.mode === "ffa" || isPlayingState && hasEnoughPlayers && teamsReady;
+  const isWarmupLike = info.mode === "ffa" || info.mode === "deathmatch";
+  const shouldEnterGame = isWarmupLike || isPlayingState && hasEnoughPlayers && teamsReady;
   if (shouldEnterGame) {
     const roomOverlay = document.getElementById("room-lobby-overlay");
     if (roomOverlay) roomOverlay.classList.add("hidden");
@@ -3058,7 +3193,7 @@ socket.on("roomInfo", (info) => {
   } else {
     const roomOverlay = document.getElementById("room-lobby-overlay");
     if (roomOverlay) {
-      if (info.mode === "ffa") {
+      if (isWarmupLike) {
         roomOverlay.classList.add("hidden");
       } else {
         roomOverlay.classList.remove("hidden");
@@ -3071,7 +3206,7 @@ socket.on("roomInfo", (info) => {
         if (modeEl) modeEl.textContent = info.mode.toUpperCase();
       }
     }
-    if (info.mode !== "ffa") {
+    if (!isWarmupLike) {
       if (gameContainer) gameContainer.style.display = "none";
       if (lobby) lobby.classList.add("hidden");
       toggleLeaveButton(false);
@@ -3255,6 +3390,9 @@ socket.on("stageUpdate", (data) => {
   if (window.applyStageAtmosphere) window.applyStageAtmosphere(data.theme);
   WORLD_W = data.worldW || 1600;
   WORLD_H = data.worldH || 800;
+  const dmResModal = document.getElementById("dm-results-modal");
+  if (dmResModal) dmResModal.classList.add("hidden");
+  if (window._dmResTimer) { clearInterval(window._dmResTimer); window._dmResTimer = null; }
   gameState.gravity = data.gravity || 0.7;
   gameState.windDir = 0;
   gameState.suddenDeath = 0;
@@ -4202,15 +4340,21 @@ socket.on("s", (s) => {
     if (!wasDead && t.isDead && !t.spec) {
       _newlyDead = t;
       const deadCol = t.team === "red" ? "#ed4245" : t.team === "blue" ? "#5865F2" : (t.color || PLAYER_BODY_COLOR);
-      const maxVisY = (typeof currentWorldH === "number" ? currentWorldH : 800) - 10;
-      const deathYPos = Math.min(src.y + 25, maxVisY);
-      spawnDebris(src.x + 16, deathYPos, deadCol, src.pk || src.perk || t.perk || "none", src.ht || t.hat || "none");
-      spawnParticles(src.x + 16, deathYPos, "player", 44, "death");
-      playSound("death");
+      const maxVisY = (typeof WORLD_H === "number" ? WORLD_H : 800) - 10;
+      const rawDeathX = (t.id === myId && _localPhys && _localPhys.active) ? _localPhys.x : src.x;
+      const rawDeathY = (t.id === myId && _localPhys && _localPhys.active) ? _localPhys.y : src.y;
+      const deathYPos = Math.min(rawDeathY + 25, maxVisY);
+      spawnDebris(rawDeathX + 16, deathYPos, deadCol, src.pk || src.perk || t.perk || "none", src.ht || t.hat || "none");
+      spawnParticles(rawDeathX + 16, deathYPos, "player", 44, "death");
+      playSound("death", false, rawDeathX + 16, deathYPos);
       if (t.id === myId) {
         shake = 30;
         if (!_finalKillCam) {
-          _localDeathCam = { x: src.x + 16, y: deathYPos, startMs: performance.now(), durMs: 2200 };
+          _localDeathCam = { x: rawDeathX + 16, y: deathYPos, startMs: performance.now(), durMs: 2200 };
+        }
+        if (gameState.mode && gameState.mode.type === "deathmatch" && document.pointerLockElement === canvas && document.exitPointerLock) {
+          _intentionalPointerUnlock = true;
+          try { document.exitPointerLock(); } catch (_) {}
         }
       }
       if (t.id !== myId) socket.emit("xpEvent", { type: "kill" });
@@ -4303,6 +4447,10 @@ socket.on("s", (s) => {
     t.isKing = !!src.kg;
     t.grounded = !!src.g;
     t.isCrouching = !!src.cr;
+    t.spawnShield = !!src.ss;
+    t.dmUpgradeType = typeof src.lr === "string" ? src.lr : (src.lr ? "laser" : null);
+    t.killStreak = src.ks || 0;
+    t.dmRespawnSec = typeof src.rt === "number" ? src.rt : 0;
     t._forcePosSeq = src.fps || 0;
     if (!t.isDead && !t.spec) {
       const isMoving = Math.abs(t.targetX - t.x) > 2 || Math.abs(t.targetY - t.y) > 2;
@@ -4410,6 +4558,7 @@ socket.on("s", (s) => {
     gameState.boxes = nextBoxes;
   }
   if (s.mode) gameState.mode = mergeCoopModeState(gameState.mode, s.mode);
+  gameState.dm = s.dm || null;
   gameState.paused = !!s.pa;
   const singlePlayerMode = gameState.mode && (gameState.mode.type === "coop" || gameState.mode.type === "training");
   const minPlayersForStart = singlePlayerMode ? 1 : 2;
@@ -4442,11 +4591,14 @@ window.addEventListener("mousemove", (e) => {
     mouseScreenX = e.clientX;
     mouseScreenY = e.clientY;
   }
-  const scale = Math.min(uiW / VIEW_W, uiH / VIEW_H);
-  const offsetX = (uiW - VIEW_W * scale) / 2;
-  const offsetY = (uiH - VIEW_H * scale) / 2;
-  mousePos.x = (mouseScreenX - offsetX) / scale + (camX - VIEW_W / 2);
-  mousePos.y = (mouseScreenY - offsetY) / scale + (camY - VIEW_H / 2);
+  const _dmZoom = (gameState.mode && gameState.mode.type === "deathmatch" && gameState.stageId !== "warmup_arena") ? 0.85 : 1;
+  const effVW = VIEW_W / _dmZoom;
+  const effVH = VIEW_H / _dmZoom;
+  const scale = Math.min(uiW / effVW, uiH / effVH);
+  const offsetX = (uiW - effVW * scale) / 2;
+  const offsetY = (uiH - effVH * scale) / 2;
+  mousePos.x = (mouseScreenX - offsetX) / scale + (camX - effVW / 2);
+  mousePos.y = (mouseScreenY - offsetY) / scale + (camY - effVH / 2);
   markInputDirty();
 });
 let iceOrientOverride = null;
@@ -4654,6 +4806,12 @@ window.addEventListener("keydown", (e) => {
       canvas.focus();
       return;
     }
+    const dmModal = document.getElementById("dm-weapon-modal");
+    if (dmModal && !dmModal.classList.contains("hidden")) {
+      dmModal.classList.add("hidden");
+      canvas.focus();
+      return;
+    }
     const chp = document.getElementById("crosshair-panel-overlay");
     if (chp && chp.classList.contains("active")) {
       chp.classList.remove("active");
@@ -4688,6 +4846,19 @@ window.addEventListener("keydown", (e) => {
         cycleSpecTarget(1);
         return;
       }
+    }
+  }
+  if (e.key.toLowerCase() === "b" && !isTyping && lobby.classList.contains("hidden") && gameState.mode && gameState.mode.type === "deathmatch") {
+    const meDm = gameState.fighters.find((ff) => ff.id === myId);
+    if (meDm && !meDm.isDead && meDm.dmUpgradeType) {
+      socket.emit("claimDmUpgrade");
+      e.preventDefault();
+      return;
+    }
+    if (typeof window.toggleDmWeaponModal === "function") {
+      window.toggleDmWeaponModal();
+      e.preventDefault();
+      return;
     }
   }
   if (e.key.toLowerCase() === "f" && !isTyping && lobby.classList.contains("hidden")) {
@@ -4903,7 +5074,7 @@ function draw() {
     }
     window._lastMyVisHp = myPlayer.health;
   }
-  const isTeamCam = !!(gameState.mode && gameState.mode.type === "team");
+  const isTeamCam = !!(gameState.mode && (gameState.mode.type === "team" || (gameState.mode.type === "deathmatch" && gameState.stageId !== "warmup_arena")));
   let targetCamX = myPlayer ? myPlayerX + (myPlayer.jg ? 24 : 16) : myPlayerX;
   let targetCamY = myPlayerY;
   const isSpecMode = myPlayer && (myPlayer.isDead || myPlayer.spec) && (!gameState.mode || gameState.mode.type !== "training");
@@ -4943,7 +5114,8 @@ function draw() {
   } else {
     _specTargetId = null;
   }
-  let fkZoom = window._isMenuDemo ? 1.26 : 1;
+  const isDmActiveCam = !!(gameState.mode && gameState.mode.type === "deathmatch" && gameState.stageId !== "warmup_arena");
+  let fkZoom = window._isMenuDemo ? 1.26 : (isDmActiveCam ? 0.85 : 1);
   let fkBarP = 0;
   let isSlowMoActive = false;
   if (_finalKillCam) {
@@ -4967,7 +5139,7 @@ function draw() {
       isSlowMoActive = ldAge < 1150;
       const u = ldAge / _localDeathCam.durMs;
       const bell = u < 0.14 ? Math.sin(u / 0.14 * Math.PI * 0.5) : u < 0.50 ? 1 : Math.cos((u - 0.50) / 0.50 * Math.PI * 0.5);
-      fkZoom = window._isMenuDemo ? (1.26 + 0.22 * bell) : (1 + 0.52 * bell);
+      fkZoom = window._isMenuDemo ? (1.26 + 0.22 * bell) : isDmActiveCam ? (0.85 + 0.45 * bell) : (1 + 0.52 * bell);
       fkBarP = bell * 0.72;
       targetCamX = _localDeathCam.x;
       targetCamY = _localDeathCam.y;
@@ -5089,6 +5261,30 @@ function draw() {
     const annEl = document.getElementById("announcement");
     if (annEl) {
       annEl.style.transform = isMobile ? "translate(-50%,-50%)" : `translate(-50%,-50%) scale(${scStr})`;
+    }
+    const ctrlCardEl = document.getElementById("hud-controls-card");
+    if (ctrlCardEl && !isMobile) {
+      const rightEdgePad = Math.max(0, uiW - hudRight) + Math.round(14 * hudScale);
+      ctrlCardEl.style.right = `${rightEdgePad}px`;
+      ctrlCardEl.style.bottom = `${Math.round(14 * hudScale)}px`;
+      ctrlCardEl.style.transformOrigin = "bottom right";
+      ctrlCardEl.style.transform = `scale(${scStr})`;
+    }
+    const dmWepEl = document.getElementById("dm-weapon-modal");
+    if (dmWepEl) {
+      dmWepEl.style.transformOrigin = "center center";
+      dmWepEl.style.transform = isMobile ? "translate(-50%,-50%)" : `translate(-50%,-50%) scale(${scStr})`;
+    }
+    const dmRespEl = document.getElementById("dm-respawn-center");
+    if (dmRespEl) {
+      dmRespEl.style.transformOrigin = "center center";
+      dmRespEl.style.transform = isMobile ? "translate(-50%,-50%)" : `translate(-50%,-50%) scale(${scStr})`;
+    }
+    const dmActEl = document.getElementById("dm-action-bar");
+    if (dmActEl) {
+      dmActEl.style.bottom = `${Math.round(22 * hudScale)}px`;
+      dmActEl.style.transformOrigin = "bottom center";
+      dmActEl.style.transform = isMobile ? "translateX(-50%)" : `translateX(-50%) scale(${scStr})`;
     }
     const hsuEl = document.getElementById("hostStartUI");
     if (hsuEl) {
@@ -6516,6 +6712,16 @@ function draw() {
       ctx.roundRect(barX, chargeY, barW * Math.min(1, f.harpoonTether.r), 4, 2);
       ctx.fill();
     }
+    if (f.spawnShield) {
+      const spPulse = 0.55 + 0.35 * Math.sin(now * 0.015);
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${spPulse.toFixed(2)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(f.x + 16, f.y + 24, 34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     const isMeBar = f.id === myId;
     ctx.fillStyle = "#202225";
     ctx.beginPath();
@@ -7427,6 +7633,36 @@ function draw() {
     ctx.stroke();
     ctx.restore();
   }
+  if (gameState.dm && gameState.dm.cr) {
+    const cr = gameState.dm.cr;
+    const bob = Math.sin(now * 0.006) * 5;
+    const cx = cr.x, cy = cr.y + bob;
+    ctx.save();
+    ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28 + Math.sin(now * 0.008) * 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Draw golden crown icon
+    ctx.translate(cx, cy);
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-13, 8);
+    ctx.lineTo(-15, -6);
+    ctx.lineTo(-6, 1);
+    ctx.lineTo(0, -10);
+    ctx.lineTo(6, 1);
+    ctx.lineTo(15, -6);
+    ctx.lineTo(13, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
   if (hasWideClip) {
     ctx.save();
@@ -7444,7 +7680,60 @@ function draw() {
     ctx.restore();
   }
   const inGameInd = !lobby || lobby.classList.contains("hidden");
+  const isDmInd = !!(gameState.mode && gameState.mode.type === "deathmatch" && gameState.stageId !== "warmup_arena");
   const isFfaInd = !gameState.mode || gameState.mode.type === "ffa" || gameState.mode.type === "training";
+  if (inGameInd && isDmInd && !fkBarP && gameState.fighters && gameState.fighters.length > 0) {
+    // Deathmatch: arrow-only offscreen indicators for the closest 4 off-screen enemies (no head portrait / HP / text)
+    const vpLeft = hasWideClip ? fairViewX : 0;
+    const vpRight = hasWideClip ? fairViewX + fairViewW : uiW;
+    const vpTop = 0;
+    const vpBottom = uiH;
+    const indScale = hudScale * 1.45;
+    const padX = Math.round(24 * indScale);
+    const padY = Math.round(24 * indScale);
+    const minIx = vpLeft + padX;
+    const maxIx = Math.max(minIx, vpRight - padX);
+    const minIy = vpTop + padY;
+    const maxIy = Math.max(minIy, vpBottom - padY);
+    const refX = myPlayer && !myPlayer.isDead && !myPlayer.spec ? myPlayer.x + 16 : camX;
+    const refY = myPlayer && !myPlayer.isDead && !myPlayer.spec ? myPlayer.y + 25 : camY;
+    const dmOff = [];
+    for (let i = 0; i < gameState.fighters.length; i++) {
+      const f = gameState.fighters[i];
+      if (!f || f.isDead || f.spec || f.id === myId || f.phantom > 0) continue;
+      const fx = f.x + 16;
+      const fy = f.y + 25;
+      const sx = offsetX + (fx - camX + VIEW_W / 2) * scale;
+      const sy = offsetY + (fy - camY + VIEW_H / 2) * scale;
+      if (sx >= vpLeft && sx <= vpRight && sy >= vpTop && sy <= vpBottom) continue;
+      dmOff.push({ f, sx, sy, dist: Math.hypot(fx - refX, fy - refY) });
+    }
+    dmOff.sort((a, b) => a.dist - b.dist);
+    const topOff = dmOff.slice(0, 4);
+    for (let i = 0; i < topOff.length; i++) {
+      const { f, sx, sy, dist } = topOff[i];
+      const ix = Math.max(minIx, Math.min(maxIx, sx));
+      const iy = Math.max(minIy, Math.min(maxIy, sy));
+      const ang = Math.atan2(sy - iy, sx - ix);
+      const bob = Math.sin(now * 0.009 + i * 1.4) * 2.5 * indScale;
+      const sz = (dist < 700 ? 11 : 8.5) * indScale;
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(ang);
+      ctx.fillStyle = f.kg ? "#fbbf24" : (f.color || "#ef4444");
+      ctx.strokeStyle = "rgba(8, 11, 18, 0.92)";
+      ctx.lineWidth = 2 * indScale;
+      ctx.beginPath();
+      ctx.moveTo(sz + bob, 0);
+      ctx.lineTo(-sz * 0.65 + bob, -sz * 0.68);
+      ctx.lineTo(-sz * 0.3 + bob, 0);
+      ctx.lineTo(-sz * 0.65 + bob, sz * 0.68);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   if (inGameInd && isFfaInd && !fkBarP && gameState.fighters && gameState.fighters.length > 0) {
     const vpLeft = hasWideClip ? fairViewX : 0;
     const vpRight = hasWideClip ? fairViewX + fairViewW : uiW;
@@ -7654,6 +7943,47 @@ function draw() {
     ctx.fillStyle = "#fca5a5";
     ctx.fillText("SUDDEN DEATH", 0, py + pillH / 2 + 0.5);
     ctx.restore();
+  } else if (gameState.mode && gameState.mode.type === "deathmatch" && gameState.dm && !fkBarP) {
+    const dm = gameState.dm;
+    const mins = Math.floor((dm.tl || 0) / 60);
+    const secs = (dm.tl || 0) % 60;
+    const tLabel = `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    const sortedDm = [...(gameState.fighters || [])].filter((f) => f && !f.spec).sort((a, b) => (b.kills || 0) - (a.kills || 0));
+    const lead = sortedDm[0];
+    const leadTxt = lead ? `${String(lead.name || "PLAYER").slice(0, 10).toUpperCase()} · ${lead.kills || 0} KILLS` : `0 KILLS`;
+    ctx.save();
+    ctx.translate(uiW / 2, 0);
+    ctx.scale(hudScale, hudScale);
+    const pillW = 290, pillH = 30;
+    ctx.fillStyle = "rgba(10, 14, 26, 0.86)";
+    ctx.beginPath();
+    ctx.roundRect(-pillW / 2, 16, pillW, pillH, 10);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.font = "800 11px Orbitron";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = dm.tl <= 30 ? "#fbbf24" : "#7dd3fc";
+    ctx.fillText(tLabel, -pillW / 2 + 14, 31.5);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillText(`\uD83D\uDC51 ${leadTxt}`, pillW / 2 - 14, 31.5);
+    if (dm.ev && dm.evT > 0) {
+      const evLabel = `\u26A1 ${String(dm.ev).replace(/_/g, " ")} (${dm.evT}s)`;
+      const ew = ctx.measureText(evLabel).width + 26;
+      ctx.fillStyle = "rgba(30, 16, 48, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(-ew / 2, 52, ew, 24, 8);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.7)";
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e9d5ff";
+      ctx.fillText(evLabel, 0, 64.5);
+    }
+    ctx.restore();
   } else if (typeof gameState.roundTimeLeft === "number" && gameState.roundTimeLeft > 0 && !fkBarP) {
     ctx.save();
     ctx.translate(uiW / 2, 0);
@@ -7743,57 +8073,58 @@ function draw() {
     window._lastCanvasCursor = wantCanvasCursor;
     canvas.style.cursor = wantCanvasCursor;
   }
-  if (myPlayer && !myPlayer.isDead && !myPlayer.spec) {
-    const hasWepHud = !!(myPlayer.weapon && typeof drawWeaponModel === "function");
-    const boxW = 196, boxH = 54;
-    const boxX = -boxW - 18, boxY = -boxH - 18;
-    if (hasWepHud) {
-      const wt = myPlayer.weapon.type;
-      const isInf = wt === "sword" || wt === "hammer" || wt === "harpoon" || gameState.stageId === "spleef_arena" || (gameState.mode && gameState.mode.type === "training" && !!window._trainingInfAmmo);
-      const hudNames = {
-        harpoon: "HARPOON",
-        hammer: "WARHAMMER",
-        lightning_staff: "LIGHTNING STAFF",
-        blood_staff: "BLOOD STAFF",
-        ice_staff: "ICE STAFF",
-        ninjaStar: "NINJA STAR",
-        portal_blue: "BLUE PORTAL",
-        portal_orange: "ORANGE PORTAL",
-        revolver: "REVOLVER",
-        smg_m45: "M45 SMG",
-        smg_ppsh: "PPSH-41",
-        lever: "WINCHESTER",
-        silenced: "SILENCED",
-        sks: "SKS"
-      };
-      const wLabel = hudNames[wt] || wt.toUpperCase();
-      ctx.save();
-      ctx.translate(hudRight, uiH);
-      ctx.scale(hudScale, hudScale);
-      ctx.fillStyle = "rgba(12, 16, 28, 0.84)";
-      ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, boxH, 10);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.save();
-      ctx.translate(boxX + 42, boxY + boxH * 0.52);
-      ctx.scale(0.85, 0.85);
-      drawWeaponModel(wt, {
-        ammo: myPlayer.weapon.ammo,
-        empty: wt === "harpoon" && (myPlayer.weapon.ammo === 0 || !!myPlayer.harpoonTether),
-        hp: Math.max(0, Math.min(1, (myPlayer.health || 0) / (myPlayer.maxHealth || 100)))
-      });
-      ctx.restore();
-      ctx.font = "800 10px Orbitron";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillText(wLabel, boxX + 88, boxY + 22);
-      ctx.font = "900 13px Orbitron";
-      ctx.fillStyle = isInf ? "#fbbf24" : myPlayer.weapon.ammo <= 1 ? "#f87171" : "#38bdf8";
-      ctx.fillText(isInf ? "\u221E" : `${myPlayer.weapon.ammo}`, boxX + 88, boxY + 41);
-      ctx.restore();
+  const ctrlHud = document.getElementById("hud-controls-card");
+  if (ctrlHud) {
+    const showCtrlHud = !isMobile && !!(lobby && lobby.classList.contains("hidden")) && !window._isMenuDemo;
+    if (window._lastCtrlHudShown !== showCtrlHud) {
+      window._lastCtrlHudShown = showCtrlHud;
+      ctrlHud.classList.toggle("hidden", !showCtrlHud);
+    }
+  }
+  const dmBar = document.getElementById("dm-action-bar");
+  const dmCenter = document.getElementById("dm-respawn-center");
+  const inDmLive = !!(lobby && lobby.classList.contains("hidden") && gameState.mode && gameState.mode.type === "deathmatch" && gameState.stageId !== "warmup_arena" && myPlayer && !myPlayer.spec);
+  if (dmBar) {
+    if (inDmLive && !myPlayer.isDead && myPlayer.dmUpgradeType) {
+      const upg = myPlayer.dmUpgradeType;
+      if (window._lastDmBarKey !== upg) {
+        window._lastDmBarKey = upg;
+        dmBar.className = "upgrade-ready";
+        const upgLabel = upg === "juggernaut"
+          ? "8 KILL STREAK! JUGGERNAUT READY"
+          : upg === "rocket"
+            ? "5 KILL STREAK! ROCKET UPGRADE READY"
+            : "5 KILL STREAK! LASER UPGRADE READY";
+        const btnLabel = upg === "juggernaut"
+          ? "JUGGERNAUT + HAMMER [B]"
+          : upg === "rocket"
+            ? "EQUIP ROCKET [B]"
+            : "EQUIP LASER [B]";
+        dmBar.innerHTML = `<span>\u26A1 ${upgLabel}</span><button type="button" class="dm-act-btn gold" onclick="window.__ssSocket && window.__ssSocket.emit('claimDmUpgrade')">${btnLabel}</button>`;
+      }
+    } else if (window._lastDmBarKey !== "hidden") {
+      window._lastDmBarKey = "hidden";
+      dmBar.className = "hidden";
+    }
+  }
+  if (dmCenter) {
+    if (inDmLive && myPlayer.isDead) {
+      const secVal = Math.max(0, myPlayer.dmRespawnSec || 0);
+      const secStr = secVal.toFixed(1);
+      if (window._lastDmCenterKey !== secStr) {
+        window._lastDmCenterKey = secStr;
+        dmCenter.classList.remove("hidden");
+        const numEl = document.getElementById("dmRingNum");
+        const fgEl = document.getElementById("dmRingFg");
+        if (numEl) numEl.textContent = secStr;
+        if (fgEl) {
+          const ratio = Math.max(0, Math.min(1, secVal / 5.0));
+          fgEl.style.strokeDashoffset = String((264 * (1 - ratio)).toFixed(1));
+        }
+      }
+    } else if (window._lastDmCenterKey !== "hidden") {
+      window._lastDmCenterKey = "hidden";
+      dmCenter.classList.add("hidden");
     }
   }
   if (window._impactFlash && window._impactFlash > 0.01 && window.SS_EFFECTS !== "clean") {
@@ -7955,7 +8286,7 @@ function draw() {
     ctx.font = "16px Inter";
     ctx.fillText("You are spectating. You will spawn in the next round.", 0, 130);
     ctx.restore();
-  } else if (gameState.stageId === "warmup_arena") {
+  } else if (gameState.stageId === "warmup_arena" || (gameState.mode && gameState.mode.type === "training")) {
   } else if (gameState.fighters.length < 2) {
     ctx.fillStyle = "rgba(54, 57, 63, 0.5)";
     ctx.fillRect(0, 0, uiW, uiH);
@@ -8059,7 +8390,7 @@ function draw() {
   const lbRowH = isMobile ? 18 : 26;
   const redList = isTeamLb ? lbCache.filter((f) => f && f.team === "red").slice(0, 5) : [];
   const blueList = isTeamLb ? lbCache.filter((f) => f && f.team === "blue").slice(0, 5) : [];
-  const maxItems = isMobile ? 3 : Math.min(lbCache.length, 8);
+  const maxItems = isMobile ? 3 : Math.min(lbCache.length, 10);
   // Desktop: subtle TAB hint chip in top-right; full scoreboard ONLY while holding TAB
   // Mobile: keep compact 3-line top-right readout (no TAB key)
   if (isMobile) {
@@ -8360,6 +8691,43 @@ socket.on("gameOver", (data) => {
   if (data && data.fk) {
     _finalKillCam = { x: data.fk.x, y: data.fk.y, startMs: performance.now(), durMs: 2150 };
   }
+  if (data && data.mode === "deathmatch") {
+    ["dm-respawn-center", "dm-action-bar", "dm-weapon-modal"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
+    const resModal = document.getElementById("dm-results-modal");
+    const resTitle = document.getElementById("dmResTitle");
+    const resSub = document.getElementById("dmResSub");
+    const resBody = document.getElementById("dmResBody");
+    const resFoot = document.getElementById("dmResFoot");
+    if (resModal && resBody) {
+      const rows = Array.isArray(data.dmLeaderboard) ? data.dmLeaderboard : [];
+      if (resTitle) resTitle.textContent = rows[0] ? `\uD83C\uDFC6 ${String(rows[0].name || "WINNER").toUpperCase()} WINS!` : "DEATHMATCH COMPLETE";
+      if (resSub) resSub.textContent = rows[0] ? `${rows[0].kills} KILLS · FINAL STANDINGS` : "FINAL STANDINGS";
+      resBody.innerHTML = rows.map((r, idx) => {
+        const kd = r.deaths > 0 ? (r.kills / r.deaths).toFixed(2) : String(r.kills);
+        const cls = `${r.id === myId ? "is-me " : ""}${idx === 0 ? "rank-1" : ""}`.trim();
+        const medal = idx === 0 ? "\uD83E\uDD47" : idx === 1 ? "\uD83E\uDD48" : idx === 2 ? "\uD83E\uDD49" : `#${idx + 1}`;
+        return `<tr class="${cls}"><td>${medal}</td><td>${String(r.name || "Player").replace(/</g, "&lt;")}</td><td class="num">${r.kills}</td><td class="num">${r.deaths}</td><td class="num">${kd}</td></tr>`;
+      }).join("");
+      resModal.classList.remove("hidden");
+      let rem = Math.max(1, data.dmReturnSec || 10);
+      if (resFoot) resFoot.textContent = `RETURNING TO WARMUP IN ${rem}s...`;
+      if (window._dmResTimer) clearInterval(window._dmResTimer);
+      window._dmResTimer = setInterval(() => {
+        rem--;
+        if (rem <= 0) {
+          clearInterval(window._dmResTimer);
+          window._dmResTimer = null;
+          if (resFoot) resFoot.textContent = "LOADING WARMUP ARENA...";
+        } else if (resFoot) {
+          resFoot.textContent = `RETURNING TO WARMUP IN ${rem}s...`;
+        }
+      }, 1000);
+    }
+    return;
+  }
   const modal = document.getElementById("matchOverModal");
   const title = document.getElementById("matchWinnerTitle");
   const sub = document.getElementById("matchWinnerSub");
@@ -8407,6 +8775,43 @@ socket.on("gameOver", (data) => {
   }
 });
 document.getElementById("matchContinueBtn")?.addEventListener("click", () => {
+  if (data && data.mode === "deathmatch") {
+    ["dm-respawn-center", "dm-action-bar", "dm-weapon-modal"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
+    const resModal = document.getElementById("dm-results-modal");
+    const resTitle = document.getElementById("dmResTitle");
+    const resSub = document.getElementById("dmResSub");
+    const resBody = document.getElementById("dmResBody");
+    const resFoot = document.getElementById("dmResFoot");
+    if (resModal && resBody) {
+      const rows = Array.isArray(data.dmLeaderboard) ? data.dmLeaderboard : [];
+      if (resTitle) resTitle.textContent = rows[0] ? `\uD83C\uDFC6 ${String(rows[0].name || "WINNER").toUpperCase()} WINS!` : "DEATHMATCH COMPLETE";
+      if (resSub) resSub.textContent = rows[0] ? `${rows[0].kills} KILLS · FINAL STANDINGS` : "FINAL STANDINGS";
+      resBody.innerHTML = rows.map((r, idx) => {
+        const kd = r.deaths > 0 ? (r.kills / r.deaths).toFixed(2) : String(r.kills);
+        const cls = `${r.id === myId ? "is-me " : ""}${idx === 0 ? "rank-1" : ""}`.trim();
+        const medal = idx === 0 ? "\uD83E\uDD47" : idx === 1 ? "\uD83E\uDD48" : idx === 2 ? "\uD83E\uDD49" : `#${idx + 1}`;
+        return `<tr class="${cls}"><td>${medal}</td><td>${String(r.name || "Player").replace(/</g, "&lt;")}</td><td class="num">${r.kills}</td><td class="num">${r.deaths}</td><td class="num">${kd}</td></tr>`;
+      }).join("");
+      resModal.classList.remove("hidden");
+      let rem = Math.max(1, data.dmReturnSec || 10);
+      if (resFoot) resFoot.textContent = `RETURNING TO WARMUP IN ${rem}s...`;
+      if (window._dmResTimer) clearInterval(window._dmResTimer);
+      window._dmResTimer = setInterval(() => {
+        rem--;
+        if (rem <= 0) {
+          clearInterval(window._dmResTimer);
+          window._dmResTimer = null;
+          if (resFoot) resFoot.textContent = "LOADING WARMUP ARENA...";
+        } else if (resFoot) {
+          resFoot.textContent = `RETURNING TO WARMUP IN ${rem}s...`;
+        }
+      }, 1000);
+    }
+    return;
+  }
   const modal = document.getElementById("matchOverModal");
   if (modal) modal.classList.add("hidden");
   if (typeof socket !== "undefined" && socket.connected) {
@@ -9485,5 +9890,77 @@ function showConfirm(title, text, onOk) {
   window._chatAcAccept = (fromEnter) => {
     if (!window._chatAcIsOpen()) return false;
     return applySelection(fromEnter);
+  };
+})();
+
+(function initDmWeaponPicker() {
+  const DM_WEAPONS = [
+    ["ak47", "AK-47"], ["m4", "M4A1"], ["shotgun", "SHOTGUN"], ["awp", "AWP"],
+    ["sks", "SKS"], ["lever", "WINCHESTER"], ["smg_m45", "M45 SMG"], ["smg_ppsh", "PPSH-41"]
+  ];
+  const savedWep = localStorage.getItem("ss_dm_weapon_v1") || "ak47";
+  window._dmSelectedWeapon = DM_WEAPONS.some(([w]) => w === savedWep) ? savedWep : "ak47";
+  let built = false;
+
+  function buildGrid() {
+    const grid = document.getElementById("dmWeaponGrid");
+    if (!grid || built) return;
+    built = true;
+    grid.innerHTML = "";
+    for (const [wt, label] of DM_WEAPONS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dm-wep-card" + (window._dmSelectedWeapon === wt ? " active" : "");
+      btn.dataset.wep = wt;
+      const cv = document.createElement("canvas");
+      cv.width = 144;
+      cv.height = 64;
+      const mctx = cv.getContext("2d");
+      if (mctx && typeof drawWeaponModel === "function") {
+        const prevCtx = ctx;
+        try {
+          ctx = mctx;
+          mctx.save();
+          mctx.translate(72, 34);
+          mctx.scale(1.55, 1.55);
+          drawWeaponModel(wt, { ammo: 10 });
+          mctx.restore();
+        } catch (_) {} finally {
+          ctx = prevCtx;
+        }
+      }
+      const sp = document.createElement("span");
+      sp.textContent = label;
+      btn.appendChild(cv);
+      btn.appendChild(sp);
+      btn.onclick = () => {
+        window._dmSelectedWeapon = wt;
+        try { localStorage.setItem("ss_dm_weapon_v1", wt); } catch (_) {}
+        if (socket) socket.emit("setDmLoadout", wt);
+        grid.querySelectorAll(".dm-wep-card").forEach((c) => c.classList.toggle("active", c.dataset.wep === wt));
+        const modal = document.getElementById("dm-weapon-modal");
+        if (modal) modal.classList.add("hidden");
+        _mutatorToast = { text: `LOADOUT: ${label}`, col: "#38bdf8", life: 70 };
+        if (canvas) canvas.focus();
+      };
+      grid.appendChild(btn);
+    }
+  }
+
+  window.toggleDmWeaponModal = (forceOpen) => {
+    const modal = document.getElementById("dm-weapon-modal");
+    if (!modal) return;
+    buildGrid();
+    const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : modal.classList.contains("hidden");
+    modal.classList.toggle("hidden", !shouldOpen);
+    if (shouldOpen) {
+      if (document.pointerLockElement === canvas && document.exitPointerLock) {
+        _intentionalPointerUnlock = true;
+        try { document.exitPointerLock(); } catch (_) {}
+      }
+      modal.querySelectorAll(".dm-wep-card").forEach((c) => c.classList.toggle("active", c.dataset.wep === window._dmSelectedWeapon));
+    } else if (canvas) {
+      canvas.focus();
+    }
   };
 })();

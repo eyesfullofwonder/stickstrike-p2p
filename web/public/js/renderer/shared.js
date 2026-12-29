@@ -11,8 +11,8 @@ const PERK_DESC = {
   acrobat: "Gain an additional jump in mid-air.",
   sprinter: "Significantly faster movement speed.",
   martial_artist: "Unarmed attacks deal massive damage and knockback.",
-  demolition: "Explosives have a larger radius and deal more damage.",
-  ninja: "Faster movement and higher jumps, but -10 max HP."
+  demolition: "Explosives have a larger radius and self-immunity.",
+  ninja: "Faster movement, higher jumps, and 2x Ninja Star damage."
 };
 const CHARACTER_DATA = {
   none: { name: "SURVIVOR", emoji: "\u{1F9D1}", hp: 67, spd: 62, agi: 62, bio: "Resilient all-rounder who recovers between fights.", perk: "Regenerates +4 HP/s after 4s out of combat." },

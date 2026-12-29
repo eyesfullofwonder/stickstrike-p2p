@@ -1,11 +1,11 @@
 import { Fighter, Projectile, WeaponPickup, Box, WORLD_W, applyFighterKnockback, carveGlassPlatform } from "./game_logic.js";
 import { IceTerrain } from "./ice_terrain.js";
 import p2 from "p2";
-import { STAGES, TEAM_STAGES, WARMUP_STAGE } from "./maps.js";
+import { STAGES, TEAM_STAGES, DM_STAGES, DM_LOADOUT_WEAPONS, WARMUP_STAGE } from "./maps.js";
 import { WEAPONS } from "./weapons.js";
 import { clearSpecialWeaponStates, clearHarpoonTether } from "./melee.js";
 import { tickBuffs, randomCapsuleType, BUFFS } from "./buffs.js";
-import { applyPerk } from "./perks.js";
+import { applyPerk, getPerkWeaponAmmo } from "./perks.js";
 import { createBotIdentity, updateBotAI } from "./bot_ai.js";
 class TeamMode {
   constructor(room) {
@@ -30,11 +30,22 @@ class TrainingMode {
 }
 const SNAPSHOT_EVERY = 2;
 class GameRoom {
-  constructor(id, io, modeType = "ffa", selectedMapId = null) {
+  constructor(id, io, modeType = "ffa", selectedMapId = null, customStage = null) {
     this.id = id;
     this.io = io;
-    this.modeType = ["ffa", "team", "training"].includes(modeType) ? modeType : "ffa";
-    this.maxPlayers = this.modeType === "team" ? 10 : 8;
+    this.modeType = ["ffa", "team", "training", "deathmatch"].includes(modeType) ? modeType : "ffa";
+    this.maxPlayers = (this.modeType === "team" || this.modeType === "deathmatch") ? 10 : 8;
+    this.dmKillLimit = 25;
+    this.dmTimeLimit = 300;
+    this._dmTicks = 0;
+    this._dmEvent = null;
+    this._dmEventTimer = 0;
+    this._dmNextEventAt = 2400;
+    this._dmLastEventType = "";
+    this._dmCrownSpot = null;
+    this._dmNextCenterAt = 1800;
+    this._dmCenterToggle = 0;
+    this._dmBaseGravity = 0.7;
     this.mode = this.createMode(this.modeType);
     this.players = {};
     this.fighters = [];
@@ -42,13 +53,19 @@ class GameRoom {
     this.pickups = [];
     this.boxes = [];
     this.ownerId = null;
+    this.customStageDef = customStage && typeof customStage === "object" && Array.isArray(customStage.platforms)
+      ? JSON.parse(JSON.stringify(customStage))
+      : null;
     if (this.modeType === "team") {
       this.state = "WAITING_FOR_HOST";
     } else {
       this.state = "WAITING_FOR_PLAYERS";
     }
     this.selectedStageIndex = -1;
-    if (this.modeType === "team" && selectedMapId) {
+    if (this.customStageDef) {
+      this.currentStage = JSON.parse(JSON.stringify(this.customStageDef));
+      if (this.modeType === "team") this.teamMapFixed = true;
+    } else if (this.modeType === "team" && selectedMapId) {
       const mapIdx = TEAM_STAGES.findIndex((s) => s.id === selectedMapId);
       this.selectedStageIndex = mapIdx >= 0 ? mapIdx : 0;
       this.currentStage = JSON.parse(JSON.stringify(TEAM_STAGES[this.selectedStageIndex]));
@@ -57,8 +74,13 @@ class GameRoom {
       this.selectedStageIndex = Math.floor(Math.random() * TEAM_STAGES.length);
       this.currentStage = JSON.parse(JSON.stringify(TEAM_STAGES[this.selectedStageIndex]));
       this.teamMapFixed = true;
-    } else if (this.modeType === "ffa") {
-      this.selectedStageIndex = -1;
+    } else if (this.modeType === "ffa" || this.modeType === "deathmatch") {
+      if (this.modeType === "deathmatch" && selectedMapId) {
+        const dmIdx = DM_STAGES.findIndex((s) => s.id === selectedMapId);
+        this.selectedStageIndex = dmIdx >= 0 ? dmIdx : 0;
+      } else {
+        this.selectedStageIndex = -1;
+      }
       this.currentStage = JSON.parse(JSON.stringify(WARMUP_STAGE));
     } else {
       this.selectedStageIndex = 0;
@@ -105,13 +127,13 @@ class GameRoom {
     const spawn = this._getSpawnPoint(slotIndex);
     fighter.x = spawn.x;
     fighter.y = spawn.y;
-    if (this.state === "PLAYING") {
+    if (this.state === "PLAYING" && this.modeType !== "training" && this.modeType !== "deathmatch") {
       fighter.isSpectator = true;
       fighter.y = -500;
     }
     this.players[id] = fighter;
     this.fighters.push(fighter);
-    if (this.modeType === "ffa" && this.state === "WAITING_FOR_PLAYERS") {
+    if ((this.modeType === "ffa" || this.modeType === "deathmatch") && this.state === "WAITING_FOR_PLAYERS") {
       if (!this._warmupInit) {
         this.enterWarmup();
       } else {
@@ -121,6 +143,13 @@ class GameRoom {
         applyPerk(fighter, fighter.perk || "none");
         fighter.health = fighter.maxHealth;
       }
+    } else if (this.modeType === "deathmatch" && this.state === "PLAYING") {
+      const dmSp = this._getSmartDmSpawn(fighter);
+      fighter.reset(dmSp);
+      applyPerk(fighter, fighter.perk || "none");
+      fighter.health = fighter.maxHealth;
+      this._giveDmLoadout(fighter);
+      fighter._spawnShieldTicks = 90;
     } else if (this.modeType !== "team") {
       this.checkStartCondition();
     }
@@ -174,14 +203,14 @@ class GameRoom {
     const spawn = this._getSpawnPoint(slotIndex);
     bot.x = spawn.x;
     bot.y = spawn.y;
-    if (this.state === "PLAYING" && this.modeType !== "training") {
+    if (this.state === "PLAYING" && this.modeType !== "training" && this.modeType !== "deathmatch") {
       bot.isSpectator = true;
       bot.y = -500;
     }
     this.players[botId] = bot;
     this.fighters.push(bot);
-    if ((this.modeType === "ffa" && this.state === "WAITING_FOR_PLAYERS") || this.modeType === "training") {
-      if (this.modeType === "ffa" && !this._warmupInit) {
+    if (((this.modeType === "ffa" || this.modeType === "deathmatch") && this.state === "WAITING_FOR_PLAYERS") || this.modeType === "training") {
+      if ((this.modeType === "ffa" || this.modeType === "deathmatch") && !this._warmupInit) {
         this.enterWarmup();
       } else {
         bot.reset(null);
@@ -191,6 +220,13 @@ class GameRoom {
         if (this.currentStage && this.currentStage.mutator === "one_hp") bot.maxHealth = 1;
         bot.health = bot.maxHealth;
       }
+    } else if (this.modeType === "deathmatch" && this.state === "PLAYING") {
+      const dmSp = this._getSmartDmSpawn(bot);
+      bot.reset(dmSp);
+      applyPerk(bot, bot.perk || "none");
+      bot.health = bot.maxHealth;
+      this._giveDmLoadout(bot);
+      bot._spawnShieldTicks = 90;
     }
     this.broadcastRoomInfo();
     return bot;
@@ -301,7 +337,7 @@ class GameRoom {
             f.health = f.maxHealth;
           }
           if (this.currentStage.defaultWeapon && WEAPONS[this.currentStage.defaultWeapon]) {
-            f.weapon = { type: this.currentStage.defaultWeapon, ammo: WEAPONS[this.currentStage.defaultWeapon].ammo };
+            f.weapon = { type: this.currentStage.defaultWeapon, ammo: getPerkWeaponAmmo(f.perk, this.currentStage.defaultWeapon) };
           } else if (!f.trainingDummy) {
             f.weapon = null;
           }
@@ -317,7 +353,7 @@ class GameRoom {
     }
     if (training.weapon && WEAPONS[training.weapon]) {
       clearSpecialWeaponStates(player);
-      player.weapon = { type: training.weapon, ammo: WEAPONS[training.weapon].ammo };
+      player.weapon = { type: training.weapon, ammo: getPerkWeaponAmmo(player.perk, training.weapon) };
     }
     if (training.perk) {
       applyPerk(player, training.perk);
@@ -353,8 +389,12 @@ class GameRoom {
       this._hotPotato = null;
       this._staffLightnings = [];
       this._lightningWarnTicks = 0;
-      const origStage = STAGES.find((s) => s.id === this.currentStage.id) || TEAM_STAGES.find((s) => s.id === this.currentStage.id);
-      if (origStage) this.currentStage = JSON.parse(JSON.stringify(origStage));
+      if (this.customStageDef) {
+        this.currentStage = JSON.parse(JSON.stringify(this.customStageDef));
+      } else {
+        const origStage = STAGES.find((s) => s.id === this.currentStage.id) || TEAM_STAGES.find((s) => s.id === this.currentStage.id);
+        if (origStage) this.currentStage = JSON.parse(JSON.stringify(origStage));
+      }
       this.physicsWorld = new p2.World({ gravity: [0, 1500] });
       this.physicsWorld.defaultContactMaterial.friction = 0.72;
       this.physicsWorld.defaultContactMaterial.restitution = 0.04;
@@ -622,6 +662,9 @@ class GameRoom {
     this._hotPotato = null;
     this._portals = { blue: null, orange: null };
     this._crownHolderId = null;
+    this._dmCrownSpot = null;
+    this._dmEvent = null;
+    this._dmEventTimer = 0;
     this._windDir = 0;
     this._roundTicks = 0;
     this._suddenDeath = false;
@@ -641,6 +684,14 @@ class GameRoom {
       f.x = sp.x;
       f.y = sp.y;
       f.isSpectator = false;
+      f._isKing = false;
+      f._dmUpgradeType = null;
+      f._dmJuggTicks = 0;
+      f.isJuggernaut = false;
+      f.w = 32;
+      f.h = 50;
+      f._spawnShieldTicks = 0;
+      f._killStreak = 0;
       applyPerk(f, f.perk || "none");
       f.health = f.maxHealth;
     });
@@ -677,7 +728,7 @@ class GameRoom {
       const redCount = this.fighters.filter((f) => f.team === "red" && !f.isSpectator).length;
       const blueCount = this.fighters.filter((f) => f.team === "blue" && !f.isSpectator).length;
       if (redCount < 1 || blueCount < 1) return false;
-    } else if (this.modeType === "ffa") {
+    } else if (this.modeType === "ffa" || this.modeType === "deathmatch") {
       if (playerCount < 2) {
         this.io.to(socketId).emit("hostStartError", "Need at least 2 players to start.");
         return false;
@@ -689,6 +740,11 @@ class GameRoom {
         f.deaths = 0;
         f._killStreak = 0;
         f._warmupRespawnT = 0;
+        f._dmDeathStreak = 0;
+        f._dmUpgradeType = null;
+        f._dmJuggTicks = 0;
+        f._dmCountedDeath = false;
+        f._spawnShieldTicks = 0;
       }
     }
     this._firstBloodDone = false;
@@ -702,7 +758,7 @@ class GameRoom {
   }
   checkStartCondition() {
     if (this.modeType === "team") return;
-    if (this.modeType === "ffa") {
+    if (this.modeType === "ffa" || this.modeType === "deathmatch") {
       const count = Object.keys(this.players).length;
       if (count < 2 && this.state !== "WAITING_FOR_PLAYERS") {
         this.enterWarmup();
@@ -727,7 +783,7 @@ class GameRoom {
     this.pickups = [];
     this.boxes = [];
     this.roundStartTime = Date.now();
-    if (this.modeType !== "training" && this.io) {
+    if (this.modeType !== "training" && this.modeType !== "deathmatch" && this.io) {
       this.io.to(this.id).emit("sfx", { type: "ut_prepare" });
     }
     this.physicsWorld = new p2.World({ gravity: [0, 1500] });
@@ -737,7 +793,9 @@ class GameRoom {
     this.physicsWorld.solver.tolerance = 1e-3;
     this._p2Bodies = /* @__PURE__ */ new Map();
     {
-      if (this.isMenuDemo) {
+      if (this.customStageDef) {
+        this.currentStage = JSON.parse(JSON.stringify(this.customStageDef));
+      } else if (this.isMenuDemo) {
         const demoPool = ["forest_clearing", "snow_fort", "grenade_pit", "laser_lab", "saw_corridor", "desert_canyon", "sword_dojo", "shuriken_rooftops", "bow_canyon", "javelin_colosseum", "magma_rise", "tnt_warehouse", "sky_bounce", "iron_maiden"];
         const curId = this.currentStage ? this.currentStage.id : "";
         const cands = demoPool.filter((id) => id !== curId);
@@ -747,6 +805,9 @@ class GameRoom {
         this.currentStage = JSON.parse(JSON.stringify(STAGES[this.selectedStageIndex]));
       } else if (this.modeType === "team" && this.teamMapFixed) {
         this.currentStage = JSON.parse(JSON.stringify(TEAM_STAGES[this.selectedStageIndex]));
+      } else if (this.modeType === "deathmatch") {
+        this.selectedStageIndex = (this.selectedStageIndex + 1) % DM_STAGES.length;
+        this.currentStage = JSON.parse(JSON.stringify(DM_STAGES[this.selectedStageIndex]));
       } else {
         this.selectedStageIndex = (this.selectedStageIndex + 1) % STAGES.length;
         this.currentStage = JSON.parse(JSON.stringify(STAGES[this.selectedStageIndex]));
@@ -793,7 +854,9 @@ class GameRoom {
         f.isSpectator = (this.isMenuDemo && !f.isBot) || (this.modeType === "team" && !f.team);
         if (f.isSpectator) {
           f.y = -500;
-          if (this.isMenuDemo) {
+          if (this.customStageDef) {
+        this.currentStage = JSON.parse(JSON.stringify(this.customStageDef));
+      } else if (this.isMenuDemo) {
             f.isDead = true;
             f.health = 0;
           }
@@ -841,7 +904,33 @@ class GameRoom {
       f._wonEmoteDone = false;
       f._portalCd = 0;
       f._posHist = [];
+      f._spawnShieldTicks = 0;
+      f._dmUpgradeType = null;
+      f._dmJuggTicks = 0;
+      f.isJuggernaut = false;
+      f.w = 32;
+      f.h = 50;
+      f._dmDeathStreak = 0;
+      f._dmCountedDeath = false;
+      f._warmupRespawnT = 0;
       clearSpecialWeaponStates(f);
+      if (this.modeType === "deathmatch" && !f.isSpectator) {
+        f.kills = 0;
+        f.deaths = 0;
+        f._killStreak = 0;
+        this._giveDmLoadout(f);
+        f._spawnShieldTicks = 90;
+      }
+    }
+    if (this.modeType === "deathmatch") {
+      this._dmTicks = 0;
+      this._dmEvent = null;
+      this._dmEventTimer = 0;
+      this._dmNextEventAt = 2400;
+      this._dmCrownSpot = null;
+      this._dmNextCenterAt = 1500;
+      this._dmCenterToggle = 0;
+      this._dmBaseGravity = (this.currentStage && typeof this.currentStage.gravity === "number") ? this.currentStage.gravity : 0.7;
     }
     if (this.currentStage && this.currentStage.mutator === "one_hp") {
       for (const f of this.fighters) {
@@ -1035,11 +1124,116 @@ class GameRoom {
     if (targetSocket) targetSocket.emit("stageUpdate", payload);
     else this.io.to(this.id).emit("stageUpdate", payload);
   }
+  _getSmartDmSpawn(fighter) {
+    const pts = (this.currentStage && Array.isArray(this.currentStage.spawnPoints) && this.currentStage.spawnPoints.length > 0)
+      ? this.currentStage.spawnPoints
+      : [{ x: 400, y: 600 }, { x: 2000, y: 600 }];
+    const enemies = this.fighters.filter((o) => o && o !== fighter && !o.isDead && !o.isSpectator);
+    if (!enemies.length) return pts[Math.floor(Math.random() * pts.length)];
+    const scored = pts.map((pt) => {
+      let minD = Infinity;
+      for (const e of enemies) {
+        const d = Math.hypot((e.x || 0) - pt.x, (e.y || 0) - pt.y);
+        if (d < minD) minD = d;
+      }
+      return { pt, minD };
+    });
+    scored.sort((a, b) => b.minD - a.minD);
+    const topN = Math.min(3, scored.length);
+    return scored[Math.floor(Math.random() * topN)].pt;
+  }
+  _pickBotDmWeapon(f) {
+    const p = f.perk || "none";
+    const byPerk = {
+      ninja: ["smg_m45", "smg_ppsh", "shotgun"],
+      assassin: ["awp", "sks", "lever"],
+      tank: ["shotgun", "ak47", "m4"],
+      sprinter: ["smg_m45", "smg_ppsh", "shotgun"],
+      acrobat: ["shotgun", "smg_ppsh", "m4"]
+    };
+    const pool = byPerk[p] || DM_LOADOUT_WEAPONS;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  _giveDmLoadout(f) {
+    if (!f) return;
+    let wt = f._dmLoadout;
+    if (!wt || !DM_LOADOUT_WEAPONS.includes(wt)) {
+      wt = f.isBot ? this._pickBotDmWeapon(f) : "ak47";
+      f._dmLoadout = wt;
+    }
+    if (WEAPONS[wt]) {
+      f.weapon = { type: wt, ammo: getPerkWeaponAmmo(f.perk, wt) };
+    }
+  }
+  setDmLoadout(socketId, wepType) {
+    if (!DM_LOADOUT_WEAPONS.includes(wepType)) return false;
+    const f = this.players[socketId];
+    if (!f) return false;
+    f._dmLoadout = wepType;
+    if (this.modeType === "deathmatch" && this.state === "WAITING_FOR_PLAYERS" && !f.isDead) {
+      f.weapon = { type: wepType, ammo: getPerkWeaponAmmo(f.perk, wepType) };
+    }
+    return true;
+  }
+  claimDmUpgrade(socketId) {
+    if (this.modeType !== "deathmatch" || this.state !== "PLAYING") return false;
+    const f = this.players[socketId];
+    if (!f || f.isDead || f.isSpectator || !f._dmUpgradeType) return false;
+    const upg = f._dmUpgradeType;
+    f._dmUpgradeType = null;
+    if (upg === "juggernaut") {
+      f.isJuggernaut = true;
+      f.maxHealth = 250;
+      f.health = 250;
+      f.w = 48;
+      f.h = 84;
+      f._speedMult = 0.82;
+      f._baseSpeedMult = 0.82;
+      f._dmJuggTicks = 900; // 15 seconds
+      f.weapon = { type: "hammer", ammo: getPerkWeaponAmmo(f.perk, "hammer") };
+      this.io.to(this.id).emit("sfx", { type: "pickup_hammer", x: Math.round(f.x), y: Math.round(f.y) });
+      return true;
+    }
+    const wt = upg === "rocket" ? "rocket" : "laser";
+    f.weapon = { type: wt, ammo: getPerkWeaponAmmo(f.perk, wt) };
+    this.io.to(this.id).emit("sfx", { type: wt === "rocket" ? "pickup_rocket" : "pickup_laser", x: Math.round(f.x), y: Math.round(f.y) });
+    return true;
+  }
   announceKill(killer, victim, opts = {}) {
-    if (victim) victim._killStreak = 0;
+    if (victim) {
+      victim._killStreak = 0;
+      victim._dmUpgradeType = null;
+      victim._dmJuggTicks = 0;
+      victim.isJuggernaut = false;
+      victim.w = 32;
+      victim.h = 50;
+    }
     if (!this.io || !killer || killer === victim) return;
+    killer._dmDeathStreak = 0;
     const now = Date.now();
     killer._killStreak = (killer._killStreak || 0) + 1;
+    if (this.modeType === "deathmatch" && this.state === "PLAYING") {
+      if (killer._isKing) {
+        killer.health = Math.min(killer.maxHealth || 100, (killer.health || 0) + 20);
+        killer.buffAdrenaline = Math.max(killer.buffAdrenaline || 0, 240);
+      }
+      if (killer._killStreak === 3) {
+        killer.buffAegis = true;
+        this.io.to(this.id).emit("sfx", { type: "buff_aegis", x: Math.round(killer.x), y: Math.round(killer.y) });
+      } else if (killer._killStreak === 5) {
+        killer._dmUpgradeType = Math.random() < 0.5 ? "laser" : "rocket";
+        this.io.to(this.id).emit("sfx", { type: "buff_aegis", x: Math.round(killer.x), y: Math.round(killer.y) });
+        if (killer.isBot) {
+          setTimeout(() => { if (!killer.isDead && killer._dmUpgradeType) this.claimDmUpgrade(killer.id); }, 650);
+        }
+      } else if (killer._killStreak === 8) {
+        killer._dmUpgradeType = "juggernaut";
+        this.io.to(this.id).emit("sfx", { type: "buff_aegis", x: Math.round(killer.x), y: Math.round(killer.y) });
+        if (killer.isBot) {
+          setTimeout(() => { if (!killer.isDead && killer._dmUpgradeType === "juggernaut") this.claimDmUpgrade(killer.id); }, 650);
+        }
+      }
+    }
     if (now - (killer._lastKillAt || 0) <= 4200) {
       killer._multiKill = (killer._multiKill || 1) + 1;
     } else {
@@ -1047,6 +1241,7 @@ class GameRoom {
     }
     killer._lastKillAt = now;
     const emitUT = (sfxType, toastText, col) => {
+      if (this.modeType === "deathmatch") return;
       this.io.to(this.id).emit("sfx", { type: sfxType });
       if (toastText) {
         this.io.to(this.id).emit("vfx", { type: "mutator_toast", text: toastText, col: col || "#f59e0b" });
@@ -1106,7 +1301,7 @@ class GameRoom {
   }
   spawnPickup() {
     if (this.currentStage.noDrops) return;
-    if (this.modeType === "training") return;
+    if (this.modeType === "training" || this.modeType === "deathmatch") return;
     const playerCount = Math.max(1, Object.values(this.players).filter((f) => !f.isSpectator).length);
     const maxPickups = Math.min(22, 8 + playerCount * 2);
     for (let spawnIndex = 0; spawnIndex < playerCount; spawnIndex++) {
@@ -1172,7 +1367,7 @@ class GameRoom {
       const now = performance.now();
       this.serverTick = Math.round(now - this.lastTickTime);
       this.lastTickTime = now;
-      const isWarmup = this.modeType === "ffa" && this.state === "WAITING_FOR_PLAYERS";
+      const isWarmup = (this.modeType === "ffa" || this.modeType === "deathmatch") && this.state === "WAITING_FOR_PLAYERS";
       let isSlowSkip = false;
       if (this._slowMoTicks > 0) {
         this._slowMoTicks--;
@@ -1386,7 +1581,7 @@ class GameRoom {
                 if (doInvert) f.trapConfusion = 90;
                 const pick = glitchPool[Math.floor(Math.random() * glitchPool.length)];
                 if (WEAPONS[pick]) {
-                  f.weapon = { type: pick, ammo: WEAPONS[pick].ammo };
+                  f.weapon = { type: pick, ammo: getPerkWeaponAmmo(f.perk, pick) };
                   this.io.to(f.id).emit("sfx", { type: "pickup_" + pick, x: Math.round(f.x || 0), y: Math.round(f.y || 0) });
                 }
               }
@@ -1800,12 +1995,40 @@ class GameRoom {
             }
             f.dx = 0;
             f.dy = 0;
-          } else if ((isWarmup || this.modeType === "training") && (f.isDead || f.health <= 0)) {
+          } else if ((isWarmup || this.modeType === "training" || (this.modeType === "deathmatch" && this.state === "PLAYING")) && (f.isDead || f.health <= 0)) {
+            const isDmLive = this.modeType === "deathmatch" && this.state === "PLAYING";
+            if (isDmLive && !f._dmCountedDeath) {
+              f._dmCountedDeath = true;
+              f._dmDeathStreak = (f._dmDeathStreak || 0) + 1;
+              f._dmUpgradeType = null;
+              f._dmJuggTicks = 0;
+              f.isJuggernaut = false;
+              f.w = 32;
+              f.h = 50;
+              if (f._isKing) {
+                f._isKing = false;
+                this._crownHolderId = null;
+                const ww = this.worldW || 3400;
+                const wh = this.worldH || 1400;
+                const cx = Math.round(f.x + 16);
+                const cy = Math.round(f.y + 16);
+                const hasFloorBelow = (this.currentStage && Array.isArray(this.currentStage.platforms)) && this.currentStage.platforms.some(
+                  (p) => p && !p._broken && !p._hidden && cx >= p.x - 16 && cx <= p.x + p.w + 16 && p.y >= cy - 20 && p.y <= cy + 280
+                );
+                if (!hasFloorBelow || cx < 140 || cx > ww - 140 || cy > wh - 220 || cy < 60) {
+                  const cs = (this.currentStage && this.currentStage.centerSpot) || { x: Math.round(ww * 0.5), y: 554 };
+                  this._dmCrownSpot = { x: cs.x, y: cs.y };
+                } else {
+                  this._dmCrownSpot = { x: cx, y: cy };
+                }
+              }
+            }
             f._warmupRespawnT = (f._warmupRespawnT || 0) + 1;
-            if (f._warmupRespawnT >= 140) {
+            const respawnTicks = isDmLive ? 300 : 140;
+            if (f._warmupRespawnT >= respawnTicks) {
               const prevWepType = this.modeType === "training" && f.weapon ? f.weapon.type : null;
               const prevInf = !!f._infAmmo;
-              const sp = this._getSpawnPoint(fi);
+              const sp = isDmLive ? this._getSmartDmSpawn(f) : this._getSpawnPoint(fi);
               f.reset(null);
               f.x = sp.x;
               f.y = sp.y;
@@ -1815,14 +2038,44 @@ class GameRoom {
                 f.maxHealth = 1;
               }
               f.health = f.maxHealth;
-              if (prevWepType && WEAPONS[prevWepType]) {
-                f.weapon = { type: prevWepType, ammo: WEAPONS[prevWepType].ammo };
+              if (isDmLive) {
+                this._giveDmLoadout(f);
+                f._spawnShieldTicks = 90;
+                f._dmCountedDeath = false;
+                const leaderKills = this.fighters.reduce((mx, o) => Math.max(mx, o ? (o.kills || 0) : 0), 0);
+                if ((leaderKills - (f.kills || 0) >= 5) || (f._dmDeathStreak || 0) >= 3) {
+                  f.buffAegis = true;
+                  f.buffAdrenaline = Math.max(f.buffAdrenaline || 0, 480);
+                  f._dmDeathStreak = 0;
+                  this.io.to(this.id).emit("sfx", { type: "buff_aegis", x: Math.round(f.x), y: Math.round(f.y) });
+                }
+              } else if (prevWepType && WEAPONS[prevWepType]) {
+                f.weapon = { type: prevWepType, ammo: getPerkWeaponAmmo(f.perk, prevWepType) };
               } else if (this.currentStage && this.currentStage.defaultWeapon && WEAPONS[this.currentStage.defaultWeapon]) {
-                f.weapon = { type: this.currentStage.defaultWeapon, ammo: WEAPONS[this.currentStage.defaultWeapon].ammo };
+                f.weapon = { type: this.currentStage.defaultWeapon, ammo: getPerkWeaponAmmo(f.perk, this.currentStage.defaultWeapon) };
               }
               f._infAmmo = prevInf;
               f._warmupRespawnT = 0;
               f._forcePosSeq = (f._forcePosSeq || 0) + 1;
+            }
+          }
+          if (f._dmJuggTicks > 0 && !f.isDead && !f.isSpectator) {
+            f._dmJuggTicks--;
+            if (f._dmJuggTicks <= 0) {
+              f.isJuggernaut = false;
+              f.w = 32;
+              f.h = 50;
+              applyPerk(f, f.perk || "none");
+              f.health = Math.min(f.health, f.maxHealth);
+              this._giveDmLoadout(f);
+            }
+          }
+          if (f._spawnShieldTicks > 0 && !f.isDead && !f.isSpectator) {
+            if (f.input && (f.input.attack || f.input.throw)) {
+              f._spawnShieldTicks = 0;
+            } else {
+              f._spawnShieldTicks--;
+              f.health = f.maxHealth;
             }
           }
           if (f.isBot && !f.isDead && !f.isSpectator) {
@@ -1847,6 +2100,10 @@ class GameRoom {
             }
           }
           f.update(this.fighters, this.projectiles, this.currentStage, this.pickups, this.boxes, this, now, this.hazards);
+          if (f._spawnShieldTicks > 0 && !f.isSpectator) {
+            f.health = f.maxHealth;
+            f.isDead = false;
+          }
           tickBuffs(f, this);
         }
         const targets = this.fighters;
@@ -1863,7 +2120,7 @@ class GameRoom {
               this.io.to(this.id).emit("vfx", { type: "lightning_strike", xs: [st.x] });
               this.io.to(this.id).emit("sfx", { type: "lightning_strike", x: st.x, y: st.y });
               const owner = this.fighters.find((f) => f.id === st.ownerId) || null;
-              const isWarmup = this.modeType === "ffa" && this.state === "WAITING_FOR_PLAYERS";
+              const isWarmup = (this.modeType === "ffa" || this.modeType === "deathmatch") && this.state === "WAITING_FOR_PLAYERS";
               const isSpleef = this.currentStage && this.currentStage.mutator === "spleef";
               for (const f of this.fighters) {
                 if (f.isDead || f.isSpectator) continue;
@@ -1955,7 +2212,7 @@ class GameRoom {
             }
           }
         }
-        if (this.state === "PLAYING" && this.countdown <= 0 && this.modeType !== "training" && this.fighters.length > 1) {
+        if (this.state === "PLAYING" && this.countdown <= 0 && this.modeType !== "training" && this.modeType !== "deathmatch" && this.fighters.length > 1) {
           this._roundTicks = (this._roundTicks || 0) + 1;
           const sdThreshold = this.modeType === "team" ? Math.max(30, this.timeLimit || 120) * 60 : 2400;
           if (!this._suddenDeath && this._roundTicks === sdThreshold - 300) {
@@ -2013,6 +2270,106 @@ class GameRoom {
           }
         }
       }
+      if (this.modeType === "deathmatch" && this.state === "PLAYING") {
+        this._dmTicks = (this._dmTicks || 0) + 1;
+        // Periodic top-down Buff Capsule drops (every 12s, max 4 capsules on map — no weapon spam)
+        if (this._dmTicks > 0 && this._dmTicks % 720 === 0) {
+          const capCount = this.pickups.filter((p) => p && p.isCapsule).length;
+          if (capCount < 4) {
+            const ww = this.worldW || 3400;
+            const rx = 280 + Math.random() * Math.max(600, ww - 560);
+            const pk = new WeaponPickup("__capsule__", rx, 50, (Math.random() - 0.5) * 2, 1.5);
+            pk.capsuleType = randomCapsuleType();
+            pk.isCapsule = true;
+            pk.roomRef = this;
+            this.pickups.push(pk);
+            if (this._createP2BodyForPickup) this._createP2BodyForPickup(pk);
+          }
+        }
+        // Passive King's Crown HP Regen (+2 HP every 15 ticks = +8 HP/sec)
+        if (this._dmTicks % 15 === 0) {
+          for (const f of this.fighters) {
+            if (f && f._isKing && !f.isDead && !f.isSpectator && f.health < (f.maxHealth || 100)) {
+              f.health = Math.min(f.maxHealth || 100, f.health + 2);
+            }
+          }
+        }
+        // Center Control Point: alternates between King's Crown (if unheld) and Unique Center Buff
+        if (this._dmTicks >= (this._dmNextCenterAt || 1500)) {
+          this._dmNextCenterAt = this._dmTicks + 2100; // every 35s
+          const cs = (this.currentStage && this.currentStage.centerSpot) || { x: Math.round((this.worldW || 3400) * 0.5), y: 560 };
+          this._dmCenterToggle = (this._dmCenterToggle || 0) + 1;
+          const someoneKing = this.fighters.some((o) => o && o._isKing && !o.isDead);
+          if (!someoneKing && !this._dmCrownSpot && (this._dmCenterToggle % 2 === 1)) {
+            this._dmCrownSpot = { x: cs.x, y: cs.y };
+            this.io.to(this.id).emit("sfx", { type: "buff_aegis", x: cs.x, y: cs.y });
+          } else {
+            const centerBuffs = ["aegis", "overdrive", "adrenaline", "medkit"];
+            const cb = centerBuffs[Math.floor(Math.random() * centerBuffs.length)];
+            const pk = new WeaponPickup("__capsule__", cs.x, cs.y - 30, 0, -2);
+            pk.capsuleType = cb;
+            pk.isCapsule = true;
+            pk.roomRef = this;
+            this.pickups.push(pk);
+            if (this._createP2BodyForPickup) this._createP2BodyForPickup(pk);
+          }
+        }
+        // Check King's Crown pickup
+        if (this._dmCrownSpot) {
+          for (const f of this.fighters) {
+            if (!f || f.isDead || f.isSpectator) continue;
+            if (Math.hypot((f.x + 16) - this._dmCrownSpot.x, (f.y + 25) - this._dmCrownSpot.y) < 48) {
+              f._isKing = true;
+              this._crownHolderId = f.id;
+              this._dmCrownSpot = null;
+              f.buffAdrenaline = Math.max(f.buffAdrenaline || 0, 360);
+              this.io.to(this.id).emit("sfx", { type: "buff_aegis", x: Math.round(f.x), y: Math.round(f.y) });
+              break;
+            }
+          }
+        }
+        // Global Chaos Events (every ~45s, lasts 14s)
+        if (this._dmEventTimer > 0) {
+          this._dmEventTimer--;
+          if (this._dmEvent === "CRATE_SHOWER" && this._dmEventTimer % 110 === 0) {
+            const rx = 260 + Math.random() * Math.max(600, (this.worldW || 3400) - 520);
+            const pk = new WeaponPickup("__capsule__", rx, 50, (Math.random() - 0.5) * 3, 2);
+            pk.capsuleType = randomCapsuleType();
+            pk.isCapsule = true;
+            pk.roomRef = this;
+            this.pickups.push(pk);
+            if (this._createP2BodyForPickup) this._createP2BodyForPickup(pk);
+          }
+          if (this._dmEventTimer <= 0) {
+            if (this._dmEvent === "LOW_GRAVITY" && this.currentStage) {
+              this.currentStage.gravity = this._dmBaseGravity;
+            }
+            this._dmEvent = null;
+          }
+        } else if (this._dmTicks >= (this._dmNextEventAt || 2400)) {
+          this._dmNextEventAt = this._dmTicks + 2700; // every 45s
+          const evPool = ["SPEED_FRENZY", "GHOST_HUNT", "OVERDRIVE_RUSH", "LOW_GRAVITY", "CRATE_SHOWER"].filter((ev) => ev !== this._dmLastEventType);
+          const ev = evPool[Math.floor(Math.random() * evPool.length)];
+          this._dmLastEventType = ev;
+          this._dmEvent = ev;
+          this._dmEventTimer = 840; // 14s
+          if (ev === "SPEED_FRENZY") {
+            this.fighters.forEach((f) => { if (f && !f.isDead && !f.isSpectator) f.buffAdrenaline = Math.max(f.buffAdrenaline || 0, 840); });
+            this.io.to(this.id).emit("sfx", { type: "buff_adrenaline" });
+          } else if (ev === "GHOST_HUNT") {
+            this.fighters.forEach((f) => { if (f && !f.isDead && !f.isSpectator) f.buffPhantom = Math.max(f.buffPhantom || 0, 840); });
+            this.io.to(this.id).emit("sfx", { type: "buff_phantom" });
+          } else if (ev === "OVERDRIVE_RUSH") {
+            this.fighters.forEach((f) => { if (f && !f.isDead && !f.isSpectator) f.buffOverdriveDashes = Math.max(f.buffOverdriveDashes || 0, 5); });
+            this.io.to(this.id).emit("sfx", { type: "buff_overdrive" });
+          } else if (ev === "LOW_GRAVITY" && this.currentStage) {
+            this.currentStage.gravity = 0.36;
+            this.io.to(this.id).emit("sfx", { type: "buff_overdrive" });
+          } else if (ev === "CRATE_SHOWER") {
+            this.io.to(this.id).emit("sfx", { type: "buff_medkit" });
+          }
+        }
+      }
       if (this.state === "PLAYING") {
         let aliveCount = 0;
         let winner = null;
@@ -2045,6 +2402,18 @@ class GameRoom {
             winMsg = winTeam ? `${winTeam.toUpperCase()} TEAM WINS` : "NOBODY";
             this.broadcastRoomInfo();
           }
+        } else if (this.modeType === "deathmatch") {
+          const sorted = this.fighters
+            .filter((f) => f && !f.isSpectator && !f.trainingDummy)
+            .sort((a, b) => (b.kills - a.kills) || (a.deaths - b.deaths));
+          const top = sorted[0] || null;
+          const timeUp = (this._dmTicks || 0) >= (this.dmTimeLimit || 300) * 60;
+          if (timeUp && top) {
+            isGameOver = true;
+            winner = top;
+            this.matchWinner = top.name;
+            winMsg = `${top.name} WINS (${top.kills} KILLS)`;
+          }
         } else if (this.modeType !== "training") {
           if (aliveCount <= 1 && this.fighters.length > 1) {
             isGameOver = true;
@@ -2058,6 +2427,12 @@ class GameRoom {
           this.state = "GAME_OVER";
           this._slowMoTicks = 108;
           const fkPos = this._lastDeathPos || (winner ? { x: Math.round(winner.x + 16), y: Math.round(winner.y + 25) } : { x: Math.round((this.worldW || 1600) * 0.5), y: 360 });
+          const dmLeaderboard = this.modeType === "deathmatch"
+            ? this.fighters
+                .filter((f) => f && !f.isSpectator && !f.trainingDummy)
+                .sort((a, b) => (b.kills - a.kills) || (a.deaths - b.deaths))
+                .map((f) => ({ id: f.id, name: f.name, kills: f.kills || 0, deaths: f.deaths || 0, color: f.color, isKing: !!f._isKing }))
+            : null;
           this.io.to(this.id).emit("gameOver", {
             winner: winMsg,
             mode: this.modeType,
@@ -2065,6 +2440,8 @@ class GameRoom {
             matchWinner: this.matchWinner,
             isJuggernautRound: this.isJuggernautRound,
             juggernautWon: this.isJuggernautRound && winMsg === "JUGGERNAUT WINS",
+            dmLeaderboard,
+            dmReturnSec: this.modeType === "deathmatch" ? 10 : 0,
             fk: fkPos
           });
           if (this.onGameOverCallback) {
@@ -2079,6 +2456,15 @@ class GameRoom {
               this.countdown = 0;
               this.prepareNewRound();
             }, 1800);
+          } else if (this.modeType === "deathmatch") {
+            if (this._dmEndTimer) clearTimeout(this._dmEndTimer);
+            this._dmEndTimer = setTimeout(() => {
+              this._dmEndTimer = null;
+              if (!this.loop) return;
+              this.matchWinner = null;
+              this.enterWarmup();
+              this.broadcastRoomInfo();
+            }, 10000);
           } else if (!this.matchWinner) {
             setTimeout(() => {
               this.state = "COUNTDOWN";
@@ -2186,6 +2572,12 @@ class GameRoom {
       if (f.trapDisarm > 0) o.da = f.trapDisarm | 0;
       if (f.trapJackTimer > 0) o.jk = f.trapJackTimer | 0;
       if (f._isKing) o.kg = 1;
+      if (f._spawnShieldTicks > 0) o.ss = 1;
+      if (f._dmUpgradeType) o.lr = f._dmUpgradeType;
+      if ((f._killStreak || 0) >= 2) o.ks = f._killStreak;
+      if (this.modeType === "deathmatch" && f.isDead && f._warmupRespawnT > 0) {
+        o.rt = +Math.max(0, (300 - f._warmupRespawnT) / 60).toFixed(1);
+      }
       if (f.grounded) o.g = 1;
       if (f.isCrouching) o.cr = 1;
       if (f._isHarpoonPulled) o.hpul = 1;
@@ -2292,6 +2684,22 @@ class GameRoom {
       const remTicks = Math.max(0, Math.max(30, this.timeLimit || 120) * 60 - (this._roundTicks || 0));
       payload.rt = Math.ceil(remTicks / 60);
     }
+    if (this.modeType === "deathmatch" && this.state === "PLAYING") {
+      const remTicks = Math.max(0, (this.dmTimeLimit || 300) * 60 - (this._dmTicks || 0));
+      const dmObj = {
+        kl: this.dmKillLimit || 25,
+        tl: Math.ceil(remTicks / 60)
+      };
+      if (this._dmEvent && this._dmEventTimer > 0) {
+        dmObj.ev = this._dmEvent;
+        dmObj.evT = Math.ceil(this._dmEventTimer / 60);
+      }
+      if (this._dmCrownSpot) dmObj.cr = this._dmCrownSpot;
+      payload.dm = dmObj;
+      if (this._dmEvent === "LOW_GRAVITY" && this.currentStage) {
+        payload.gr = this.currentStage.gravity;
+      }
+    }
     this.io.to(this.id).emit("s", payload);
   }
   getFighters() {
@@ -2368,7 +2776,7 @@ class GameRoom {
           reply("Usage: /map <mapId>", "#f87171");
           break;
         }
-        const pool = this.modeType === "team" ? TEAM_STAGES : STAGES;
+        const pool = this.modeType === "team" ? TEAM_STAGES : this.modeType === "deathmatch" ? DM_STAGES : STAGES;
         const idx = pool.findIndex((s) => String(s.id).toLowerCase() === q || String(s.name || "").toLowerCase().includes(q));
         if (idx < 0) {
           reply(`Map not found: ${args[0]}`, "#f87171");
@@ -2464,6 +2872,7 @@ class GameRoom {
   }
   stop() {
     this.loop = false;
+    if (this._dmEndTimer) { clearTimeout(this._dmEndTimer); this._dmEndTimer = null; }
   }
 }
 export { GameRoom };

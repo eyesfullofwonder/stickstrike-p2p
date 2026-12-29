@@ -51,9 +51,9 @@ function getWeaponRangeBand(wType, effRangeMult = 1, isDemo = false) {
   if (!base) return null;
   let min = base.min * Math.max(0.75, Math.min(1.25, effRangeMult));
   let max = base.max * Math.max(0.75, Math.min(1.3, effRangeMult));
-  if (wType === "freeze") min = Math.max(min, isDemo ? 165 : 155);
-  else if (wType === "grenade") min = Math.max(min, isDemo ? 160 : 205);
-  else if (wType === "rocket") min = Math.max(min, isDemo ? 160 : 205);
+  if (wType === "freeze") min = isDemo ? Math.min(min, 75) : Math.max(min, 155);
+  else if (wType === "grenade") min = isDemo ? Math.min(min, 75) : Math.max(min, 205);
+  else if (wType === "rocket") min = isDemo ? Math.min(min, 85) : Math.max(min, 205);
   const hardMax = Math.min(750, Math.round(base.fireMax * 0.88));
   max = Math.min(max, hardMax);
   min = Math.min(min, Math.max(70, max - 80));

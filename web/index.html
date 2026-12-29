@@ -13,6 +13,7 @@
     <title>Stick Strike | Online Multiplayer</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/lobby.css">
+    <link rel="stylesheet" href="editor/editor.css">
     <style>
     *, *::before, *::after { box-sizing: border-box; }
     body, #game-container, #lobby-overlay, #room-lobby-overlay { user-select:none; -webkit-user-select:none; }
@@ -508,6 +509,170 @@
         pointer-events:auto;
     }
     #hud-bottom-dock:not(:has(#ffa-warmup-hud:not(.hidden), #hud-room-code:not(.hidden))) { display:none; }
+    #hud-controls-card {
+        position:fixed; right:14px; bottom:14px; z-index:440;
+        display:grid; grid-template-columns:repeat(2, minmax(134px, auto)); gap:4px 14px;
+        padding:8px 11px; border-radius:10px; box-sizing:border-box;
+        background:rgba(10, 14, 24, 0.78);
+        border:1px solid rgba(255, 255, 255, 0.12);
+        pointer-events:none; user-select:none;
+        font-family:'Inter', sans-serif;
+        transform-origin:bottom right;
+    }
+    #hud-controls-card.hidden { display:none !important; }
+    .hud-ctrl-item {
+        display:flex; align-items:center; justify-content:space-between; gap:8px;
+        font-size:10.5px; font-weight:600; color:rgba(203, 213, 225, 0.9);
+        line-height:1.2; white-space:nowrap;
+    }
+    .hud-ctrl-key {
+        font-family:'Orbitron', sans-serif; font-size:8.5px; font-weight:800;
+        letter-spacing:0.4px; color:#f8fafc;
+        background:rgba(148, 163, 184, 0.16);
+        border:1px solid rgba(148, 163, 184, 0.28);
+        border-radius:4px; padding:2px 5px; white-space:nowrap;
+    }
+    @media (max-width: 980px), (max-height: 520px) { #hud-controls-card { display:none !important; } }
+    /* DM Weapon Loadout Picker (Emote-menu style) */
+    #dm-weapon-modal {
+        position:fixed; left:50%; top:50%; transform:translate(-50%, -50%);
+        transform-origin:center center;
+        z-index:10020; width:min(540px, 92vw); max-height:min(86vh, 620px);
+        overflow-y:auto; box-sizing:border-box;
+        background:rgba(12, 16, 28, 0.96);
+        border:1px solid rgba(56, 189, 248, 0.42);
+        border-radius:14px; padding:16px 18px 18px;
+        box-shadow:0 24px 64px rgba(0, 0, 0, 0.75);
+        font-family:'Orbitron', sans-serif;
+    }
+    #dm-weapon-modal.hidden { display:none !important; }
+    .dm-wep-head {
+        display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+        margin-bottom:12px;
+    }
+    .dm-wep-head h3 { margin:0; font-size:13px; letter-spacing:1.6px; color:#7dd3fc; }
+    .dm-wep-sub { font-family:'Inter', sans-serif; font-size:11px; color:#94a3b8; }
+    .dm-wep-grid {
+        display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px;
+    }
+    .dm-wep-card {
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+        padding:10px 6px 8px; border-radius:10px; min-width:0;
+        background:rgba(255, 255, 255, 0.04);
+        border:1px solid rgba(148, 163, 184, 0.16);
+        color:#cbd5e1; cursor:pointer; transition:all 0.14s ease;
+    }
+    .dm-wep-card:hover { background:rgba(56, 189, 248, 0.14); border-color:rgba(56, 189, 248, 0.55); color:#fff; transform:translateY(-1px); }
+    .dm-wep-card.active { background:rgba(56, 189, 248, 0.22); border-color:#38bdf8; color:#fff; box-shadow:0 0 14px rgba(56, 189, 248, 0.3); }
+    .dm-wep-card canvas { width:72px; max-width:100%; height:32px; display:block; pointer-events:none; }
+    .dm-wep-card span { font-size:9px; font-weight:800; letter-spacing:0.6px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+    @media (max-width: 680px) {
+        #dm-weapon-modal { padding:12px 12px 14px; }
+        .dm-wep-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+        .dm-wep-card { padding:8px 4px 6px; }
+        .dm-wep-card canvas { width:58px; height:26px; }
+    }
+    @media (max-width: 440px) {
+        .dm-wep-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-height: 540px) {
+        #dm-weapon-modal { padding:10px 12px; max-height:92vh; }
+        .dm-wep-head { margin-bottom:8px; }
+        .dm-wep-card { padding:6px 4px; gap:3px; }
+        .dm-wep-card canvas { width:56px; height:24px; }
+    }
+    #dm-action-bar {
+        position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+        transform-origin:bottom center;
+        z-index:465; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px;
+        max-width:92vw; box-sizing:border-box;
+        padding:10px 18px; border-radius:12px;
+        background:rgba(10, 14, 26, 0.9);
+        border:1px solid rgba(56, 189, 248, 0.45);
+        box-shadow:0 10px 30px rgba(0, 0, 0, 0.6);
+        font-family:'Orbitron', sans-serif; font-size:12px; font-weight:800; color:#e2e8f0;
+    }
+    #dm-action-bar.hidden { display:none !important; }
+    #dm-action-bar.upgrade-ready {
+        border-color:rgba(250, 204, 21, 0.85);
+        background:linear-gradient(135deg, rgba(40, 28, 8, 0.95), rgba(16, 14, 28, 0.95));
+        color:#fde047;
+        box-shadow:0 0 24px rgba(250, 204, 21, 0.35);
+    }
+    .dm-act-btn {
+        border:1px solid rgba(56, 189, 248, 0.5); background:rgba(56, 189, 248, 0.18);
+        color:#e0f2fe; border-radius:7px; padding:6px 12px;
+        font-family:'Orbitron', sans-serif; font-size:10px; font-weight:800;
+        cursor:pointer; letter-spacing:0.8px;
+    }
+    .dm-act-btn:hover { background:rgba(56, 189, 248, 0.35); color:#fff; }
+    .dm-act-btn.gold {
+        border-color:#fde047; background:linear-gradient(135deg, #facc15, #f59e0b); color:#0b0d14;
+    }
+    /* Centered Circular Respawn Ring for Deathmatch */
+    #dm-respawn-center {
+        position:fixed; left:50%; top:50%; transform:translate(-50%, -50%);
+        z-index:468; display:flex; flex-direction:column; align-items:center; gap:12px;
+        pointer-events:auto; user-select:none;
+        font-family:'Orbitron', sans-serif;
+    }
+    #dm-respawn-center.hidden { display:none !important; }
+    .dm-ring-wrap {
+        position:relative; width:96px; height:96px;
+        display:flex; align-items:center; justify-content:center;
+        background:rgba(10, 14, 26, 0.84);
+        border-radius:50%;
+        box-shadow:0 12px 36px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+    .dm-ring-svg {
+        position:absolute; inset:0; width:96px; height:96px;
+        transform:rotate(-90deg);
+    }
+    .dm-ring-bg { fill:none; stroke:rgba(148, 163, 184, 0.2); stroke-width:5; }
+    .dm-ring-fg {
+        fill:none; stroke:#38bdf8; stroke-width:5; stroke-linecap:round;
+        stroke-dasharray:264; stroke-dashoffset:0;
+        transition:stroke-dashoffset 0.1s linear;
+    }
+    .dm-ring-num {
+        font-size:22px; font-weight:900; color:#f8fafc;
+        font-variant-numeric:tabular-nums;
+    }
+    .dm-respawn-lbl {
+        font-size:10px; font-weight:800; letter-spacing:2px; color:#94a3b8;
+        text-shadow:0 2px 8px rgba(0,0,0,0.85);
+    }
+    .dm-respawn-wep-btn {
+        border:1px solid rgba(56, 189, 248, 0.65);
+        background:rgba(12, 22, 42, 0.92);
+        color:#e0f2fe; border-radius:9px; padding:9px 18px;
+        font-family:'Orbitron', sans-serif; font-size:11px; font-weight:800;
+        letter-spacing:1.1px; cursor:pointer;
+        box-shadow:0 8px 24px rgba(0,0,0,0.55);
+        transition:all 0.14s ease;
+    }
+    .dm-respawn-wep-btn:hover { background:rgba(56, 189, 248, 0.28); color:#fff; transform:translateY(-1px); }
+    /* Deathmatch End-of-Match Leaderboard */
+    #dm-results-modal {
+        position:fixed; left:50%; top:50%; transform:translate(-50%, -50%);
+        z-index:10025; width:min(520px, 92vw); max-height:min(86vh, 640px);
+        overflow-y:auto; box-sizing:border-box;
+        background:rgba(10, 14, 26, 0.96);
+        border:1px solid rgba(250, 204, 21, 0.55);
+        border-radius:14px; padding:18px 20px;
+        box-shadow:0 24px 64px rgba(0, 0, 0, 0.78);
+        font-family:'Orbitron', sans-serif; color:#f8fafc;
+    }
+    #dm-results-modal.hidden { display:none !important; }
+    .dm-res-title { font-size:16px; font-weight:900; letter-spacing:2px; color:#facc15; text-align:center; margin:0 0 4px; }
+    .dm-res-sub { font-family:'Inter', sans-serif; font-size:12px; color:#94a3b8; text-align:center; margin:0 0 14px; }
+    .dm-res-table { width:100%; border-collapse:collapse; font-size:11px; }
+    .dm-res-table th { text-align:left; font-size:9px; letter-spacing:1.2px; color:#64748b; padding:6px 8px; border-bottom:1px solid rgba(148,163,184,0.18); }
+    .dm-res-table th.num, .dm-res-table td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .dm-res-table td { padding:7px 8px; border-bottom:1px solid rgba(148,163,184,0.08); }
+    .dm-res-table tr.is-me { background:rgba(56, 189, 248, 0.14); }
+    .dm-res-table tr.rank-1 td { color:#fde047; font-weight:800; }
+    .dm-res-foot { margin-top:14px; text-align:center; font-size:11px; font-weight:700; letter-spacing:1px; color:#7dd3fc; }
     .dock-bot-col {
         display:flex; flex-direction:column; align-items:center; justify-content:center;
         gap:6px; padding:10px 14px; flex-shrink:0;
@@ -2181,7 +2346,7 @@
         <nav class="b-nav">
             <button type="button" class="b-nav-item primary" onclick="openLobbyDrawer('play')">
                 <span>PLAY</span>
-                <span class="b-nav-pill">FFA 4P · TEAM 5v5</span>
+                <span class="b-nav-pill">FFA · TEAM · DM</span>
             </button>
             <button type="button" class="b-nav-item" onclick="openLobbyDrawer('join')">
                 <span>JOIN WITH CODE</span>
@@ -2197,6 +2362,10 @@
             <button type="button" class="b-nav-item" onclick="openLobbyDrawer('customize')">
                 <span>CUSTOMIZE</span>
                 <span class="b-nav-pill">HATS · AURAS</span>
+            </button>
+            <button type="button" class="b-nav-item" onclick="openLobbyDrawer('maps')">
+                <span>MAP EDITOR</span>
+                <span class="b-nav-pill" id="nav-maps-pill">MY MAPS</span>
             </button>
             <button type="button" class="b-nav-item" onclick="openLobbyDrawer('settings')">
                 <span>SETTINGS</span>
@@ -2234,6 +2403,33 @@
                         <span class="m-cap">5v5 · RED VS BLUE</span>
                         <span class="m-desc">6 giant tactical arenas with crate drops.</span>
                     </button>
+                    <button type="button" class="b-mode-card" id="mode-deathmatch" onclick="setGameMode('deathmatch')" style="grid-column:1 / -1;">
+                        <span class="m-title">DEATHMATCH</span>
+                        <span class="m-cap">UP TO 10 PLAYERS · RESPAWN · LOADOUTS</span>
+                        <span class="m-desc">Non-stop respawn chaos · Pick your weapon, claim the Crown, 5-kill Laser Upgrade & Chaos Events!</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="b-team-opts" id="hostDmOptions">
+                <div class="b-team-opts-inner">
+                    <div>
+                        <label class="field-label" for="hostDmMapSelect">Deathmatch Arena</label>
+                        <select class="ss-select" id="hostDmMapSelect">
+                            <option value="">Random DM Arena</option>
+                            <option value="dm_colosseum">DM Colosseum (3400px)</option>
+                            <option value="dm_neon_foundry">DM Neon Foundry (3400px)</option>
+                            <option value="dm_sky_docks">DM Sky Docks (3400px)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="hostDmTimeLimit">Match Duration</label>
+                        <select class="ss-select" id="hostDmTimeLimit">
+                            <option value="180">3 Minutes</option>
+                            <option value="300" selected>5 Minutes</option>
+                            <option value="480">8 Minutes</option>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -2336,6 +2532,15 @@
                     <div class="item-list" id="aura-list"></div>
                 </div>
             </div>
+        </div>
+
+        <!-- DRAWER 4.5: MAP EDITOR / MY MAPS -->
+        <div class="b-drawer-panel hidden" id="drawer-maps">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button type="button" class="ed-btn primary" style="flex:1;justify-content:center;height:36px;" onclick="openMapEditor(null, false)">+ NEW MAP</button>
+                <button type="button" class="ed-btn" style="height:36px;" onclick="openImportMapModal()">IMPORT CODE / LINK</button>
+            </div>
+            <div class="mm-list" id="myMapsList"></div>
         </div>
 
         <!-- DRAWER 5: SETTINGS & CONTROLS -->
@@ -2797,6 +3002,34 @@
     </div>    
     <!-- leave-confirm-modal moved outside -->
 
+    <div id="dm-weapon-modal" class="hidden" onmousedown="event.stopPropagation()">
+        <div class="dm-wep-head">
+            <h3>SELECT LOADOUT WEAPON</h3>
+            <span class="dm-wep-sub">Press B or Esc to close</span>
+        </div>
+        <div class="dm-wep-grid" id="dmWeaponGrid"></div>
+    </div>
+    <div id="dm-action-bar" class="hidden" onmousedown="event.stopPropagation()"></div>
+    <div id="dm-respawn-center" class="hidden" onmousedown="event.stopPropagation()">
+        <div class="dm-ring-wrap">
+            <svg class="dm-ring-svg" viewBox="0 0 96 96">
+                <circle class="dm-ring-bg" cx="48" cy="48" r="42"></circle>
+                <circle class="dm-ring-fg" id="dmRingFg" cx="48" cy="48" r="42"></circle>
+            </svg>
+            <span class="dm-ring-num" id="dmRingNum">5.0</span>
+        </div>
+        <div class="dm-respawn-lbl">RESPAWNING</div>
+        <button type="button" class="dm-respawn-wep-btn" onclick="window.toggleDmWeaponModal && window.toggleDmWeaponModal(true)">CHANGE WEAPON [B]</button>
+    </div>
+    <div id="dm-results-modal" class="hidden" onmousedown="event.stopPropagation()">
+        <h3 class="dm-res-title" id="dmResTitle">DEATHMATCH COMPLETE</h3>
+        <p class="dm-res-sub" id="dmResSub">FINAL STANDINGS</p>
+        <table class="dm-res-table">
+            <thead><tr><th>#</th><th>PLAYER</th><th class="num">KILLS</th><th class="num">DEATHS</th><th class="num">K/D</th></tr></thead>
+            <tbody id="dmResBody"></tbody>
+        </table>
+        <div class="dm-res-foot" id="dmResFoot">RETURNING TO WARMUP IN 10s...</div>
+    </div>
     <div id="emote-menu">
         <h3>SELECT EMOTE</h3>
         <div class="emote-buttons">
@@ -2819,6 +3052,16 @@
             <div id="chat-autocomplete"></div>
             <input type="text" id="chatInput" placeholder="Press Enter to send, Esc to close..." autocomplete="off" maxlength="60">
         </div>
+    </div>
+    <div id="hud-controls-card" class="hidden" aria-hidden="true">
+        <div class="hud-ctrl-item"><span>Move</span><span class="hud-ctrl-key">A / D</span></div>
+        <div class="hud-ctrl-item"><span>Attack</span><span class="hud-ctrl-key">L CLICK</span></div>
+        <div class="hud-ctrl-item"><span>Jump</span><span class="hud-ctrl-key">W / SPACE</span></div>
+        <div class="hud-ctrl-item"><span>Throw / Heavy</span><span class="hud-ctrl-key">Q / R CLICK</span></div>
+        <div class="hud-ctrl-item"><span>Crouch</span><span class="hud-ctrl-key">S / CTRL</span></div>
+        <div class="hud-ctrl-item"><span>Emote</span><span class="hud-ctrl-key">E</span></div>
+        <div class="hud-ctrl-item"><span>Dash</span><span class="hud-ctrl-key">SHIFT</span></div>
+        <div class="hud-ctrl-item"><span>Fullscreen</span><span class="hud-ctrl-key">F</span></div>
     </div>
     <div id="visual-fx-overlay"></div>
     <canvas id="bgCanvas"></canvas>
@@ -2869,8 +3112,219 @@
 <script defer src="js/renderer/arms.js"></script>
 <script defer src="js/renderer/character_anim.js"></script>
 <script defer src="js/renderer/character.js"></script>
+<script defer src="js/customMaps.js"></script>
 <script defer src="js/client.js"></script>
 <script defer src="js/page.js"></script>
+<script defer src="editor/editor.js"></script>
+
+    <!-- Back to Editor button during Editor Test Mode -->
+    <button type="button" id="editorTestBackBtn" class="hidden" onclick="leaveRoomInstantly()">← BACK TO EDITOR</button>
+
+    <!-- MAP EDITOR FULLSCREEN OVERLAY -->
+    <div id="map-editor-overlay" class="hidden">
+        <nav class="ed-nav">
+            <button type="button" class="ed-btn" id="edBtnBack">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                Lobby
+            </button>
+            <div class="ed-sep"></div>
+            <input class="ed-title-input" type="text" id="edMapName" value="My Arena" maxlength="36" aria-label="Map Name">
+            <div class="ed-badges" id="edBadges"></div>
+            <div class="ed-spacer"></div>
+            <div class="ed-pill-group">
+                <button type="button" class="ed-icon-btn" id="edBtnUndo" disabled title="Undo (Ctrl+Z)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                </button>
+                <button type="button" class="ed-icon-btn" id="edBtnRedo" disabled title="Redo (Ctrl+Y)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+                </button>
+            </div>
+            <button type="button" class="ed-btn" id="edBtnMirrorTop" title="Toggle Live Mirror X">Mirror X</button>
+            <div class="ed-sep"></div>
+            <button type="button" class="ed-btn primary" id="edBtnTest">
+                <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                Test
+            </button>
+            <button type="button" class="ed-btn success" id="edBtnSave">Save</button>
+            <button type="button" class="ed-btn" id="edBtnShare">Share</button>
+            <button type="button" class="ed-btn amber" id="edBtnSubmit">Submit to Game</button>
+            <div class="ed-sep"></div>
+            <button type="button" class="ed-btn" id="edBtnExportJson" title="Download .json">Export</button>
+            <button type="button" class="ed-btn" id="edBtnImportJson" title="Load .json">Import</button>
+            <input type="file" id="edJsonFileInput" accept=".json,application/json" style="display:none">
+            <button type="button" class="ed-btn danger" id="edBtnClear" title="Reset map">Reset</button>
+        </nav>
+        <div class="ed-body">
+            <aside class="ed-left">
+                <div class="ed-sec-title">Tools</div>
+                <div class="ed-tool-grid">
+                    <button type="button" class="ed-tool active" data-tool="select">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+                        Select
+                    </button>
+                    <button type="button" class="ed-tool" data-tool="eraser">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16a2 2 0 0 1 0-2.83l9.9-9.9a2 2 0 0 1 2.83 0l5.44 5.44a2 2 0 0 1 0 2.83L13 20"/></svg>
+                        Eraser
+                    </button>
+                </div>
+
+                <div class="ed-sec-title">Platforms</div>
+                <div class="ed-tool-grid">
+                    <button type="button" class="ed-tool" data-tool="plat_solid"><span class="ed-tool-dot" style="background:#475569"></span>Solid</button>
+                    <button type="button" class="ed-tool" data-tool="plat_thin"><span class="ed-tool-dot" style="background:#94a3b8"></span>Thin</button>
+                    <button type="button" class="ed-tool" data-tool="plat_glass"><span class="ed-tool-dot" style="background:#38bdf8"></span>Glass</button>
+                    <button type="button" class="ed-tool" data-tool="plat_cloud"><span class="ed-tool-dot" style="background:#e2e8f0"></span>Cloud</button>
+                    <button type="button" class="ed-tool" data-tool="plat_bounce"><span class="ed-tool-dot" style="background:#22c55e"></span>Bounce</button>
+                    <button type="button" class="ed-tool" data-tool="plat_moving"><span class="ed-tool-dot" style="background:#a855f7"></span>Moving</button>
+                    <button type="button" class="ed-tool" data-tool="plat_rotating"><span class="ed-tool-dot" style="background:#f59e0b"></span>Rotating</button>
+                    <button type="button" class="ed-tool" data-tool="plat_conveyor"><span class="ed-tool-dot" style="background:#eab308"></span>Conveyor</button>
+                    <button type="button" class="ed-tool ed-tool-full" data-tool="plat_bumper"><span class="ed-tool-dot" style="background:#ec4899;border-radius:50%"></span>Bumper (Circle)</button>
+                </div>
+
+                <div class="ed-sec-title">Spawns & Objects</div>
+                <div class="ed-tool-grid">
+                    <button type="button" class="ed-tool" data-tool="spawn_ffa"><span class="ed-tool-dot" style="background:#38bdf8;border-radius:50%"></span>FFA Spawn</button>
+                    <button type="button" class="ed-tool" data-tool="spikes"><span class="ed-tool-dot" style="background:#ef4444"></span>Spikes</button>
+                    <button type="button" class="ed-tool" data-tool="spawn_red"><span class="ed-tool-dot" style="background:#ef4444;border-radius:50%"></span>Red Spawn</button>
+                    <button type="button" class="ed-tool" data-tool="spawn_blue"><span class="ed-tool-dot" style="background:#3b82f6;border-radius:50%"></span>Blue Spawn</button>
+                    <button type="button" class="ed-tool" data-tool="box"><span class="ed-tool-dot" style="background:#d97706"></span>Crate</button>
+                    <button type="button" class="ed-tool" data-tool="tnt"><span class="ed-tool-dot" style="background:#dc2626"></span>TNT</button>
+                    <button type="button" class="ed-tool ed-tool-full" data-tool="capsule"><span class="ed-tool-dot" style="background:#4ade80;border-radius:50%"></span>Buff Capsule</button>
+                </div>
+
+                <div class="ed-sec-title">Fixed Weapon</div>
+                <div class="ed-tool-grid">
+                    <select id="edWeaponSelect" class="ed-select ed-tool-full"></select>
+                    <button type="button" class="ed-tool ed-tool-full" data-tool="weapon"><span class="ed-tool-dot" style="background:#f59e0b"></span>Place Weapon</button>
+                </div>
+
+                <div class="ed-sec-title">Decor</div>
+                <div class="ed-tool-grid">
+                    <select id="edDecorSelect" class="ed-select ed-tool-full"></select>
+                    <button type="button" class="ed-tool ed-tool-full" data-tool="decor"><span class="ed-tool-dot" style="background:#2ea05f"></span>Place Decor</button>
+                </div>
+            </aside>
+
+            <main class="ed-canvas-wrap">
+                <canvas id="edCanvas"></canvas>
+                <div class="ed-toast-wrap" id="edToastWrap"></div>
+                <div class="ed-status-bar">
+                    <div class="ed-status-pill">
+                        <span><b>Box Drag</b> Multi-Select</span>
+                        <span>·</span>
+                        <span><b>Right-Click</b> Menu / Pan</span>
+                        <span>·</span>
+                        <span><b>R</b> Rotate Spike</span>
+                        <span>·</span>
+                        <span><b>Ctrl+C/V/D</b></span>
+                    </div>
+                    <div class="ed-status-pill">
+                        <span id="edCoords">0, 0</span>
+                        <span>·</span>
+                        <span id="edZoomVal">72%</span>
+                        <button type="button" class="ed-zoom-btn" id="edBtnFit">FIT</button>
+                    </div>
+                </div>
+            </main>
+
+            <aside class="ed-right">
+                <div class="ed-card">
+                    <div class="ed-card-title">Arena Settings</div>
+                    <div class="ed-row">
+                        <div class="ed-field"><label>Mode</label><select class="ed-select" id="edMapMode"><option value="ffa">FFA</option><option value="team">Team</option><option value="deathmatch">Deathmatch</option></select></div>
+                        <div class="ed-field"><label>Theme</label><select class="ed-select" id="edMapTheme"></select></div>
+                    </div>
+                    <div class="ed-row">
+                        <div class="ed-field"><label>Hazard</label><select class="ed-select" id="edMapHazard"><option value="none">None</option><option value="lava">Lava</option><option value="poison_rise">Poison Rise</option><option value="saws">Saws</option></select></div>
+                        <div class="ed-field"><label>Mutator</label><select class="ed-select" id="edMapMutator"><option value="none">None</option><option value="one_hp">1 HP</option><option value="spleef">Spleef</option><option value="crate_rain">Crate Rain</option><option value="black_hole">Black Hole</option><option value="weapon_roulette">Roulette</option></select></div>
+                    </div>
+                    <div class="ed-row">
+                        <div class="ed-field"><label>Default Weapon</label><select class="ed-select" id="edMapDefaultWep"></select></div>
+                        <div class="ed-field"><label>Gravity</label><input class="ed-input" type="number" id="edMapGravity" value="0.7" step="0.1" min="0.2" max="2.5"></div>
+                    </div>
+                    <div class="ed-row" id="edSizeRow">
+                        <div class="ed-field"><label>Width</label><input class="ed-input" type="number" id="edMapW" value="3200" step="100" min="1600" max="5600"></div>
+                        <div class="ed-field"><label>Height</label><input class="ed-input" type="number" id="edMapH" value="1000" step="100" min="800" max="2000"></div>
+                    </div>
+                    <label class="ed-check"><input type="checkbox" id="edNoDrops"> No Random Drops</label>
+                    <label class="ed-check"><input type="checkbox" id="edNoDespawn"> No Weapon Despawn</label>
+                </div>
+
+                <div class="ed-card">
+                    <div class="ed-card-title">Grid & Symmetry</div>
+                    <div class="ed-row" style="align-items:center;margin-bottom:6px">
+                        <label class="ed-check" style="margin:0"><input type="checkbox" id="edGridSnap" checked> Snap</label>
+                        <select class="ed-select" id="edGridSize"><option value="8">8px</option><option value="16" selected>16px</option><option value="20">20px</option><option value="32">32px</option><option value="64">64px</option></select>
+                    </div>
+                    <label class="ed-check"><input type="checkbox" id="edShowGrid" checked> Show Grid</label>
+                    <label class="ed-check"><input type="checkbox" id="edMirrorMode"> Mirror X (Live Sync)</label>
+                </div>
+
+                <div class="ed-card">
+                    <div class="ed-card-title">Inspector</div>
+                    <div id="edInspector"></div>
+                </div>
+            </aside>
+        </div>
+        <div id="edCtxMenu" class="ed-ctx-menu hidden"></div>
+    </div>
+
+    <!-- Share Map Modal -->
+    <div id="edShareModal" class="ed-modal-bg hidden">
+        <div class="ed-modal">
+            <h3>SHARE MAP</h3>
+            <p>Share the link or map code below. Anyone can play or edit it instantly — no server needed.</p>
+            <div class="ed-field"><label>Shareable Link</label><textarea id="edShareUrlText" readonly></textarea></div>
+            <div class="ed-field"><label>Map Code (SSMAP-...)</label><textarea id="edShareCodeText" readonly></textarea></div>
+            <div class="ed-modal-actions">
+                <button type="button" class="ed-btn primary" id="edCopyUrlBtn">Copy Link</button>
+                <button type="button" class="ed-btn" id="edCopyCodeBtn">Copy Code</button>
+                <button type="button" class="ed-btn" id="edShareCloseBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Request to Add to Game (Discord) Modal -->
+    <div id="edSubmitModal" class="ed-modal-bg hidden">
+        <div class="ed-modal">
+            <h3>REQUEST TO ADD TO GAME</h3>
+            <p>Send your map directly to the Stick Strike Discord channel for official inclusion review.</p>
+            <img id="edSubmitThumb" class="ed-thumb-preview" alt="Map preview">
+            <div class="ed-field"><label>Creator Name</label><input class="ed-input" type="text" id="edSubmitCreator" maxlength="32" placeholder="Your name"></div>
+            <div class="ed-field"><label>Short Note (Optional)</label><textarea id="edSubmitNote" maxlength="220" placeholder="Tell us what makes this map fun..."></textarea></div>
+            <div class="ed-modal-actions">
+                <button type="button" class="ed-btn" id="edSubmitCancelBtn">Cancel</button>
+                <button type="button" class="ed-btn amber" id="edSubmitSendBtn">Send Request</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Map Code / Link Modal -->
+    <div id="mmImportModal" class="ed-modal-bg hidden">
+        <div class="ed-modal">
+            <h3>IMPORT CUSTOM MAP</h3>
+            <p>Paste a shareable link (<code>?map=...</code>), map code (<code>SSMAP-...</code>), or raw JSON.</p>
+            <textarea id="mmImportInput" placeholder="SSMAP-... or https://..."></textarea>
+            <div class="ed-modal-actions">
+                <button type="button" class="ed-btn" onclick="document.getElementById('mmImportModal').classList.add('hidden')">Cancel</button>
+                <button type="button" class="ed-btn primary" id="mmImportConfirmBtn">Import & Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shared Map Link Landing Modal (?map=...) -->
+    <div id="mmSharedMapModal" class="ed-modal-bg hidden">
+        <div class="ed-modal">
+            <h3>CUSTOM MAP RECEIVED</h3>
+            <p id="mmSharedMapInfo"></p>
+            <div class="ed-modal-actions">
+                <button type="button" class="ed-btn" id="mmSharedCloseBtn">Close</button>
+                <button type="button" class="ed-btn" id="mmSharedEditBtn">Open in Editor</button>
+                <button type="button" class="ed-btn success" id="mmSharedSaveBtn">Save to My Maps</button>
+                <button type="button" class="ed-btn primary" id="mmSharedPlayBtn">▶ Play Now</button>
+            </div>
+        </div>
+    </div>
 
     <div id="rotate-overlay">
         <div class="rotate-box">
@@ -2950,6 +3404,9 @@
                     window._demoAudioEnabled = !window._demoAudioEnabled;
                     audioBtn.classList.toggle("unmuted", window._demoAudioEnabled);
                     audioBtn.innerHTML = window._demoAudioEnabled ? svgUnmuted : svgMuted;
+                    if (!window._demoAudioEnabled && typeof window._stopAnnouncerNow === "function") {
+                        window._stopAnnouncerNow();
+                    }
                 });
             }
             const tauriCore = window.__TAURI__ && window.__TAURI__.core;

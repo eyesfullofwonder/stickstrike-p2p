@@ -89,6 +89,7 @@ window.openLobbyDrawer = function(panel) {
     join: "JOIN WITH CODE",
     fighters: "SELECT FIGHTER",
     customize: "CUSTOMIZE",
+    maps: "MAP EDITOR · MY MAPS",
     settings: "SETTINGS & CONTROLS"
   };
   document.querySelectorAll(".b-drawer-panel").forEach((p) => {
@@ -109,6 +110,8 @@ window.openLobbyDrawer = function(panel) {
     const pn = document.getElementById("playerNameInput");
     const jn = document.getElementById("joinNameInput");
     if (pn && jn && jn.value) pn.value = jn.value;
+  } else if (panel === "maps") {
+    if (typeof window.refreshMyMapsDrawer === "function") window.refreshMyMapsDrawer();
   }
 };
 window.closeLobbyDrawer = function() {
@@ -204,4 +207,130 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  // ── MY MAPS LIBRARY & SHARE LINK LOADER ──
+  window.refreshMyMapsDrawer = function () {
+    const listEl = document.getElementById("myMapsList");
+    const pillEl = document.getElementById("nav-maps-pill");
+    if (!window.CustomMaps) return;
+    const maps = window.CustomMaps.listMaps();
+    if (pillEl) pillEl.textContent = maps.length > 0 ? `${maps.length} SAVED` : "MY MAPS";
+    if (!listEl) return;
+    if (maps.length === 0) {
+      listEl.innerHTML = `<div class="mm-empty">No saved maps yet.<br>Click <b>+ NEW MAP</b> to create your first arena, or import a friend's map code!</div>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    maps.forEach((m) => {
+      const card = document.createElement("div");
+      card.className = "mm-card";
+      const spCount = m.mode === "team" ? (m.redSpawns.length + m.blueSpawns.length) : m.spawnPoints.length;
+      card.innerHTML = `
+        <div class="mm-card-top">
+          <div class="mm-card-name"></div>
+          <div class="mm-card-meta">${(m.mode || "ffa").toUpperCase()} · ${(m.theme || "nature").toUpperCase()} · ${m.platforms.length}P / ${spCount}S</div>
+        </div>
+        <div class="mm-card-btns">
+          <button type="button" class="ed-btn primary" data-act="host">▶ HOST</button>
+          <button type="button" class="ed-btn success" data-act="solo">SOLO</button>
+          <button type="button" class="ed-btn" data-act="edit">EDIT</button>
+          <button type="button" class="ed-btn" data-act="share">SHARE</button>
+          <button type="button" class="ed-btn danger" data-act="del">✕</button>
+        </div>`;
+      card.querySelector(".mm-card-name").textContent = m.name || "Custom Map";
+      card.querySelector('[data-act="host"]').onclick = () => {
+        if (typeof window.playCustomMap === "function") {
+          window.playCustomMap(m, { mode: m.mode === "team" ? "team" : m.mode === "deathmatch" ? "deathmatch" : "ffa" });
+        }
+      };
+      card.querySelector('[data-act="solo"]').onclick = () => {
+        if (typeof window.playCustomMap === "function") {
+          window.playCustomMap(m, { mode: "training" });
+        }
+      };
+      card.querySelector('[data-act="edit"]').onclick = () => {
+        if (typeof window.openMapEditor === "function") window.openMapEditor(m, false);
+      };
+      card.querySelector('[data-act="share"]').onclick = async (ev) => {
+        try {
+          const url = await window.CustomMaps.buildShareUrl(m);
+          await navigator.clipboard.writeText(url);
+          const b = ev.currentTarget;
+          const prev = b.textContent;
+          b.textContent = "COPIED!";
+          setTimeout(() => { b.textContent = prev; }, 1400);
+        } catch {
+          alert("Could not copy share link.");
+        }
+      };
+      card.querySelector('[data-act="del"]').onclick = () => {
+        if (!confirm(`Delete "${m.name}"?`)) return;
+        window.CustomMaps.deleteMap(m.id);
+        window.refreshMyMapsDrawer();
+      };
+      listEl.appendChild(card);
+    });
+  };
+
+  window.openImportMapModal = function () {
+    const mod = document.getElementById("mmImportModal");
+    const inp = document.getElementById("mmImportInput");
+    if (inp) inp.value = "";
+    if (mod) mod.classList.remove("hidden");
+  };
+
+  const impBtn = document.getElementById("mmImportConfirmBtn");
+  if (impBtn) {
+    impBtn.addEventListener("click", async () => {
+      const inp = document.getElementById("mmImportInput");
+      if (!inp || !window.CustomMaps) return;
+      try {
+        const parsed = await window.CustomMaps.decodeMapCode(inp.value);
+        if (!parsed) throw new Error("Invalid map code or link.");
+        window.CustomMaps.saveMap(parsed);
+        document.getElementById("mmImportModal")?.classList.add("hidden");
+        window.refreshMyMapsDrawer();
+      } catch (err) {
+        alert("Import failed: " + (err && err.message ? err.message : "Invalid code"));
+      }
+    });
+  }
+
+  window.refreshMyMapsDrawer();
+
+  // Handle incoming ?map=SSMAP-... share link
+  (async function checkIncomingSharedMap() {
+    if (!window.CustomMaps) return;
+    const params = new URLSearchParams(window.location.search);
+    const mapParam = params.get("map");
+    if (!mapParam) return;
+    try {
+      const shared = await window.CustomMaps.decodeMapCode(mapParam);
+      if (!shared) return;
+      const mod = document.getElementById("mmSharedMapModal");
+      const info = document.getElementById("mmSharedMapInfo");
+      if (!mod || !info) return;
+      info.textContent = `"${shared.name}" — ${(shared.mode || "ffa").toUpperCase()} · ${(shared.theme || "nature").toUpperCase()} · ${shared.platforms.length} platforms`;
+      mod.classList.remove("hidden");
+      document.getElementById("mmSharedCloseBtn").onclick = () => mod.classList.add("hidden");
+      document.getElementById("mmSharedEditBtn").onclick = () => {
+        mod.classList.add("hidden");
+        if (typeof window.openMapEditor === "function") window.openMapEditor(shared, false);
+      };
+      document.getElementById("mmSharedSaveBtn").onclick = () => {
+        window.CustomMaps.saveMap(shared);
+        window.refreshMyMapsDrawer();
+        mod.classList.add("hidden");
+        window.openLobbyDrawer("maps");
+      };
+      document.getElementById("mmSharedPlayBtn").onclick = () => {
+        mod.classList.add("hidden");
+        if (typeof window.playCustomMap === "function") {
+          window.playCustomMap(shared, { mode: "training" });
+        }
+      };
+    } catch (err) {
+      console.warn("[CustomMaps] Invalid shared map URL:", err);
+    }
+  })();
 });

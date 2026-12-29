@@ -698,11 +698,11 @@ export function decideCombatAndWander(ctx) {
           }
         }
       } else if (isExplosive) {
-        const expMin = wType === "freeze" ? (isDemo ? 165 : 145) : wType === "rocket" ? (isDemo ? 120 : 175) : (isDemo ? 125 : 185);
+        const expMin = isDemo ? 30 : wType === "freeze" ? 145 : wType === "rocket" ? 175 : 185;
         const expMax = rangeBand ? rangeBand.fireMax : (wType === "rocket" ? 1450 : 820);
-        const muzzleDist = wType === "freeze" ? (isDemo ? 155 : 140) : wType === "rocket" ? (isDemo ? 105 : 140) : (isDemo ? 120 : 155);
+        const muzzleDist = isDemo ? 28 : wType === "freeze" ? 140 : wType === "rocket" ? 140 : 155;
         const muzzleBlocked = hasCloseWallAhead(cx, cy, ai.aimAngle, muzzleDist, plats, room.boxes, stage);
-        const aimingIntoFloor = (wType === "freeze" || wType === "grenade") && bot.grounded && Math.sin(ai.aimAngle) > 0.18;
+        const aimingIntoFloor = !isDemo && (wType === "freeze" || wType === "grenade") && bot.grounded && Math.sin(ai.aimAngle) > 0.18;
         const fireP = isDemo ? Math.min(1, cfg.fireRateGate * 0.85) : cfg.fireRateGate * 0.65;
         if (enemyDist >= expMin && enemyDist <= expMax && !muzzleBlocked && !aimingIntoFloor && Math.random() < fireP) {
           ctx.shoot = true;

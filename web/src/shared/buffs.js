@@ -115,14 +115,19 @@ const BUFFS = {
         const pickup = new WeaponPickup(
           fighter.weapon.type,
           fighter.x,
-          fighter.y - 20,
-          (Math.random() - 0.5) * 8,
-          -6,
-          null,
+          fighter.y - 24,
+          (Math.random() - 0.5) * 9,
+          -7,
+          fighter.id,
           fighter.weapon.ammo
         );
         pickup.roomRef = room;
+        pickup._bonusApplied = true;
         room.pickups.push(pickup);
+        if (room._createP2BodyForPickup) {
+          room._createP2BodyForPickup(pickup);
+          pickup.useP2 = true;
+        }
         fighter.weapon = null;
       }
       fighter.trapDisarm = 240;
@@ -152,7 +157,7 @@ function tickBuffs(fighter, room) {
   if (fighter.buffAdrenaline > 0) {
     fighter._speedMult = 1.5;
     fighter.buffAdrenaline--;
-    if (fighter.buffAdrenaline <= 0) fighter._speedMult = fighter.perk === "tank" ? 0.9 : 1;
+    if (fighter.buffAdrenaline <= 0) fighter._speedMult = fighter._baseSpeedMult !== void 0 ? fighter._baseSpeedMult : (fighter.perk === "tank" ? 0.9 : 1);
   }
   if (fighter.buffPhantom > 0) fighter.buffPhantom--;
   if (fighter.trapPoison > 0) {

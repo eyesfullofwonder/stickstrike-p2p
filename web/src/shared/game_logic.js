@@ -1,6 +1,6 @@
 import { STAGES, FLOOR_Y } from "./maps.js";
 import { WEAPONS } from "./weapons.js";
-import { applyPerk } from "./perks.js";
+import { applyPerk, getPerkWeaponAmmo } from "./perks.js";
 import {
   fireSword,
   fireJavelin,
@@ -232,6 +232,9 @@ class Fighter {
       this._pendingPerk = null;
     }
     applyPerk(this, this.perk || "none");
+    if (this.weapon && this.weapon.type && WEAPONS[this.weapon.type]) {
+      this.weapon.ammo = getPerkWeaponAmmo(this.perk, this.weapon.type, WEAPONS[this.weapon.type].ammo);
+    }
     this._prevHealth = this.health;
     this._lastDamageTime = 0;
     this._lastRegenTick = 0;
@@ -302,7 +305,7 @@ class Fighter {
           const p = pickups[i];
           if (Math.hypot(this.x + this.w / 2 - (p.x + 20), this.y + this.h / 2 - (p.y + 12.5)) < 48) {
             if (p.type === "blood_orb") {
-              if (this.perk === "vampire" && (!p.orbTeam || p.orbTeam !== this.team)) {
+              if (this.perk === "vampire" && p.orbSourceId !== this.id && (!p.orbTeam || p.orbTeam !== this.team)) {
                 this.health = Math.min(this.maxHealth || 100, this.health + 10);
                 if (p._p2body && room && room.physicsWorld) room.physicsWorld.removeBody(p._p2body);
                 pickups[i] = pickups[pickups.length - 1];
@@ -327,10 +330,10 @@ class Fighter {
               if (room) room.io.to(room.id).emit("sfx", { type: "pickup", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
               break;
             }
-            if (!this.weapon && !this.isJuggernaut && WEAPONS[p.type]) {
+            if (!this.weapon && !this.isJuggernaut && !(this.trapDisarm > 0) && WEAPONS[p.type]) {
               let ammo = p.ammo !== void 0 && p.ammo !== null ? p.ammo : WEAPONS[p.type].ammo;
               if (!p._bonusApplied && !p.stuck) {
-                if (this.perk === "scavenger" && !WEAPONS[p.type].noScavBonus) ammo = Math.ceil(ammo * 1.5);
+                if (this.perk === "scavenger" && WEAPONS[p.type] && !WEAPONS[p.type].noScavBonus) ammo = Math.ceil(ammo * 1.5);
                 else if (this.perk === "demolition") {
                   if (p.type === "rocket") ammo = Math.max(ammo, 5);
                   else if (p.type === "grenade" || p.type === "freeze") ammo = Math.max(ammo, 2);
@@ -756,7 +759,7 @@ function getWeaponPickupDelayMs(wType) {
         const p = pickups[i];
         if (this.x < p.x + 40 && this.x + this.w > p.x && this.y < p.y + 35 && this.y + this.h > p.y) {
           if (p.type === "blood_orb") {
-            if (this.perk === "vampire" && (!p.orbTeam || p.orbTeam !== this.team)) {
+            if (this.perk === "vampire" && p.orbSourceId !== this.id && (!p.orbTeam || p.orbTeam !== this.team)) {
               this.health = Math.min(this.maxHealth || 100, this.health + 10);
               if (p._p2body && room && room.physicsWorld) room.physicsWorld.removeBody(p._p2body);
               pickups[i] = pickups[pickups.length - 1];
@@ -779,10 +782,10 @@ function getWeaponPickupDelayMs(wType) {
             pickups.pop();
             break;
           }
-          if (this.isJuggernaut) continue;
+          if (this.isJuggernaut || (this.trapDisarm || 0) > 0) continue;
           let ammo = p.ammo;
           if (!p._bonusApplied && !p.stuck) {
-            if (this.perk === "scavenger" && !WEAPONS[p.type].noScavBonus) ammo = Math.ceil(ammo * 1.5);
+            if (this.perk === "scavenger" && WEAPONS[p.type] && !WEAPONS[p.type].noScavBonus) ammo = Math.ceil(ammo * 1.5);
             else if (this.perk === "demolition") {
               if (p.type === "rocket") ammo = Math.max(ammo, 5);
               else if (p.type === "grenade" || p.type === "freeze") ammo = Math.max(ammo, 2);
@@ -1199,7 +1202,7 @@ function getWeaponPickupDelayMs(wType) {
       this._lastDamageTime = now;
       const attacker = fighters ? fighters.find((f) => f.id === hl.ownerId) : null;
       if (curHp > 0 && newHp <= 0 && attacker && room) {
-        const isWarmup = room.modeType === "ffa" && room.state === "WAITING_FOR_PLAYERS";
+        const isWarmup = (room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS";
         if (!isWarmup) {
           attacker.kills++;
           if (typeof room.announceKill === "function") {
@@ -1500,6 +1503,9 @@ function getWeaponPickupDelayMs(wType) {
                 tgt.dropWeaponOnDeath(room);
                 clearSpecialWeaponStates(tgt);
                 if (onEvent && this.id) onEvent("kill", 1, this.id);
+                if (this.perk === "vampire") {
+                  this.health = Math.min(this.maxHealth || 100, (this.health || 0) + 15);
+                }
                 if (room.io) room.io.to(room.id).emit("sfx", { type: "death", x: Math.round(tcx), y: Math.round(tcy) });
               } else {
                 applyFighterKnockback(tgt, Math.cos(ls.angle) * 2.1, Math.sin(ls.angle) * 1.4, room, true);
@@ -1753,7 +1759,7 @@ function getWeaponPickupDelayMs(wType) {
       room.io.to(room.id).emit("vfx", { type: "hammer_swing", x: Math.round(centerX), y: Math.round(centerY), angle: dir >= 0 ? 0 : Math.PI, k: +k.toFixed(2), dir });
     }
     const isSpleef = room && room.currentStage && room.currentStage.mutator === "spleef";
-    const isWarmup = room && room.modeType === "ffa" && room.state === "WAITING_FOR_PLAYERS";
+    const isWarmup = room && (room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS";
     if (room && room.fighters) {
       const hRewindMs = !this.isCPU && (this._rttMs || 0) >= 18 ? Math.min(150, Math.round(this._rttMs * 0.5 + 40)) : 0;
       const hNowRew = hRewindMs > 0 ? performance.now() - hRewindMs : 0;
@@ -2234,7 +2240,7 @@ function getWeaponPickupDelayMs(wType) {
         const bbDmg = this.isJuggernaut ? 36 : 18;
         const isTeam = room.modeType === "team";
         const isSpleef = room.currentStage && room.currentStage.mutator === "spleef";
-        const isWarmup = room.modeType === "ffa" && room.state === "WAITING_FOR_PLAYERS";
+        const isWarmup = (room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS";
         if (room.fighters) {
           for (let i = 0; i < room.fighters.length; i++) {
             const f = room.fighters[i];
@@ -2322,6 +2328,9 @@ function getWeaponPickupDelayMs(wType) {
     pickup._bonusApplied = true;
     pickup.da = (Math.random() > 0.5 ? 1 : -1) * (1.2 + Math.random() * 1.5);
     pickup.roomRef = room;
+    if (room.modeType === "deathmatch") {
+      pickup.expiresAt = Date.now() + 9000;
+    }
     room.pickups.push(pickup);
     if (room._createP2BodyForPickup) room._createP2BodyForPickup(pickup);
   }
@@ -2672,7 +2681,7 @@ class Projectile {
     }
   }
   checkCollision(fighters, currentStage, boxes, room, pickups, onEvent) {
-    if (room && room.state !== "PLAYING" && !(room.modeType === "ffa" && room.state === "WAITING_FOR_PLAYERS")) {
+    if (room && room.state !== "PLAYING" && !((room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS")) {
       this.dmg = 0;
     }
     const canRewind = this.owner && !this.owner.isCPU && (this.owner._rttMs || 0) >= 18 && this.type !== "blood_bolt" && this.type !== "grenade" && this.type !== "freeze" && this.type !== "missile";
@@ -2744,7 +2753,7 @@ class Projectile {
         if (f) f._revealUntil = performance.now() + 1e3;
         let curHp = f.health !== void 0 ? f.health : f.hp;
         if (isNaN(curHp) || curHp === void 0) curHp = 0;
-        const isWarmup = room && room.modeType === "ffa" && room.state === "WAITING_FOR_PLAYERS";
+        const isWarmup = room && (room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS";
         if (!isWarmup && curHp - finalDmg <= 0 && !f.isDead && finalDmg > 0 && this.owner) {
           this.owner.kills++;
           if (room && typeof room.announceKill === "function") {
@@ -3042,8 +3051,8 @@ class Projectile {
       }
       if (this.owner && this.owner.perk === "assassin" && this.isPunch) {
         const targetFacing = target.facing || 1;
-        const attackDir = Math.sign(this.x - (target.x || 0));
-        if (attackDir === targetFacing) dmgToApply = Math.round(dmgToApply * 1.75);
+        const attackSide = Math.sign((this.owner.x || 0) - (target.x || 0));
+        if (attackSide === -targetFacing) dmgToApply = Math.round(dmgToApply * 1.75);
       }
       if (typeof target.takeDamage === "function") {
         const wasDead = target.isDead;
@@ -3076,23 +3085,31 @@ class Projectile {
             this.owner.health = Math.min(this.owner.maxHealth, this.owner.health + 15);
           }
           if (dmgToApply > 0 && room && pickups && fighters) {
-            const hasEnemyVamp = fighters.some(
-              (f) => f !== target && !f.isDead && !f.isSpectator && f.perk === "vampire" && !(room.modeType === "team" && f.team && target.team && f.team === target.team)
-            );
-            if (hasEnemyVamp) {
-              target._bloodDmgAcc = (target._bloodDmgAcc || 0) + dmgToApply;
-              while (target._bloodDmgAcc >= 50) {
-                target._bloodDmgAcc -= 50;
-                const orb = new WeaponPickup("blood_orb", target.x + 16, target.y + 18, (Math.random() - 0.5) * 4.5, -4.5);
-                orb.w = 18;
-                orb.h = 18;
-                orb.orbTeam = target.team || null;
-                orb.expiresAt = Date.now() + 12e3;
-                orb.roomRef = room;
-                pickups.push(orb);
-                if (room._createP2BodyForPickup) {
-                  room._createP2BodyForPickup(orb);
-                  orb.useP2 = true;
+            if (room.modeType === "deathmatch") {
+              // In Deathmatch, avoid cluttering the floor with blood orbs; give Vampire direct lifesteal on hit
+              if (this.owner && this.owner !== target && !this.owner.isDead && this.owner.perk === "vampire") {
+                this.owner.health = Math.min(this.owner.maxHealth || 100, (this.owner.health || 0) + Math.round(dmgToApply * 0.14));
+              }
+            } else {
+              const hasEnemyVamp = fighters.some(
+                (f) => f !== target && !f.isDead && !f.isSpectator && f.perk === "vampire" && !(room.modeType === "team" && f.team && target.team && f.team === target.team)
+              );
+              if (hasEnemyVamp) {
+                target._bloodDmgAcc = (target._bloodDmgAcc || 0) + dmgToApply;
+                while (target._bloodDmgAcc >= 50) {
+                  target._bloodDmgAcc -= 50;
+                  const orb = new WeaponPickup("blood_orb", target.x + 16, target.y + 18, (Math.random() - 0.5) * 4.5, -4.5);
+                  orb.w = 18;
+                  orb.h = 18;
+                  orb.orbTeam = target.team || null;
+                  orb.orbSourceId = target.id || null;
+                  orb.expiresAt = Date.now() + 12e3;
+                  orb.roomRef = room;
+                  pickups.push(orb);
+                  if (room._createP2BodyForPickup) {
+                    room._createP2BodyForPickup(orb);
+                    orb.useP2 = true;
+                  }
                 }
               }
             }
@@ -3234,7 +3251,7 @@ class Projectile {
             const splashDmg = Math.round(this.dmg * 0.85 * (1 - (d / area) * 0.65));
             let oldH = isFighter ? e.health : e.hp;
             if (isNaN(oldH) || oldH === void 0) oldH = 0;
-            const isWarmup = room && room.modeType === "ffa" && room.state === "WAITING_FOR_PLAYERS";
+            const isWarmup = room && (room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS";
             const newHp = isFighter && isWarmup ? Math.max(1, oldH - splashDmg) : Math.max(0, oldH - splashDmg);
             if (isFighter) e.health = newHp;
             else if (e.hp !== void 0) e.hp = newHp;

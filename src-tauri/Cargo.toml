@@ -1,6 +1,6 @@
 [package]
 name = "stickstrike"
-version = "1.0.5"
+version = "1.0.6"
 description = "Stick Strike Desktop"
 authors = ["StickStrike"]
 edition = "2021"

@@ -180,7 +180,7 @@ export function decideTargetsAndLoot(ctx) {
   const isMeleeNeedGun = !bot.isJuggernaut && matchup.isMelee;
   const isEarlyLoot = (room._roundTicks || 0) <= (archName === "looter" ? 300 : isTeamMode ? 360 : 180);
   const hungry = isEarlyLoot || !hasAmmo || outgunned || isLooterHungry || isTeamMeleeNeedGun || isMeleeNeedGun;
-  const hasSelfHazardBomb = hasAmmo && !!wepCfg.selfBomb;
+  const hasSelfHazardBomb = hasAmmo && !!wepCfg.selfBomb && bot.perk !== "demolition";
   const isRangedGunType = (t) => {
     if (!t) return false;
     const c = getWeaponCfg(t);
@@ -279,7 +279,7 @@ export function decideTargetsAndLoot(ctx) {
         if (p.y < feetY - 52 && !findClimbWaypoint(cx, feetY, pc.x, pc.y, plats, safeMinX, safeMaxX, stage, null, now, botMaxClimb, ai.floorPlat, { bw, bh, jm: botJumpMult })) continue;
         const pt = p.type || "";
         if (ai.discardedType && now < ai.discardedUntil && pt === ai.discardedType && p.ownerId === bot.id) continue;
-        if (pt === "blood_orb" && (bot.perk !== "vampire" || (p.orbTeam && p.orbTeam === bot.team) || (bot.health || 0) >= (bot.maxHealth || 100))) continue;
+        if (pt === "blood_orb" && (bot.perk !== "vampire" || p.orbSourceId === bot.id || (p.orbTeam && p.orbTeam === bot.team) || (bot.health || 0) >= (bot.maxHealth || 100))) continue;
         const isWep = !isCapsule && !pt.startsWith("buff_") && pt !== "blood_orb" && pt !== "portal_blue" && pt !== "portal_orange" && pt !== "ice_staff";
         const pCfg = isWep ? getWeaponCfg(pt) : null;
         if (pCfg && !pCfg.melee && !pCfg.utility && typeof p.ammo === "number" && p.ammo <= 0) continue;
@@ -512,7 +512,7 @@ export function decideTargetsAndLoot(ctx) {
     ctx.urgentMove = true;
   } else if (!ctx.urgentMove && crateTarget) {
     const isDemo = bot.perk === "demolition";
-    const crateSafeDist = wType === "rocket" ? (isDemo ? 110 : 160) : 0;
+    const crateSafeDist = wType === "rocket" ? (isDemo ? 0 : 160) : 0;
     ai.aimAngle = lerpAngle(ai.aimAngle, Math.atan2(crateTarget.y - cy, crateTarget.x - cx), Math.max(0.3, cfg.aimLerp));
     if (isDiscardForCrateWep) {
       // Toss grenade/freeze/harpoon/blood_staff backward away from the crate (like ice_staff)
@@ -629,6 +629,7 @@ export function decideTargetsAndLoot(ctx) {
       const pr = room.projectiles[i];
       if (!pr || pr.dead) continue;
       if (pr.type === "grenade" || pr.type === "freeze") {
+        if (pr.ownerId === bot.id && bot.perk === "demolition") continue;
         const gd = Math.hypot(cx - pr.x, cy - pr.y);
         if (gd < 175) {
           let seenAt = ai.seenThreats.get(pr);

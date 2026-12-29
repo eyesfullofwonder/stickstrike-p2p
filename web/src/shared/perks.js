@@ -1,3 +1,4 @@
+import { WEAPONS } from "./weapons.js";
 const PERKS = {
   none: {
     id: "none",
@@ -142,7 +143,21 @@ function applyPerk(fighter, perkId) {
   if (perk && perk.apply) perk.apply(fighter);
   fighter._baseSpeedMult = fighter._speedMult;
 }
+function getPerkWeaponAmmo(perk, wepType, baseAmmo) {
+  const cfg = wepType && WEAPONS[wepType];
+  let ammo = baseAmmo !== void 0 && baseAmmo !== null ? baseAmmo : (cfg ? cfg.ammo : 0);
+  if (!cfg) return ammo;
+  if (perk === "scavenger" && !cfg.noScavBonus) {
+    ammo = Math.ceil(ammo * 1.5);
+  } else if (perk === "demolition") {
+    if (wepType === "rocket") ammo = Math.max(ammo, 5);
+    else if (wepType === "grenade" || wepType === "freeze") ammo = Math.max(ammo, 2);
+  } else if (perk === "ninja" && wepType === "ninjaStar") {
+    ammo = Math.max(ammo, 5);
+  }
+  return ammo;
+}
 function getPerkList() {
   return Object.values(PERKS).map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, desc: p.desc }));
 }
-export { PERKS, applyPerk, getPerkList };
+export { PERKS, applyPerk, getPerkList, getPerkWeaponAmmo };

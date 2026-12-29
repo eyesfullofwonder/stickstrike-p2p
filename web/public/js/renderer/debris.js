@@ -21,6 +21,10 @@ function spawnDebris(x, y, color, perk = "none", hat = "none") {
   } else {
     piecePlan.push({ type: "pack", ox: -7, oy: 0, r: 6, bounce: 0.46, vx: -(3 + Math.random() * 5), vy: -(7 + Math.random() * 3), color: accent });
   }
+  const isDmDebris = typeof gameState !== "undefined" && gameState && gameState.mode && gameState.mode.type === "deathmatch";
+  const bodyLife = isDmDebris ? 60 : 320;
+  const fleckBaseLife = isDmDebris ? 36 : 110;
+  const fleckRandLife = isDmDebris ? 24 : 60;
   const finalCount = typeof isMobile !== "undefined" && isMobile ? 5 : piecePlan.length;
   for (let i = 0; i < finalCount; i++) {
     const piece = piecePlan[i];
@@ -40,8 +44,8 @@ function spawnDebris(x, y, color, perk = "none", hat = "none") {
       angle: (Math.random() - 0.5) * 0.6,
       da: (piece.vx >= 0 ? 1 : -1) * (0.14 + Math.random() * 0.16),
       type: piece.type,
-      life: 320,
-      maxLife: 320,
+      life: bodyLife,
+      maxLife: bodyLife,
       settled: false
     });
   }
@@ -60,8 +64,8 @@ function spawnDebris(x, y, color, perk = "none", hat = "none") {
       angle: Math.random() * Math.PI * 2,
       da: (Math.random() - 0.5) * 0.4,
       type: "fleck",
-      life: 110 + Math.random() * 60,
-      maxLife: 170,
+      life: fleckBaseLife + Math.random() * fleckRandLife,
+      maxLife: fleckBaseLife + fleckRandLife,
       settled: false
     });
   }

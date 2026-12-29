@@ -1990,4 +1990,166 @@ const WARMUP_STAGE = {
     { x: 1130, y: 418 }
   ]
 };
-export { STAGES, TEAM_STAGES, WARMUP_STAGE, FLOOR_Y };
+const DM_LOADOUT_WEAPONS = [
+  "ak47",
+  "m4",
+  "shotgun",
+  "awp",
+  "sks",
+  "lever",
+  "smg_m45",
+  "smg_ppsh"
+];
+
+const DM_STAGES = [
+  {
+    id: "dm_colosseum",
+    name: "DM COLOSSEUM",
+    theme: "sunset",
+    width: 3400,
+    height: 1400,
+    centerSpot: { x: 1700, y: 554 },
+    spawnPoints: [
+      { x: 260, y: 1020 },
+      { x: 3140, y: 1020 },
+      { x: 880, y: 1020 },
+      { x: 2520, y: 1020 },
+      { x: 420, y: 740 },
+      { x: 2980, y: 740 },
+      { x: 1120, y: 760 },
+      { x: 2280, y: 760 },
+      { x: 640, y: 480 },
+      { x: 2760, y: 480 }
+    ],
+    platforms: [
+      // Spacious lower colosseum floor (3 wide tiers)
+      { x: 140, y: 1100, w: 940, h: 42 },
+      { x: 1200, y: 1140, w: 1000, h: 42 },
+      { x: 2320, y: 1100, w: 940, h: 42 },
+      // Side & center bounce pads
+      { x: 980, y: 1080, w: 90, h: 20, type: "bounce" },
+      { x: 2330, y: 1080, w: 90, h: 20, type: "bounce" },
+      { x: 1650, y: 1120, w: 100, h: 20, type: "bounce" },
+      // Outer mid decks
+      { x: 200, y: 890, w: 540, h: 24, type: "thin" },
+      { x: 2660, y: 890, w: 540, h: 24, type: "thin" },
+      // Inner mid decks flanking center
+      { x: 920, y: 860, w: 480, h: 24, type: "thin" },
+      { x: 2000, y: 860, w: 480, h: 24, type: "thin" },
+      // Upper balconies
+      { x: 420, y: 660, w: 500, h: 24, type: "thin" },
+      { x: 2480, y: 660, w: 500, h: 24, type: "thin" },
+      // Center King's Crown Altar
+      { x: 1380, y: 590, w: 640, h: 28 },
+      // High sky bridges
+      { x: 1000, y: 420, w: 360, h: 20, type: "thin" },
+      { x: 2040, y: 420, w: 360, h: 20, type: "thin" },
+      { x: 1520, y: 310, w: 360, h: 20, type: "thin" }
+    ],
+    decors: [
+      { type: "broken_pillar", x: 240, y: 1100, w: 60, h: 92 },
+      { type: "broken_pillar", x: 3160, y: 1100, w: 60, h: 92 },
+      { type: "lantern_post", x: 1420, y: 590, w: 34, h: 72 },
+      { type: "lantern_post", x: 1980, y: 590, w: 34, h: 72 }
+    ]
+  },
+  {
+    id: "dm_neon_foundry",
+    name: "DM NEON FOUNDRY",
+    theme: "neon",
+    width: 3400,
+    height: 1400,
+    centerSpot: { x: 1700, y: 584 },
+    spawnPoints: [
+      { x: 260, y: 1030 },
+      { x: 3140, y: 1030 },
+      { x: 960, y: 1030 },
+      { x: 2440, y: 1030 },
+      { x: 380, y: 740 },
+      { x: 3020, y: 740 },
+      { x: 1160, y: 760 },
+      { x: 2240, y: 760 },
+      { x: 640, y: 460 },
+      { x: 2760, y: 460 }
+    ],
+    platforms: [
+      // Ground foundry conveyor wings + solid center pit floor
+      { x: 140, y: 1110, w: 980, h: 38, type: "conveyor", beltSpeed: 2.6 },
+      { x: 1240, y: 1140, w: 920, h: 40 },
+      { x: 2280, y: 1110, w: 980, h: 38, type: "conveyor", beltSpeed: -2.6 },
+      // Mid decks + inner bridges
+      { x: 200, y: 880, w: 540, h: 24, type: "thin" },
+      { x: 2660, y: 880, w: 540, h: 24, type: "thin" },
+      { x: 900, y: 850, w: 480, h: 22, type: "thin" },
+      { x: 2020, y: 850, w: 480, h: 22, type: "thin" },
+      // Center suspended control deck
+      { x: 1400, y: 620, w: 600, h: 28 },
+      // Side bumpers
+      { x: 1180, y: 650, w: 64, h: 64, r: 32, type: "bumper", power: 19 },
+      { x: 2156, y: 650, w: 64, h: 64, r: 32, type: "bumper", power: 19 },
+      // Upper catwalks
+      { x: 400, y: 620, w: 520, h: 22, type: "thin" },
+      { x: 2480, y: 620, w: 520, h: 22, type: "thin" },
+      { x: 940, y: 420, w: 440, h: 22, type: "thin" },
+      { x: 2020, y: 420, w: 440, h: 22, type: "thin" },
+      // Bounce pads on lower center flanks
+      { x: 1260, y: 1120, w: 90, h: 20, type: "bounce" },
+      { x: 2050, y: 1120, w: 90, h: 20, type: "bounce" }
+    ],
+    decors: [
+      { type: "antenna", x: 280, y: 880, w: 40, h: 86 },
+      { type: "antenna", x: 3120, y: 880, w: 40, h: 86 },
+      { type: "lantern_post", x: 1440, y: 620, w: 34, h: 70 },
+      { type: "lantern_post", x: 1960, y: 620, w: 34, h: 70 }
+    ]
+  },
+  {
+    id: "dm_sky_docks",
+    name: "DM SKY DOCKS",
+    theme: "sky",
+    width: 3400,
+    height: 1400,
+    centerSpot: { x: 1700, y: 544 },
+    spawnPoints: [
+      { x: 280, y: 1000 },
+      { x: 3120, y: 1000 },
+      { x: 960, y: 1030 },
+      { x: 2440, y: 1030 },
+      { x: 400, y: 720 },
+      { x: 3000, y: 720 },
+      { x: 1120, y: 740 },
+      { x: 2280, y: 740 },
+      { x: 760, y: 420 },
+      { x: 2640, y: 420 }
+    ],
+    platforms: [
+      // Floating dock piers
+      { x: 140, y: 1080, w: 860, h: 38 },
+      { x: 1160, y: 1120, w: 1080, h: 38 },
+      { x: 2400, y: 1080, w: 860, h: 38 },
+      // Mid sky decks
+      { x: 220, y: 850, w: 540, h: 22, type: "thin" },
+      { x: 2640, y: 850, w: 540, h: 22, type: "thin" },
+      { x: 940, y: 840, w: 460, h: 22, type: "thin" },
+      { x: 2000, y: 840, w: 460, h: 22, type: "thin" },
+      // Center sky altar
+      { x: 1380, y: 580, w: 640, h: 28 },
+      // High dock islands
+      { x: 520, y: 580, w: 480, h: 22, type: "thin" },
+      { x: 2400, y: 580, w: 480, h: 22, type: "thin" },
+      { x: 1320, y: 360, w: 760, h: 22, type: "thin" },
+      // Bounce launchers
+      { x: 860, y: 1060, w: 90, h: 20, type: "bounce" },
+      { x: 2450, y: 1060, w: 90, h: 20, type: "bounce" },
+      { x: 1655, y: 1100, w: 90, h: 20, type: "bounce" }
+    ],
+    decors: [
+      { type: "grass_tuft", x: 220, y: 1080, w: 36, h: 22 },
+      { type: "grass_tuft", x: 3180, y: 1080, w: 36, h: 22 },
+      { type: "lantern_post", x: 1420, y: 580, w: 34, h: 70 },
+      { type: "lantern_post", x: 1980, y: 580, w: 34, h: 70 }
+    ]
+  }
+];
+
+export { STAGES, TEAM_STAGES, DM_STAGES, DM_LOADOUT_WEAPONS, WARMUP_STAGE, FLOOR_Y };

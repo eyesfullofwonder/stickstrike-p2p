@@ -9,7 +9,7 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
       onLobbyMetaChange(null);
       return;
     }
-    const maxPlayers = r.maxPlayers || (r.modeType === "team" ? 10 : 4);
+    const maxPlayers = r.maxPlayers || ((r.modeType === "team" || r.modeType === "deathmatch") ? 10 : 4);
     onLobbyMetaChange({
       id: r.id,
       mode: r.modeType,
@@ -24,17 +24,22 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
     socket._lastActivity = Date.now();
     socket._afkWarned = false;
     socket.on("joinRoom", (payload = {}) => {
-      let { roomId, playerName, charType, charAura, charHat, charPerk, perk, mode, mapId, maxPlayers: reqMax, timeLimit: reqTime } = payload;
+      let { roomId, playerName, charType, charAura, charHat, charPerk, perk, mode, mapId, maxPlayers: reqMax, timeLimit: reqTime, dmKillLimit: reqKillLimit, customStage } = payload;
       if (!roomId) roomId = "default";
       if (!rooms[roomId]) {
-        const room2 = new GameRoom(roomId, io, mode || "ffa", mapId || null);
-        const isTeam = mode === "team";
-        const maxCap = isTeam ? 10 : 4;
+        const room2 = new GameRoom(roomId, io, mode || "ffa", mapId || null, customStage || null);
+        const isLarge = mode === "team" || mode === "deathmatch";
+        const maxCap = isLarge ? 10 : 4;
         const parsedMax = parseInt(reqMax, 10);
         room2.maxPlayers = parsedMax >= 2 && parsedMax <= maxCap ? parsedMax : maxCap;
         const parsedTime = parseInt(reqTime, 10);
         if (parsedTime >= 60 && parsedTime <= 1200) {
           room2.timeLimit = parsedTime;
+          if (mode === "deathmatch") room2.dmTimeLimit = parsedTime;
+        }
+        const parsedKL = parseInt(reqKillLimit, 10);
+        if (mode === "deathmatch" && parsedKL >= 5 && parsedKL <= 100) {
+          room2.dmKillLimit = parsedKL;
         }
         room2.onGameOverCallback = (records) => {
           io.to(roomId).emit("matchStats", {
@@ -46,7 +51,7 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
         rooms[roomId] = room2;
       }
       const room = rooms[roomId];
-      const maxPlayers = room.maxPlayers || (room.modeType === "team" ? 10 : 4);
+      const maxPlayers = room.maxPlayers || ((room.modeType === "team" || room.modeType === "deathmatch") ? 10 : 4);
       const hardRoomCap = maxPlayers + 5;
       if (Object.keys(room.players).length >= hardRoomCap && !room.players[socket.id]) {
         return socket.emit("kicked", "Room is full");
@@ -87,12 +92,14 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
           if (room.currentStage) room.emitStageUpdate(socket);
           return;
         }
+        if (payload.isEditorTest) room.isEditorTest = true;
         socket.emit("joined", {
           roomId,
           playerId: socket.id,
           fighters: room.getFighters(),
           isHost: room.ownerId === socket.id,
-          mode: room.modeType
+          mode: room.modeType,
+          isEditorTest: !!payload.isEditorTest
         });
         if (room.currentStage) {
           room.emitStageUpdate(socket);
@@ -112,6 +119,16 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
     socket.on("changePerk", (perkId) => {
       if (socket.roomId && rooms[socket.roomId] && typeof rooms[socket.roomId].setPlayerPerk === "function") {
         rooms[socket.roomId].setPlayerPerk(socket.id, perkId);
+      }
+    });
+    socket.on("setDmLoadout", (wepType) => {
+      if (socket.roomId && rooms[socket.roomId] && typeof rooms[socket.roomId].setDmLoadout === "function") {
+        rooms[socket.roomId].setDmLoadout(socket.id, wepType);
+      }
+    });
+    socket.on("claimDmUpgrade", () => {
+      if (socket.roomId && rooms[socket.roomId] && typeof rooms[socket.roomId].claimDmUpgrade === "function") {
+        rooms[socket.roomId].claimDmUpgrade(socket.id);
       }
     });
     socket.on("startGame", () => {
