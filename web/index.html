@@ -9,7 +9,6 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <link rel="preload" as="image" href="assets/backgrounds/lobby_bg.jpg">
     <link rel="preload" as="image" href="assets/logo_wordmark.png">
     <title>Stick Strike | Online Multiplayer</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1226,21 +1225,13 @@
     #lobby {
         position: fixed; inset: 0; width: 100vw; height: 100vh; overflow: hidden;
         background: #05070e; z-index: 20;
-    }
-    #lobby::before {
-        content: ''; position: fixed; inset: -28px; z-index: 0;
-        background: url('assets/backgrounds/lobby_bg.jpg') center / cover no-repeat;
-        filter: blur(26px) brightness(0.56) saturate(1.12);
-        pointer-events: none;
-    }
-    body.menu-demo-active #lobby::before {
-        display: none !important;
+        transition: background 0.35s ease, backdrop-filter 0.25s ease;
     }
     body.menu-demo-active #lobby {
         display: block !important;
         z-index: 20 !important;
         background: rgba(6, 9, 18, 0.36) !important;
-        transition: background 0.25s ease, backdrop-filter 0.25s ease;
+        transition: background 0.35s ease, backdrop-filter 0.25s ease;
     }
     body.menu-demo-active #lobby.hero-focus {
         background: rgba(6, 9, 18, 0.62) !important;
@@ -1304,7 +1295,7 @@
         background: transparent;
     }
     #room-lobby-overlay {
-        background: linear-gradient(rgba(6, 9, 18, 0.72), rgba(6, 9, 18, 0.84)), url('assets/backgrounds/lobby_bg.jpg') center / cover no-repeat !important;
+        background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.88), rgba(5, 7, 14, 0.96)) !important;
         backdrop-filter: blur(6px);
         padding: 16px;
         box-sizing: border-box;
@@ -2118,12 +2109,9 @@
     var bar = document.getElementById('ss-boot-bar');
     var st = document.getElementById('ss-boot-status');
     if (!splash) return;
-    var bgReady = false, awaitingInput = false, dismissed = false, t0 = performance.now();
+    var bgReady = true, awaitingInput = false, dismissed = false, t0 = performance.now();
     var targetImg = document.querySelector('.b-wordmark-img');
     if (targetImg) targetImg.classList.add('ss-wait');
-    var img = new Image();
-    img.onload = img.onerror = function() { bgReady = true; };
-    img.src = 'assets/backgrounds/lobby_bg.jpg';
     setTimeout(function() { if (!awaitingInput && !dismissed && bar) { bar.style.width = '48%'; } if (!awaitingInput && !dismissed && st) { st.textContent = 'CONNECTING EDGE...'; } }, 280);
     setTimeout(function() { if (!awaitingInput && !dismissed && bar) { bar.style.width = '82%'; } if (!awaitingInput && !dismissed && st) { st.textContent = 'DEPLOYING FIGHTER...'; } }, 720);
     function showPrompt() {

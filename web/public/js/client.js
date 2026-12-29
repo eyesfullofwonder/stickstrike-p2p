@@ -771,18 +771,6 @@ const pctx = previewCanvas.getContext("2d");
 const darkCanvas = document.createElement("canvas");
 const dctx = darkCanvas.getContext("2d");
 let _heroXFrac = 0.62;
-const _lobbyBgImg = new Image();
-_lobbyBgImg.src = "assets/backgrounds/lobby_bg.jpg";
-const _lobbyEmbers = Array.from({ length: 42 }, () => ({
-  x: Math.random(),
-  y: Math.random(),
-  r: 1.2 + Math.random() * 2.2,
-  vy: 2e-4 + Math.random() * 4.5e-4,
-  vx: (Math.random() - 0.5) * 2.5e-4,
-  col: Math.random() < 0.55 ? "#38bdf8" : "#f59e0b"
-}));
-const _lobbyRunners = [];
-let _nextRunnerAt = performance.now() + 2200;
 let _previewMouseX = null;
 let _previewMouseY = null;
 let _heroFacingLeft = false;
@@ -792,31 +780,6 @@ window.addEventListener("mousemove", (e) => {
   _previewMouseY = e.clientY;
 });
 let _lastPreviewNow = performance.now();
-const _RUNNER_PERKS = ["none", "tank", "assassin", "acrobat", "scavenger", "sprinter", "vampire", "martial_artist", "demolition", "ninja"];
-const _RUNNER_HATS = ["none", "cap", "cowboy", "halo", "mohawk", "afro", "tophat", "ninja", "cat", "astronaut", "duck", "propeller", "pumpkin", "knight"];
-const _RUNNER_AURAS = ["none", "none", "none", "fire", "frost", "electric", "nature", "sparkle", "hearts", "matrix", "rainbow", "shadow"];
-const _RUNNER_WEAPONS = ["ak47", "m4", "shotgun", "awp", "rocket", "laser", "sword", "bow", "javelin", "pistol", "smg", null];
-function _spawnLobbyRunner(dirOverride, delayOffsetPx) {
-  const dir = dirOverride || (Math.random() < 0.5 ? 1 : -1);
-  const startX = dir === 1 ? -110 - (delayOffsetPx || 0) : 1710 + (delayOffsetPx || 0);
-  const weapon = _RUNNER_WEAPONS[Math.floor(Math.random() * _RUNNER_WEAPONS.length)];
-  const aura = _RUNNER_AURAS[Math.floor(Math.random() * _RUNNER_AURAS.length)];
-  _lobbyRunners.push({
-    id: "lr_" + Math.random().toString(36).slice(2, 7),
-    x: startX,
-    yOff: 0,
-    vy: 0,
-    dir,
-    speed: 420 + Math.random() * 140,
-    perk: _RUNNER_PERKS[Math.floor(Math.random() * _RUNNER_PERKS.length)],
-    hat: _RUNNER_HATS[Math.floor(Math.random() * _RUNNER_HATS.length)],
-    aura,
-    weapon,
-    hopAt: Math.random() < 0.55 ? 260 + Math.random() * 1080 : -999,
-    hopped: false,
-    particles: []
-  });
-}
 let _prevFpsNextAt = 0;
 let _previewRunning = false;
 function startPreviewLoop() {
@@ -828,7 +791,7 @@ if (lobby && typeof MutationObserver !== "undefined") {
   new MutationObserver(() => {
     if (!lobby.classList.contains("hidden")) {
       startPreviewLoop();
-      if (typeof window._scheduleMenuDemo === "function") window._scheduleMenuDemo(650);
+      if (typeof window._scheduleMenuDemo === "function") window._scheduleMenuDemo(0);
     }
   }).observe(lobby, { attributes: true, attributeFilter: ["class"] });
 }
@@ -862,64 +825,34 @@ function drawPreview() {
   _lastPreviewNow = now;
   const targetFrac = window._lobbyDrawerOpen ? 0.34 : 0.62;
   _heroXFrac += (targetFrac - _heroXFrac) * 0.12;
-  const wantHero = !window._isMenuDemo || (window._lobbyDrawerOpen && (window._lobbyDrawerPanel === "fighters" || window._lobbyDrawerPanel === "customize"));
+  const wantHero = !!(window._lobbyDrawerOpen && (window._lobbyDrawerPanel === "fighters" || window._lobbyDrawerPanel === "customize"));
   if (typeof window._heroReveal !== "number") window._heroReveal = wantHero ? 1 : 0;
   window._heroReveal += ((wantHero ? 1 : 0) - window._heroReveal) * (1 - Math.exp(-13 * prevDt));
   if (window._heroReveal < 0.008 && !wantHero) window._heroReveal = 0;
   if (window._heroReveal > 0.995 && wantHero) window._heroReveal = 1;
   const heroEase = 1 - Math.pow(1 - window._heroReveal, 3);
 
-  if (window._isMenuDemo) {
-    pctx.clearRect(0, 0, tw, th);
-    window.__ssPreviewPainted = true;
-    if (heroEase <= 0.01) {
-      requestAnimationFrame(drawPreview);
-      return;
-    }
-  } else if (_lobbyBgImg.complete && _lobbyBgImg.naturalWidth > 0) {
-    const iw = _lobbyBgImg.naturalWidth, ih = _lobbyBgImg.naturalHeight;
-    const sc = Math.max(tw / iw, th / ih);
-    const dw = iw * sc, dh = ih * sc;
-    pctx.drawImage(_lobbyBgImg, (tw - dw) * 0.5, (th - dh) * 0.5, dw, dh);
-  } else {
-    const bgG = pctx.createRadialGradient(tw * _heroXFrac, th * 0.45, 30 * pdpr, tw * 0.5, th * 0.5, tw * 0.72);
-    bgG.addColorStop(0, "#172038");
-    bgG.addColorStop(0.55, "#0b0f1e");
-    bgG.addColorStop(1, "#05070e");
-    pctx.fillStyle = bgG;
-    pctx.fillRect(0, 0, tw, th);
+  pctx.clearRect(0, 0, tw, th);
+  window.__ssPreviewPainted = true;
+  if (heroEase <= 0.01) {
+    requestAnimationFrame(drawPreview);
+    return;
   }
-
-  const emberLimit = (window._isMenuDemo || window.SS_EFFECTS === "clean") ? 0 : Math.max(4, Math.round(_lobbyEmbers.length * (typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1)));
-  for (let i = 0; i < emberLimit; i++) {
-    const e = _lobbyEmbers[i];
-    e.y -= e.vy;
-    e.x += e.vx;
-    if (e.y < -0.05) { e.y = 1.05; e.x = Math.random(); }
-    pctx.globalAlpha = 0.5;
-    pctx.fillStyle = e.col;
-    pctx.beginPath();
-    pctx.arc(e.x * tw, e.y * th, e.r * pdpr, 0, Math.PI * 2);
-    pctx.fill();
-  }
-  pctx.globalAlpha = 1;
 
   const heroScale = 4.25 * pdpr * (0.94 + 0.06 * heroEase);
   const heroX = tw * _heroXFrac;
   const heroY = th * 0.785 - 29 * heroScale + (1 - heroEase) * 20 * pdpr;
-  if (window._isMenuDemo) {
-    pctx.save();
-    const spotG = pctx.createRadialGradient(heroX, heroY - 12 * heroScale, 10 * pdpr, heroX, heroY - 12 * heroScale, 175 * pdpr);
-    spotG.addColorStop(0, `rgba(56, 189, 248, ${(0.16 * heroEase).toFixed(3)})`);
-    spotG.addColorStop(1, "rgba(0, 0, 0, 0)");
-    pctx.fillStyle = spotG;
-    pctx.beginPath();
-    pctx.arc(heroX, heroY - 12 * heroScale, 175 * pdpr, 0, Math.PI * 2);
-    pctx.fill();
-    pctx.restore();
-  }
   pctx.save();
-  pctx.globalAlpha = window._isMenuDemo ? heroEase : 1;
+  const spotG = pctx.createRadialGradient(heroX, heroY - 12 * heroScale, 10 * pdpr, heroX, heroY - 12 * heroScale, 175 * pdpr);
+  spotG.addColorStop(0, `rgba(56, 189, 248, ${(0.16 * heroEase).toFixed(3)})`);
+  spotG.addColorStop(1, "rgba(0, 0, 0, 0)");
+  pctx.fillStyle = spotG;
+  pctx.beginPath();
+  pctx.arc(heroX, heroY - 12 * heroScale, 175 * pdpr, 0, Math.PI * 2);
+  pctx.fill();
+  pctx.restore();
+  pctx.save();
+  pctx.globalAlpha = heroEase;
 
   const cd = typeof CHARACTER_DATA !== "undefined" ? (CHARACTER_DATA[selectedPerk] || CHARACTER_DATA.none) : null;
   if (cd) {
@@ -1003,123 +936,7 @@ function drawPreview() {
   }
   pctx.restore();
   pctx.restore();
-  if (window._isMenuDemo || (_lobbyBgImg.complete && _lobbyBgImg.naturalWidth > 0)) {
-    window.__ssPreviewPainted = true;
-  }
-
-  if (window._isMenuDemo || true) {
-    requestAnimationFrame(drawPreview);
-    return;
-  }
-  if (now >= _nextRunnerAt && _lobbyRunners.length < 3) {
-    const chasePair = Math.random() < 0.32;
-    const d = Math.random() < 0.5 ? 1 : -1;
-    _spawnLobbyRunner(d, 0);
-    if (chasePair) _spawnLobbyRunner(d, 150 + Math.random() * 90);
-    _nextRunnerAt = now + 4200 + Math.random() * 4800;
-  }
-  const runnerScale = 4.35 * pdpr;
-  const runnerLaneY = th * 0.822;
-  for (let ri = _lobbyRunners.length - 1; ri >= 0; ri--) {
-    const r = _lobbyRunners[ri];
-    r.x += r.dir * r.speed * prevDt;
-    if (!r.hopped && r.hopAt > 0 && ((r.dir === 1 && r.x >= r.hopAt) || (r.dir === -1 && r.x <= r.hopAt))) {
-      r.hopped = true;
-      r.vy = -520;
-    }
-    if (r.yOff < 0 || r.vy !== 0) {
-      r.vy += 1750 * prevDt;
-      r.yOff += r.vy * prevDt;
-      if (r.yOff >= 0) {
-        r.yOff = 0;
-        r.vy = 0;
-      }
-    }
-    if ((r.dir === 1 && r.x > 1760) || (r.dir === -1 && r.x < -160)) {
-      _lobbyRunners.splice(ri, 1);
-      continue;
-    }
-    const rx = r.x * pdpr;
-    const ry = runnerLaneY + r.yOff * pdpr - 29 * runnerScale;
-    pctx.save();
-    pctx.translate(rx, runnerLaneY);
-    pctx.scale(runnerScale, runnerScale);
-    const shScale = Math.max(0.45, 1 + r.yOff / 260);
-    pctx.fillStyle = "rgba(0, 0, 0, 0.42)";
-    pctx.beginPath();
-    pctx.ellipse(0, 0, 15 * shScale, 3.4 * shScale, 0, 0, Math.PI * 2);
-    pctx.fill();
-    pctx.restore();
-
-    pctx.save();
-    pctx.translate(rx, ry);
-    pctx.scale(runnerScale * r.dir, runnerScale);
-    if (typeof Cosmetics !== "undefined" && r.aura !== "none") {
-      if (Cosmetics.drawAuraBack) Cosmetics.drawAuraBack(pctx, r.aura, now);
-      Cosmetics.spawnAuraParticles(0, 0, r.aura, r.particles, now);
-      for (let pi = r.particles.length - 1; pi >= 0; pi--) {
-        if (!Cosmetics.updateAndDrawParticle(pctx, r.particles[pi])) r.particles.splice(pi, 1);
-      }
-    }
-    const runnerF = {
-      color: "#5865F2",
-      perk: r.perk,
-      hat: r.hat,
-      anim: r.yOff < -2 ? "jump" : "walk",
-      _isRunning: true,
-      grounded: r.yOff === 0,
-      dx: 6,
-      dy: r.vy * 0.02,
-      facing: 1,
-      _hideWeapon: !r.weapon,
-      weapon: r.weapon ? { type: r.weapon } : null,
-      emote: null,
-      angle: -0.06,
-      phantom: 0,
-      jg: false,
-      id: r.id,
-      aura: r.aura
-    };
-    const isSwordOrJav = r.weapon === "sword" || r.weapon === "javelin";
-    const armLen = isSwordOrJav ? 11 : 15;
-    if (r.weapon && typeof drawPremiumWeaponArm === "function") {
-      pctx.save();
-      pctx.rotate(-0.06);
-      drawPremiumWeaponArm(pctx, armLen, false, runnerF.color, r.perk, runnerF.weapon, false, -0.06, null, 0, 0, null, "back", 1);
-      pctx.restore();
-    }
-    drawPremiumCharacterBody(pctx, runnerF, now, 0, 0, runnerF.color);
-    if (r.weapon && typeof drawPremiumWeaponArm === "function") {
-      pctx.save();
-      if (runnerF._weaponBobY) pctx.translate(0, runnerF._weaponBobY);
-      pctx.rotate(-0.06);
-      const wX = r.weapon === "sword" ? 16 : r.weapon === "javelin" ? 11 : 15;
-      if (typeof drawWeaponModel === "function") {
-        pctx.save();
-        pctx.translate(wX, -2);
-        const _origCtx = ctx;
-        ctx = pctx;
-        try {
-          drawWeaponModel(r.weapon);
-        } finally {
-          ctx = _origCtx;
-        }
-        pctx.restore();
-      }
-      drawPremiumWeaponArm(pctx, wX, false, runnerF.color, r.perk, runnerF.weapon, false, -0.06, null, 0, 0, null, "front", 1);
-      if (typeof drawWeaponGripHands === "function") {
-        pctx.save();
-        pctx.translate(wX, -2);
-        drawWeaponGripHands(pctx, null, null, r.perk, runnerF.weapon, null);
-        pctx.restore();
-      }
-      pctx.restore();
-    }
-    if (typeof Cosmetics !== "undefined" && r.aura !== "none" && Cosmetics.drawAuraFront) {
-      Cosmetics.drawAuraFront(pctx, r.aura, now);
-    }
-    pctx.restore();
-  }
+  window.__ssPreviewPainted = true;
   requestAnimationFrame(drawPreview);
 }
 startPreviewLoop();
@@ -1137,7 +954,8 @@ window._stopMenuDemo = function () {
 window._scheduleMenuDemo = function (delayMs) {
   if (typeof window === "undefined") return;
   if (_menuDemoTimer) clearTimeout(_menuDemoTimer);
-  _menuDemoTimer = setTimeout(() => {
+  const wait = typeof delayMs === "number" ? delayMs : 150;
+  const launch = () => {
     _menuDemoTimer = null;
     if (!lobby || lobby.classList.contains("hidden") || window._isMenuDemo) return;
     const maps = ["forest_clearing", "snow_fort", "grenade_pit", "laser_lab", "saw_corridor", "desert_canyon", "sword_dojo", "shuriken_rooftops"];
@@ -1152,9 +970,11 @@ window._scheduleMenuDemo = function (delayMs) {
       mapId,
       isMenuDemo: true
     });
-  }, typeof delayMs === "number" ? delayMs : 550);
+  };
+  if (wait <= 0) launch();
+  else _menuDemoTimer = setTimeout(launch, wait);
 };
-window._scheduleMenuDemo(550);
+window._scheduleMenuDemo(150);
 let ping = 0;
 let lastPingTime = 0;
 let displayPing = 0;
