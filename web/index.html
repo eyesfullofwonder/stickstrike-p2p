@@ -2849,6 +2849,75 @@
         @media (orientation: portrait) {
             body.in-game #rotate-overlay { display: flex !important; }
         }
+        #ss-update-banner {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(56, 189, 248, 0.55);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(8px);
+            color: #f8fafc;
+            font-family: inherit;
+            font-size: 13px;
+        }
+        body.in-game #ss-update-banner { display: none !important; }
+        #ss-update-btn {
+            border: none;
+            border-radius: 7px;
+            padding: 6px 12px;
+            background: #38bdf8;
+            color: #0f172a;
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            transition: transform 0.12s ease, opacity 0.12s ease;
+        }
+        #ss-update-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+        #ss-update-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
     </style>
+    <div id="ss-update-banner">
+        <span id="ss-update-text">Yeni güncelleme var</span>
+        <button id="ss-update-btn" type="button">Güncelle</button>
+    </div>
+    <script>
+        (function () {
+            const tauriCore = window.__TAURI__ && window.__TAURI__.core;
+            if (!tauriCore || typeof tauriCore.invoke !== "function") return;
+            const banner = document.getElementById("ss-update-banner");
+            const text = document.getElementById("ss-update-text");
+            const btn = document.getElementById("ss-update-btn");
+            if (!banner || !text || !btn) return;
+            setTimeout(async () => {
+                try {
+                    const nextVer = await tauriCore.invoke("check_for_update");
+                    if (!nextVer) return;
+                    text.textContent = "Yeni güncelleme var (v" + nextVer + ")";
+                    banner.style.display = "flex";
+                    btn.onclick = async () => {
+                        btn.disabled = true;
+                        btn.textContent = "Güncelleniyor...";
+                        text.textContent = "İndiriliyor (v" + nextVer + ")...";
+                        try {
+                            await tauriCore.invoke("install_update");
+                        } catch (err) {
+                            text.textContent = "Güncelleme başarısız";
+                            btn.textContent = "Tekrar dene";
+                            btn.disabled = false;
+                            console.error("[Updater]", err);
+                        }
+                    };
+                } catch (_) {
+                    // Offline or no release latest.json yet — stay silent
+                }
+            }, 1500);
+        })();
+    </script>
 </body>
 </html>

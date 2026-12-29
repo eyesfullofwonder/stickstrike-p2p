@@ -2,6 +2,7 @@ use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Manager, WindowEvent};
+use tauri_plugin_updater::UpdaterExt;
 
 const DISCORD_APP_ID: &str = "1586616675028172822";
 
@@ -72,6 +73,26 @@ fn set_discord_presence(
     push_activity(&state, &details, &status, image_key.as_deref().unwrap_or("logo"));
 }
 
+#[tauri::command]
+async fn check_for_update(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| u.version))
+}
+
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+        update
+            .download_and_install(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
+        app.restart();
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let ds = DiscordState {
@@ -79,6 +100,7 @@ pub fn run() {
         start_ts: unix_now_secs(),
     };
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(ds)
         .setup(|app| {
             if let Some(win) = app.get_webview_window("main") {
@@ -105,7 +127,9 @@ pub fn run() {
             set_cursor_confined,
             set_fullscreen,
             is_fullscreen,
-            set_discord_presence
+            set_discord_presence,
+            check_for_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Stick Strike");
