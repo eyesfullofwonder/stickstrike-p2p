@@ -52,7 +52,8 @@ jobs:
           $sig = Get-ChildItem $bundleDir -Filter "*.sig" | Select-Object -First 1
           if ($exe -and $sig) {
             $sigText = (Get-Content $sig.FullName -Raw).Trim()
-            $encoded = [Uri]::EscapeDataString($exe.Name)
+            $ghName = $exe.Name -replace ' ', '.'
+            $encoded = [Uri]::EscapeDataString($ghName)
             $url = "https://github.com/${{ github.repository }}/releases/download/$tag/$encoded"
             $json = @{
               version = $ver
