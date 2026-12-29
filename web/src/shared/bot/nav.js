@@ -197,6 +197,8 @@ function getPlatformIndexAt(x, feetY, plats, stage, maxDrop = 48, ignoreBounce =
 function buildNavGraph(plats, stage) {
   const n = plats.length;
   const noJump = !!(stage && (stage.mutator === "dont_jump" || stage.id === "dont_jump"));
+  const baseJumpCap = getJumpCap(stage, 1, 0) + BOUNCE_LAND_SNAP;
+  const baseBounceCap = getBounceCap(stage, 1, 0);
   const adj = Array.from({ length: n }, () => []);
   for (let i = 0; i < n; i++) {
     const a = plats[i];
@@ -228,7 +230,7 @@ function buildNavGraph(plats, stage) {
         continue;
       }
 
-      if (dy > 20 && dy <= (aIsBounce ? 390 : 250)) {
+      if (dy > 20 && dy <= (aIsBounce ? Math.min(460, baseBounceCap.bestRise + BOUNCE_LAND_SNAP) : baseJumpCap)) {
         if (aIsBounce) {
           if (dy > 160) {
             const entryX = (aL + aR) * 0.5;
@@ -339,7 +341,7 @@ function buildNavGraph(plats, stage) {
         const leftEdge = aL - 22;
         if (!hasDropThin && leftEdge >= bL + 4 && leftEdge <= bR - 4 && !edgeBlockedByWall(leftEdge)) {
           if (!hasSpikeNear(leftEdge, b.y, stage, 16)) {
-            adj[i].push({ to: j, mode: "drop_edge", entryX: leftEdge, landX: leftEdge, cost: dropH * 0.75 + dropEdgePen });
+            adj[i].push({ to: j, mode: "drop_edge", entryX: leftEdge, landX: leftEdge, cost: dropH * 0.60 + dropEdgePen });
           }
         } else {
           const gapL = aL - bR;
@@ -354,7 +356,7 @@ function buildNavGraph(plats, stage) {
         const rightEdge = aR + 22;
         if (!hasDropThin && rightEdge >= bL + 4 && rightEdge <= bR - 4 && !edgeBlockedByWall(rightEdge)) {
           if (!hasSpikeNear(rightEdge, b.y, stage, 16)) {
-            adj[i].push({ to: j, mode: "drop_edge", entryX: rightEdge, landX: rightEdge, cost: dropH * 0.75 + dropEdgePen });
+            adj[i].push({ to: j, mode: "drop_edge", entryX: rightEdge, landX: rightEdge, cost: dropH * 0.60 + dropEdgePen });
           }
         } else {
           const gapR = bL - aR;

@@ -61,6 +61,26 @@ function renderExplosions(ctx, explosions) {
     if (ex.life <= 0) explosions.splice(i, 1);
   }
 }
+function spawnSparks(x, y, color = "#ffd98a", count = 8, speedMult = 1) {
+  if (typeof window !== "undefined" && (window.SS_EFFECTS === "clean" || window.SS_QUALITY === "low")) return;
+  if (particles.length > 260) return;
+  const n = Math.min(count, 20);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = (3.2 + Math.random() * 7.5) * speedMult;
+    particles.push({
+      x,
+      y,
+      dx: Math.cos(a) * spd,
+      dy: Math.sin(a) * spd - 1.4,
+      life: 10 + Math.floor(Math.random() * 10),
+      maxLife: 20,
+      size: 1.6 + Math.random() * 1.4,
+      color: i % 3 === 0 ? "#ffffff" : color,
+      type: "spark_streak"
+    });
+  }
+}
 function spawnParticles(x, y, color, count = 5, type = "hit") {
   if (typeof window !== "undefined" && window.SS_EFFECTS === "clean") return;
   const qScale = typeof window !== "undefined" && typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1;
@@ -500,6 +520,23 @@ function renderParticles(ctx, particlesArray, cull) {
         ctx.restore();
       }
       p.x += p.dx;
+    } else if (p.type === "spark_streak") {
+      if (vis) {
+        const a = Math.max(0, Math.min(1, p.life / (p.maxLife || 16)));
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = p.color || "#ffd98a";
+        ctx.lineWidth = Math.max(1, (p.size || 2) * a);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.dx * 2.1, p.y - p.dy * 2.1);
+        ctx.stroke();
+        ctx.restore();
+      }
+      p.x += p.dx;
+      p.y += p.dy;
+      p.dx *= 0.92;
+      p.dy = p.dy * 0.92 + 0.32;
     } else if (p.type === "fire" || p.type === "smoke") {
       if (vis) {
         const a = Math.max(0, Math.min(1, p.life / (p.maxLife || 24)));

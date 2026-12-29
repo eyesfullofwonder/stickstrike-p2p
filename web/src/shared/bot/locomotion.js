@@ -4,17 +4,22 @@ import {
   hasSolidPlatformAt, isPointOverPlatform, hasSpikeNear,
   getBoxAhead, getWallAhead, getBlockingPlatCornerAhead, hasLandingAhead, findBounceAt
 } from "./geometry.js";
-import { pickBounceLanding } from "./nav.js";
+import { pickBounceLanding, simAirLanding } from "./nav.js";
 
 export function applyGroundedLocomotion(ctx, lowCeilAbove) {
   const {
     bot, room, now, stage, ai, cx, cy, feetY,
-    isDontJump, plats, botJumpMult, botReachMult, bounceCap,
-    navPlats, safeMinX, safeMaxX, hazardY,
+    isDontJump, plats, botJumpMult, botExtraJumps, botReachMult, bounceCap,
+    navPlats, myPlatIdx, safeMinX, safeMaxX, hazardY,
     makePadLandingFlight, enemy, wType, pickupTarget, crateTarget, pickupCenter
   } = ctx;
 
   if (!bot.grounded || !(ctx.left || ctx.right) || ai.diagClimb) return;
+
+  const isJumpBlocked = (key) => {
+    const rec = ai.failedJumps && ai.failedJumps.get(key);
+    return !!(rec && rec.count >= 2 && now < rec.until);
+  };
 
   const moveDir = ctx.right ? 1 : -1;
   const rawBoxAhead = crateTarget ? null : getBoxAhead(cx, feetY, moveDir, room.boxes);
@@ -48,12 +53,14 @@ export function applyGroundedLocomotion(ctx, lowCeilAbove) {
   const wallNearX = rawWallAhead ? (moveDir > 0 ? rawWallAhead.x : rawWallAhead.x + rawWallAhead.w) : 0;
   const pickupBeforeWall = !!(rawWallAhead && pickupCenter && pickupTarget.y >= feetY - 52 && (wallNearX - pickupCenter.x) * moveDir >= -6);
   const wallAhead = pickupBeforeWall ? null : rawWallAhead;
-  if (wallAhead && now > ai.nextJumpAt) {
+  const wallJumpKey = `${myPlatIdx}_${moveDir}_wall`;
+  if (wallAhead && now > ai.nextJumpAt && !isJumpBlocked(wallJumpKey)) {
     ctx.jump = true;
     ai.nextJumpAt = now + 900;
     ai.wallVaultDir = moveDir;
     ai.wallVaultTopY = wallAhead.y;
     ai.wallVaultUntil = now + 780;
+    ai.lastJumpMeta = { key: wallJumpKey, platIdx: myPlatIdx, x: cx, y: feetY, dir: moveDir, at: now };
   }
 
   const probeDist = 34 + Math.min(28, Math.abs(bot.dx || 0) * 3.5);
@@ -118,23 +125,49 @@ export function applyGroundedLocomotion(ctx, lowCeilAbove) {
           }
         }
       }
-      if (landing) {
-        if (now > ai.nextJumpAt && (spikeAhead || landing.dist > 78 || (landing.dy < -12 && landing.dist > 28))) {
-          const lp = landing.p;
-          const lPad = lp ? Math.min(26, (lp.w || 40) * 0.25) : 16;
-          const lX = lp
-            ? Math.max(lp.x + lPad, Math.min(lp.x + lp.w - lPad, cx + moveDir * Math.max(40, landing.dist + 36)))
-            : (cx + moveDir * Math.max(60, landing.dist + 36));
+      const onNarrowPillar = !!(ai.floorPlat && (ai.floorPlat.w || 0) < 52 && (ai.floorPlat.h || 0) >= 75);
+      const gapJumpKey = `${myPlatIdx}_${moveDir}_gap`;
+      if (landing && (onNarrowPillar || !isJumpBlocked(gapJumpKey))) {
+        const lp = landing.p;
+        const lPad = lp ? Math.min(26, (lp.w || 40) * 0.25) : 16;
+        const lMinX = lp ? lp.x + lPad : (cx + moveDir * Math.max(40, landing.dist));
+        const lMaxX = lp ? lp.x + lp.w - lPad : (cx + moveDir * Math.max(90, landing.dist + 50));
+        const lX = lp
+          ? Math.max(lMinX, Math.min(lMaxX, cx + moveDir * Math.max(40, landing.dist + 36)))
+          : (cx + moveDir * Math.max(60, landing.dist + 36));
+        const lY = lp ? lp.y : feetY;
+        const isUpwardJump = !!(lp && lp.y < feetY - 12);
+        let simOk = true;
+        // Validate gap jumps with physics (only skip for narrow-pillar escapes so bots never freeze there).
+        if (lp && !onNarrowPillar) {
+          const airJumps = 1 + (botExtraJumps || 0);
+          const jumpVy = -15.5 * (botJumpMult || 1);
+          const launchVx = moveDir * Math.max(Math.abs(bot.dx || 0), isUpwardJump ? 4.5 : 3.5);
+          simOk = simAirLanding(cx, feetY, jumpVy, launchVx, bot, stage, lX, lMinX, lMaxX, lY, navPlats, 0, now).ok
+            || (airJumps > 0 && simAirLanding(cx, feetY, jumpVy, launchVx, bot, stage, lX, lMinX, lMaxX, lY, navPlats, airJumps, now).ok);
+        }
+        if (!simOk) {
+          stopAtDeadEnd();
+          if (ai.navEdge && myPlatIdx >= 0) {
+            ai.badEdges.set(`${myPlatIdx}_${ai.navEdge.to}_${ai.navEdge.mode}`, now + 6000);
+            ai.navEdge = null;
+          }
+        } else if (now > ai.nextJumpAt && (onNarrowPillar || spikeAhead || landing.dist > 78 || (landing.dy < -12 && landing.dist > 28))) {
           ctx.jump = true;
-          ai.nextJumpAt = now + 900;
+          ai.nextJumpAt = now + (onNarrowPillar ? 420 : 900);
           ai.crossDir = moveDir;
           ai.crossClimb = false;
           ai.crossEntryX = cx;
           ai.crossLandX = lX;
-          ai.crossTargetY = lp ? lp.y : feetY;
+          ai.crossTargetY = lY;
           ai.crossAirborne = false;
           ai.crossUntil = now + 540;
+          if (!onNarrowPillar) ai.lastJumpMeta = { key: gapJumpKey, platIdx: myPlatIdx, x: cx, y: feetY, dir: moveDir, at: now };
         }
+      } else if (onNarrowPillar && now > ai.nextJumpAt) {
+        // Never freeze forever on top of a narrow pillar — hop off toward the current moveDir.
+        ctx.jump = true;
+        ai.nextJumpAt = now + 420;
       } else {
         stopAtDeadEnd();
         if (spikeAhead && ai.navEdge && ai.navStartIdx >= 0) {

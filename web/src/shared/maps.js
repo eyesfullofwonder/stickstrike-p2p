@@ -13,6 +13,12 @@ const STAGES = [
       { x: 340, y: 260 },
       { x: 1260, y: 260 }
     ],
+    decors: [
+      { type: "ice_crystal", x: 110, y: 470, w: 40, h: 52 },
+      { type: "snow_pile", x: 340, y: 470, w: 78, h: 16 },
+      { type: "snow_pile", x: 1260, y: 470, w: 78, h: 16 },
+      { type: "ice_crystal", x: 1490, y: 470, w: 40, h: 52 }
+    ],
     platforms: [
       { x: 60, y: 470, w: 460, h: 40 },
       { x: 1080, y: 470, w: 460, h: 40 },
@@ -50,6 +56,10 @@ const STAGES = [
       { x: 160, y: 390 },
       { x: 1440, y: 390 }
     ],
+    decors: [
+      { type: "antenna", x: 100, y: 230, w: 28, h: 72 },
+      { type: "antenna", x: 1500, y: 230, w: 28, h: 72 }
+    ],
     platforms: [
       // Left tower
       { x: 60, y: 460, w: 240, h: 36 },
@@ -86,6 +96,10 @@ const STAGES = [
       { x: 1400, y: 220 },
       { x: 520, y: 380 },
       { x: 1080, y: 380 }
+    ],
+    decors: [
+      { type: "charred_pillar", x: 120, y: 290, w: 30, h: 56 },
+      { type: "charred_pillar", x: 1480, y: 290, w: 30, h: 56 }
     ],
     platforms: [
       // Outer bunker ledges
@@ -157,6 +171,10 @@ const STAGES = [
       { x: 180, y: 400 },
       { x: 1420, y: 400 }
     ],
+    decors: [
+      { type: "street_lamp", x: 120, y: 470, w: 34, h: 92 },
+      { type: "street_lamp", x: 1480, y: 470, w: 34, h: 92 }
+    ],
     platforms: [
       { x: 80, y: 470, w: 260, h: 28 },
       { x: 1260, y: 470, w: 260, h: 28 },
@@ -183,6 +201,10 @@ const STAGES = [
       { x: 1400, y: 400 },
       { x: 660, y: 240 },
       { x: 940, y: 240 }
+    ],
+    decors: [
+      { type: "antenna", x: 140, y: 470, w: 28, h: 74 },
+      { type: "antenna", x: 1460, y: 470, w: 28, h: 74 }
     ],
     platforms: [
       { x: 100, y: 470, w: 1400, h: 36 },
@@ -213,6 +235,10 @@ const STAGES = [
       { x: 800, y: 140 },
       { x: 800, y: 400 }
     ],
+    decors: [
+      { type: "antenna", x: 100, y: 450, w: 28, h: 74 },
+      { type: "antenna", x: 1500, y: 450, w: 28, h: 74 }
+    ],
     platforms: [
       { x: 60, y: 450, w: 240, h: 32 },
       { x: 1300, y: 450, w: 240, h: 32 },
@@ -241,6 +267,10 @@ const STAGES = [
       { x: 1180, y: 120 },
       { x: 420, y: 295 },
       { x: 1180, y: 295 }
+    ],
+    decors: [
+      { type: "street_lamp", x: 280, y: 480, w: 34, h: 92 },
+      { type: "street_lamp", x: 1320, y: 480, w: 34, h: 92 }
     ],
     platforms: [
       // Solid steel side anchors
@@ -278,6 +308,11 @@ const STAGES = [
       { x: 1420, y: 360 },
       { x: 800, y: 150 },
       { x: 800, y: 380 }
+    ],
+    decors: [
+      { type: "grass_tuft", x: 130, y: 430, w: 32, h: 18 },
+      { type: "grass_tuft", x: 800, y: 450, w: 32, h: 18 },
+      { type: "grass_tuft", x: 1470, y: 430, w: 32, h: 18 }
     ],
     platforms: [
       { x: 80, y: 430, w: 220, h: 28 },
@@ -343,6 +378,10 @@ const STAGES = [
       { x: 560, y: 260 },
       { x: 1040, y: 260 }
     ],
+    decors: [
+      { type: "charred_pillar", x: 160, y: 460, w: 30, h: 56 },
+      { type: "charred_pillar", x: 1440, y: 460, w: 30, h: 56 }
+    ],
     platforms: [
       { x: 120, y: 460, w: 260, h: 24 },
       { x: 1220, y: 460, w: 260, h: 24 },
@@ -367,6 +406,11 @@ const STAGES = [
       { x: 1220, y: 400 },
       { x: 620, y: 250 },
       { x: 980, y: 250 }
+    ],
+    decors: [
+      { type: "broken_pillar", x: 310, y: 470, w: 36, h: 64 },
+      { type: "lantern_post", x: 800, y: 470, w: 38, h: 82 },
+      { type: "broken_pillar", x: 1290, y: 470, w: 36, h: 64 }
     ],
     platforms: [
       { x: 260, y: 470, w: 1080, h: 36 },
@@ -415,6 +459,10 @@ const STAGES = [
       { x: 800, y: 220 },
       { x: 800, y: 400 }
     ],
+    decors: [
+      { type: "lantern_post", x: 110, y: 330, w: 38, h: 82 },
+      { type: "lantern_post", x: 1490, y: 330, w: 38, h: 82 }
+    ],
     platforms: [
       // Safe outer catwalks
       { x: 60, y: 330, w: 260, h: 26 },
@@ -448,6 +496,10 @@ const STAGES = [
       { x: 800, y: 150 },
       { x: 560, y: 280 }
     ],
+    decors: [
+      { type: "charred_pillar", x: 130, y: 470, w: 32, h: 62 },
+      { type: "charred_pillar", x: 1470, y: 470, w: 32, h: 62 }
+    ],
     platforms: [
       { x: 80, y: 470, w: 1440, h: 36 },
       // Wall-jump pillars
@@ -478,6 +530,11 @@ const STAGES = [
       { x: 1420, y: 400 },
       { x: 800, y: 160 },
       { x: 550, y: 280 }
+    ],
+    decors: [
+      { type: "lantern_post", x: 140, y: 470, w: 38, h: 82 },
+      { type: "lantern_post", x: 800, y: 470, w: 38, h: 82 },
+      { type: "lantern_post", x: 1460, y: 470, w: 38, h: 82 }
     ],
     platforms: [
       { x: 80, y: 470, w: 1440, h: 36 },
@@ -612,6 +669,10 @@ const STAGES = [
       { x: 640, y: 170 },
       { x: 960, y: 170 }
     ],
+    decors: [
+      { type: "broken_pillar", x: 130, y: 470, w: 38, h: 68 },
+      { type: "broken_pillar", x: 1470, y: 470, w: 38, h: 68 }
+    ],
     platforms: [
       { x: 80, y: 470, w: 1440, h: 36 },
       { x: 80, y: 80, w: 1440, h: 28 },
@@ -640,6 +701,10 @@ const STAGES = [
       { x: 1440, y: 240 },
       { x: 560, y: 160 },
       { x: 1040, y: 160 }
+    ],
+    decors: [
+      { type: "antenna", x: 100, y: 310, w: 28, h: 72 },
+      { type: "antenna", x: 1500, y: 310, w: 28, h: 72 }
     ],
     platforms: [
       { x: 60, y: 310, w: 220, h: 30 },
@@ -729,6 +794,12 @@ const STAGES = [
       { x: 800, y: 150 },
       { x: 800, y: 390 }
     ],
+    decors: [
+      { type: "antenna", x: 100, y: 460, w: 28, h: 76 },
+      { type: "street_lamp", x: 300, y: 460, w: 34, h: 94 },
+      { type: "street_lamp", x: 1300, y: 460, w: 34, h: 94 },
+      { type: "antenna", x: 1500, y: 460, w: 28, h: 76 }
+    ],
     platforms: [
       { x: 60, y: 460, w: 300, h: 36 },
       { x: 1240, y: 460, w: 300, h: 36 },
@@ -754,6 +825,10 @@ const STAGES = [
       { x: 1420, y: 170 },
       { x: 180, y: 390 },
       { x: 1420, y: 390 }
+    ],
+    decors: [
+      { type: "charred_pillar", x: 110, y: 240, w: 30, h: 56 },
+      { type: "charred_pillar", x: 1490, y: 240, w: 30, h: 56 }
     ],
     platforms: [
       { x: 60, y: 470, w: 280, h: 34 },
@@ -831,6 +906,10 @@ const STAGES = [
       { x: 1400, y: 390 },
       { x: 520, y: 390 },
       { x: 1080, y: 390 }
+    ],
+    decors: [
+      { type: "street_lamp", x: 140, y: 470, w: 34, h: 92 },
+      { type: "street_lamp", x: 1460, y: 470, w: 34, h: 92 }
     ],
     platforms: [
       { x: 100, y: 470, w: 220, h: 28 },
@@ -949,6 +1028,10 @@ const STAGES = [
       { x: 160, y: 200 },
       { x: 1440, y: 200 }
     ],
+    decors: [
+      { type: "charred_pillar", x: 110, y: 470, w: 32, h: 62 },
+      { type: "charred_pillar", x: 1490, y: 470, w: 32, h: 62 }
+    ],
     platforms: [
       { x: 60, y: 470, w: 1480, h: 38 },
       { x: 60, y: 280, w: 240, h: 20, type: "thin" },
@@ -1033,6 +1116,10 @@ const STAGES = [
       { x: 1400, y: 390 },
       { x: 560, y: 230 },
       { x: 1040, y: 230 }
+    ],
+    decors: [
+      { type: "street_lamp", x: 150, y: 470, w: 34, h: 92 },
+      { type: "street_lamp", x: 1450, y: 470, w: 34, h: 92 }
     ],
     platforms: [
       { x: 100, y: 470, w: 1400, h: 36 },
@@ -1123,6 +1210,10 @@ const STAGES = [
       { x: 560, y: 240 },
       { x: 1040, y: 240 }
     ],
+    decors: [
+      { type: "antenna", x: 140, y: 470, w: 28, h: 74 },
+      { type: "antenna", x: 1460, y: 470, w: 28, h: 74 }
+    ],
     platforms: [
       { x: 100, y: 470, w: 1400, h: 38 },
       { x: 400, y: 320, w: 300, h: 20, type: "thin" },
@@ -1182,6 +1273,12 @@ const STAGES = [
       { x: 1400, y: 390 },
       { x: 460, y: 280 },
       { x: 1140, y: 280 }
+    ],
+    decors: [
+      { type: "broken_pillar", x: 150, y: 470, w: 38, h: 68 },
+      { type: "lantern_post", x: 320, y: 470, w: 38, h: 82 },
+      { type: "lantern_post", x: 1280, y: 470, w: 38, h: 82 },
+      { type: "broken_pillar", x: 1450, y: 470, w: 38, h: 68 }
     ],
     platforms: [
       { x: 100, y: 470, w: 1400, h: 38 },
@@ -1315,6 +1412,10 @@ const STAGES = [
       { x: 380, y: 180 },
       { x: 1220, y: 180 }
     ],
+    decors: [
+      { type: "street_lamp", x: 130, y: 490, w: 34, h: 92 },
+      { type: "street_lamp", x: 1470, y: 490, w: 34, h: 92 }
+    ],
     platforms: [
       // Outer lab walls & floor (great surfaces to stick portals!)
       { x: 80, y: 490, w: 1440, h: 36 },
@@ -1374,58 +1475,68 @@ const TEAM_STAGES = [
     width: 3800,
     height: 1200,
     spawnPoints: [],
+    decors: [
+      { type: "grass_tuft", x: 140, y: 820, w: 34, h: 20 },
+      { type: "grass_tuft", x: 690, y: 820, w: 32, h: 18 },
+      { type: "grass_tuft", x: 3110, y: 820, w: 32, h: 18 },
+      { type: "grass_tuft", x: 3660, y: 820, w: 34, h: 20 },
+      { type: "grass_tuft", x: 1650, y: 620, w: 30, h: 18 },
+      { type: "grass_tuft", x: 2150, y: 620, w: 30, h: 18 }
+    ],
     redSpawns: [
       { x: 180, y: 740 },
       { x: 340, y: 740 },
       { x: 500, y: 740 },
-      { x: 260, y: 500 },
-      { x: 440, y: 500 }
+      { x: 260, y: 580 },
+      { x: 440, y: 580 }
     ],
     blueSpawns: [
       { x: 3620, y: 740 },
       { x: 3460, y: 740 },
       { x: 3300, y: 740 },
-      { x: 3540, y: 500 },
-      { x: 3360, y: 500 }
+      { x: 3540, y: 580 },
+      { x: 3360, y: 580 }
     ],
     platforms: [
-      { x: 80, y: 820, w: 660, h: 42 },
-      { x: 3060, y: 820, w: 660, h: 42 },
-      { x: 140, y: 580, w: 480, h: 26, type: "thin" },
-      { x: 3180, y: 580, w: 480, h: 26, type: "thin" },
-      { x: 640, y: 690, w: 36, h: 130 },
-      { x: 3124, y: 690, w: 36, h: 130 },
-      { x: 840, y: 860, w: 420, h: 32 },
-      { x: 2540, y: 860, w: 420, h: 32 },
-      { x: 1120, y: 840, w: 96, h: 20, type: "bounce" },
-      { x: 2584, y: 840, w: 96, h: 20, type: "bounce" },
-      { x: 780, y: 500, w: 360, h: 24, type: "thin" },
-      { x: 2660, y: 500, w: 360, h: 24, type: "thin" },
-      { x: 1220, y: 650, w: 260, h: 24, type: "thin" },
-      { x: 2320, y: 650, w: 260, h: 24, type: "thin" },
-      { x: 1335, y: 890, w: 150, h: 24, type: "thin" },
-      { x: 2315, y: 890, w: 150, h: 24, type: "thin" },
-      { x: 1240, y: 410, w: 220, h: 22, type: "thin" },
-      { x: 2340, y: 410, w: 220, h: 22, type: "thin" },
-      { x: 1560, y: 920, w: 680, h: 36 },
-      { x: 1850, y: 900, w: 100, h: 20, type: "bounce" },
-      { x: 1580, y: 610, w: 640, h: 30 },
-      { x: 1620, y: 480, w: 36, h: 130 },
-      { x: 2144, y: 480, w: 36, h: 130 },
-      { x: 1680, y: 310, w: 440, h: 28 }
+      // Bases (ground)
+      { x: 80, y: 820, w: 680, h: 42 },
+      { x: 3040, y: 820, w: 680, h: 42 },
+      // Base mid decks (step up 150px, thin for easy drop-down)
+      { x: 140, y: 670, w: 520, h: 26, type: "thin" },
+      { x: 3140, y: 670, w: 520, h: 26, type: "thin" },
+      // Connector lower lane (gap 80px, step 40px)
+      { x: 840, y: 860, w: 520, h: 34 },
+      { x: 2440, y: 860, w: 520, h: 34 },
+      // Open-sky bounce pads on connector inner sides (no solid ceiling above)
+      { x: 1240, y: 840, w: 96, h: 20, type: "bounce" },
+      { x: 2464, y: 840, w: 96, h: 20, type: "bounce" },
+      // Upper lane bridges (connected forward to mid, step <= 140px)
+      { x: 760, y: 560, w: 420, h: 24, type: "thin" },
+      { x: 2620, y: 560, w: 420, h: 24, type: "thin" },
+      { x: 1260, y: 640, w: 300, h: 24, type: "thin" },
+      { x: 2240, y: 640, w: 300, h: 24, type: "thin" },
+      // Center lower deck (gap 120px)
+      { x: 1480, y: 900, w: 840, h: 38 },
+      // Center step thin platforms (between lower & mid, open flanks)
+      { x: 1460, y: 760, w: 260, h: 22, type: "thin" },
+      { x: 2080, y: 760, w: 260, h: 22, type: "thin" },
+      // Center mid deck (step 140px up from thin)
+      { x: 1580, y: 620, w: 640, h: 30 },
+      // Center high sniper deck (step 150px up)
+      { x: 1680, y: 470, w: 440, h: 26, type: "thin" }
     ],
     fixedWeapons: [
-      { x: 1900, y: 260, type: "awp" },
-      { x: 1900, y: 560, type: "laser" },
-      { x: 1900, y: 860, type: "rocket" },
-      { x: 1350, y: 360, type: "harpoon" },
-      { x: 2450, y: 360, type: "harpoon" },
-      { x: 1350, y: 600, type: "hammer" },
-      { x: 2450, y: 600, type: "hammer" },
-      { x: 260, y: 530, type: "bow" },
-      { x: 3540, y: 530, type: "bow" },
-      { x: 460, y: 530, type: "m4" },
-      { x: 3340, y: 530, type: "m4" },
+      { x: 1900, y: 420, type: "awp" },
+      { x: 1900, y: 570, type: "laser" },
+      { x: 1900, y: 850, type: "rocket" },
+      { x: 1400, y: 590, type: "harpoon" },
+      { x: 2400, y: 590, type: "harpoon" },
+      { x: 1560, y: 710, type: "hammer" },
+      { x: 2240, y: 710, type: "hammer" },
+      { x: 260, y: 620, type: "bow" },
+      { x: 3540, y: 620, type: "bow" },
+      { x: 460, y: 620, type: "m4" },
+      { x: 3340, y: 620, type: "m4" },
       { x: 240, y: 770, type: "ak47" },
       { x: 3560, y: 770, type: "ak47" },
       { x: 480, y: 770, type: "shotgun" },
@@ -1434,12 +1545,12 @@ const TEAM_STAGES = [
       { x: 2840, y: 810, type: "grenade" }
     ],
     boxes: [
-      { x: 560, y: 770 },
-      { x: 3240, y: 770 },
-      { x: 940, y: 450 },
-      { x: 2860, y: 450 },
-      { x: 1760, y: 560 },
-      { x: 2040, y: 560 }
+      { x: 580, y: 770 },
+      { x: 3220, y: 770 },
+      { x: 940, y: 510 },
+      { x: 2860, y: 510 },
+      { x: 1760, y: 570 },
+      { x: 2040, y: 570 }
     ]
   },
   {
@@ -1449,57 +1560,68 @@ const TEAM_STAGES = [
     width: 3800,
     height: 1150,
     spawnPoints: [],
+    decors: [
+      { type: "ice_crystal", x: 120, y: 920, w: 46, h: 60 },
+      { type: "snow_pile", x: 620, y: 920, w: 86, h: 18 },
+      { type: "snow_pile", x: 3180, y: 920, w: 86, h: 18 },
+      { type: "ice_crystal", x: 3680, y: 920, w: 46, h: 60 },
+      { type: "ice_crystal", x: 1380, y: 660, w: 38, h: 50 },
+      { type: "snow_pile", x: 1900, y: 660, w: 92, h: 18 },
+      { type: "ice_crystal", x: 2420, y: 660, w: 38, h: 50 }
+    ],
     redSpawns: [
       { x: 160, y: 840 },
       { x: 320, y: 840 },
       { x: 480, y: 840 },
-      { x: 240, y: 580 },
-      { x: 420, y: 580 }
+      { x: 240, y: 680 },
+      { x: 420, y: 680 }
     ],
     blueSpawns: [
       { x: 3640, y: 840 },
       { x: 3480, y: 840 },
       { x: 3320, y: 840 },
-      { x: 3560, y: 580 },
-      { x: 3380, y: 580 }
+      { x: 3560, y: 680 },
+      { x: 3380, y: 680 }
     ],
     platforms: [
-      { x: 0, y: 920, w: 960, h: 52 },
-      { x: 2840, y: 920, w: 960, h: 52 },
-      { x: 960, y: 960, w: 1880, h: 40 },
-      { x: 120, y: 660, w: 520, h: 28 },
-      { x: 3160, y: 660, w: 520, h: 28 },
-      { x: 200, y: 440, w: 360, h: 24, type: "thin" },
-      { x: 3240, y: 440, w: 360, h: 24, type: "thin" },
-      { x: 660, y: 790, w: 160, h: 20, type: "thin" },
-      { x: 2980, y: 790, w: 160, h: 20, type: "thin" },
-      { x: 740, y: 540, w: 440, h: 26 },
-      { x: 2620, y: 540, w: 440, h: 26 },
+      // Bases & continuous lower floor
+      { x: 0, y: 920, w: 980, h: 52 },
+      { x: 2820, y: 920, w: 980, h: 52 },
+      { x: 980, y: 950, w: 1840, h: 40 },
+      // Base upper decks (step 150px)
+      { x: 120, y: 770, w: 540, h: 26, type: "thin" },
+      { x: 3140, y: 770, w: 540, h: 26, type: "thin" },
+      // Forward bridge step platforms (connected both ways, step <= 140px)
+      { x: 740, y: 660, w: 460, h: 26, type: "thin" },
+      { x: 2600, y: 660, w: 460, h: 26, type: "thin" },
+      // Center mid deck (step 140px via thin bridges)
       { x: 1280, y: 660, w: 1240, h: 32 },
-      { x: 1460, y: 440, w: 120, h: 220, type: "glass", breakable: true },
-      { x: 2220, y: 440, w: 120, h: 220, type: "glass", breakable: true },
-      { x: 1040, y: 360, w: 380, h: 24, type: "thin" },
-      { x: 2380, y: 360, w: 380, h: 24, type: "thin" },
-      { x: 1620, y: 290, w: 560, h: 28 },
-      { x: 1660, y: 800, w: 480, h: 24, type: "thin" },
-      { x: 1800, y: 880, w: 200, h: 20, type: "thin" },
-      { x: 1260, y: 820, w: 36, h: 140 },
-      { x: 2504, y: 820, w: 36, h: 140 }
+      // Glass destructible walls in mid (wide enough, not narrow pillars)
+      { x: 1460, y: 460, w: 120, h: 200, type: "glass", breakable: true },
+      { x: 2220, y: 460, w: 120, h: 200, type: "glass", breakable: true },
+      // Upper wing decks (step 140px above mid)
+      { x: 1020, y: 520, w: 380, h: 24, type: "thin" },
+      { x: 2400, y: 520, w: 380, h: 24, type: "thin" },
+      // High center crown deck (step 140px above wings)
+      { x: 1620, y: 380, w: 560, h: 26, type: "thin" },
+      // Lower-to-mid step thin decks
+      { x: 1460, y: 810, w: 300, h: 22, type: "thin" },
+      { x: 2040, y: 810, w: 300, h: 22, type: "thin" }
     ],
     fixedWeapons: [
-      { x: 1900, y: 240, type: "awp" },
+      { x: 1900, y: 330, type: "awp" },
       { x: 1900, y: 610, type: "ice_staff" },
-      { x: 1900, y: 750, type: "blood_staff" },
+      { x: 1900, y: 900, type: "blood_staff" },
       { x: 1680, y: 610, type: "hammer" },
       { x: 2120, y: 610, type: "hammer" },
-      { x: 1200, y: 310, type: "harpoon" },
-      { x: 2600, y: 310, type: "harpoon" },
-      { x: 960, y: 490, type: "freeze" },
-      { x: 2840, y: 490, type: "freeze" },
-      { x: 240, y: 610, type: "ak47" },
-      { x: 3560, y: 610, type: "ak47" },
-      { x: 460, y: 610, type: "m4" },
-      { x: 3340, y: 610, type: "m4" },
+      { x: 1200, y: 470, type: "harpoon" },
+      { x: 2600, y: 470, type: "harpoon" },
+      { x: 960, y: 610, type: "freeze" },
+      { x: 2840, y: 610, type: "freeze" },
+      { x: 240, y: 720, type: "ak47" },
+      { x: 3560, y: 720, type: "ak47" },
+      { x: 460, y: 720, type: "m4" },
+      { x: 3340, y: 720, type: "m4" },
       { x: 320, y: 870, type: "shotgun" },
       { x: 3480, y: 870, type: "shotgun" },
       { x: 540, y: 870, type: "sword" },
@@ -1521,66 +1643,79 @@ const TEAM_STAGES = [
     width: 3800,
     height: 1200,
     spawnPoints: [],
+    decors: [
+      { type: "charred_pillar", x: 120, y: 840, w: 34, h: 68 },
+      { type: "charred_pillar", x: 3680, y: 840, w: 34, h: 68 },
+      { type: "charred_pillar", x: 1620, y: 670, w: 30, h: 58 },
+      { type: "charred_pillar", x: 2180, y: 670, w: 30, h: 58 }
+    ],
     redSpawns: [
-      { x: 160, y: 460 },
-      { x: 320, y: 460 },
-      { x: 480, y: 460 },
-      { x: 260, y: 720 },
-      { x: 440, y: 720 }
+      { x: 160, y: 600 },
+      { x: 320, y: 600 },
+      { x: 480, y: 600 },
+      { x: 260, y: 760 },
+      { x: 440, y: 760 }
     ],
     blueSpawns: [
-      { x: 3640, y: 460 },
-      { x: 3480, y: 460 },
-      { x: 3320, y: 460 },
-      { x: 3540, y: 720 },
-      { x: 3360, y: 720 }
+      { x: 3640, y: 600 },
+      { x: 3480, y: 600 },
+      { x: 3320, y: 600 },
+      { x: 3540, y: 760 },
+      { x: 3360, y: 760 }
     ],
     platforms: [
-      { x: 40, y: 540, w: 620, h: 38 },
-      { x: 3140, y: 540, w: 620, h: 38 },
-      { x: 100, y: 800, w: 660, h: 38 },
-      { x: 3040, y: 800, w: 660, h: 38 },
-      { x: 660, y: 780, w: 96, h: 20, type: "bounce" },
-      { x: 3044, y: 780, w: 96, h: 20, type: "bounce" },
-      { x: 860, y: 920, w: 460, h: 34 },
-      { x: 2480, y: 920, w: 460, h: 34 },
-      { x: 1220, y: 900, w: 96, h: 20, type: "bounce" },
-      { x: 2484, y: 900, w: 96, h: 20, type: "bounce" },
-      { x: 1520, y: 980, w: 760, h: 38 },
-      { x: 1850, y: 960, w: 100, h: 20, type: "bounce" },
-      { x: 1080, y: 630, w: 300, h: 24, type: "rotating", rotSpeed: 0.016 },
-      { x: 2420, y: 630, w: 300, h: 24, type: "rotating", rotSpeed: -0.016 },
-      { x: 1580, y: 680, w: 640, h: 32 },
-      { x: 1620, y: 550, w: 36, h: 130 },
-      { x: 2144, y: 550, w: 36, h: 130 },
-      { x: 780, y: 400, w: 340, h: 24, type: "thin" },
-      { x: 2680, y: 400, w: 340, h: 24, type: "thin" },
-      { x: 1640, y: 360, w: 520, h: 28 }
+      // Bases (ground)
+      { x: 60, y: 840, w: 680, h: 38 },
+      { x: 3060, y: 840, w: 680, h: 38 },
+      // Base upper decks (step 150px, thin for drop-through)
+      { x: 120, y: 690, w: 540, h: 26, type: "thin" },
+      { x: 3140, y: 690, w: 540, h: 26, type: "thin" },
+      // Connector decks (gap 100px, step 60px down)
+      { x: 840, y: 900, w: 520, h: 34 },
+      { x: 2440, y: 900, w: 520, h: 34 },
+      // Open-sky bounce pads on inner edge of connectors (no solid ceiling above)
+      { x: 1240, y: 880, w: 96, h: 20, type: "bounce" },
+      { x: 2464, y: 880, w: 96, h: 20, type: "bounce" },
+      // Rotating bridges (optional high lane, clear of bounce pads)
+      { x: 1020, y: 620, w: 300, h: 24, type: "rotating", rotSpeed: 0.014 },
+      { x: 2480, y: 620, w: 300, h: 24, type: "rotating", rotSpeed: -0.014 },
+      // Upper wing decks (step 150px above mid decks)
+      { x: 760, y: 540, w: 360, h: 24, type: "thin" },
+      { x: 2680, y: 540, w: 360, h: 24, type: "thin" },
+      // Center bottom floor (gap 120px, NO bounce pad under solid ceiling!)
+      { x: 1480, y: 950, w: 840, h: 38 },
+      // Center step thin platforms (easy climb from bottom to mid)
+      { x: 1420, y: 810, w: 280, h: 22, type: "thin" },
+      { x: 2100, y: 810, w: 280, h: 22, type: "thin" },
+      // Center main mid deck (step 140px above thin steps)
+      { x: 1560, y: 670, w: 680, h: 32 },
+      // Center high deck (step 150px above mid)
+      { x: 1640, y: 520, w: 520, h: 26, type: "thin" }
     ],
     fixedWeapons: [
-      { x: 1900, y: 310, type: "awp" },
-      { x: 1900, y: 630, type: "rocket" },
-      { x: 1900, y: 920, type: "hammer" },
-      { x: 960, y: 350, type: "harpoon" },
-      { x: 2840, y: 350, type: "harpoon" },
-      { x: 1060, y: 870, type: "grenade" },
-      { x: 2740, y: 870, type: "grenade" },
-      { x: 280, y: 490, type: "m4" },
-      { x: 3520, y: 490, type: "m4" },
-      { x: 480, y: 490, type: "bow" },
-      { x: 3320, y: 490, type: "bow" },
-      { x: 300, y: 750, type: "ak47" },
-      { x: 3500, y: 750, type: "ak47" },
-      { x: 500, y: 750, type: "shotgun" },
-      { x: 3300, y: 750, type: "shotgun" }
+      { x: 1900, y: 470, type: "awp" },
+      { x: 1900, y: 620, type: "rocket" },
+      { x: 1900, y: 900, type: "hammer" },
+      { x: 960, y: 490, type: "harpoon" },
+      { x: 2840, y: 490, type: "harpoon" },
+      { x: 1060, y: 850, type: "grenade" },
+      { x: 2740, y: 850, type: "grenade" },
+      { x: 280, y: 640, type: "m4" },
+      { x: 3520, y: 640, type: "m4" },
+      { x: 480, y: 640, type: "bow" },
+      { x: 3320, y: 640, type: "bow" },
+      { x: 300, y: 790, type: "ak47" },
+      { x: 3500, y: 790, type: "ak47" },
+      { x: 500, y: 790, type: "shotgun" },
+      { x: 3300, y: 790, type: "shotgun" }
     ],
     boxes: [
-      { x: 960, y: 870, tnt: true },
-      { x: 2840, y: 870, tnt: true },
-      { x: 1740, y: 630, tnt: true },
-      { x: 2060, y: 630, tnt: true },
-      { x: 1760, y: 310 },
-      { x: 2040, y: 310 }
+      { x: 960, y: 850, tnt: true },
+      { x: 2840, y: 850, tnt: true },
+      { x: 1740, y: 620, tnt: true },
+      { x: 2060, y: 620, tnt: true },
+      { x: 1760, y: 470 },
+      { x: 2040, y: 470 }
     ]
   },
   {
@@ -1590,55 +1725,64 @@ const TEAM_STAGES = [
     width: 4000,
     height: 1150,
     spawnPoints: [],
+    decors: [
+      { type: "antenna", x: 90, y: 920, w: 30, h: 82 },
+      { type: "street_lamp", x: 260, y: 920, w: 36, h: 100 },
+      { type: "street_lamp", x: 3740, y: 920, w: 36, h: 100 },
+      { type: "antenna", x: 3910, y: 920, w: 30, h: 82 },
+      { type: "street_lamp", x: 1600, y: 680, w: 34, h: 96 },
+      { type: "street_lamp", x: 2400, y: 680, w: 34, h: 96 }
+    ],
     redSpawns: [
       { x: 160, y: 840 },
       { x: 320, y: 840 },
       { x: 480, y: 840 },
-      { x: 240, y: 560 },
-      { x: 420, y: 560 }
+      { x: 240, y: 690 },
+      { x: 420, y: 690 }
     ],
     blueSpawns: [
       { x: 3840, y: 840 },
       { x: 3680, y: 840 },
       { x: 3520, y: 840 },
-      { x: 3760, y: 560 },
-      { x: 3580, y: 560 }
+      { x: 3760, y: 690 },
+      { x: 3580, y: 690 }
     ],
     platforms: [
+      // Continuous ground lane
       { x: 0, y: 920, w: 1100, h: 52 },
       { x: 2900, y: 920, w: 1100, h: 52 },
-      { x: 1100, y: 960, w: 1800, h: 42 },
-      { x: 100, y: 640, w: 580, h: 30 },
-      { x: 3320, y: 640, w: 580, h: 30 },
-      { x: 220, y: 400, w: 420, h: 26, type: "thin" },
-      { x: 3360, y: 400, w: 420, h: 26, type: "thin" },
-      { x: 700, y: 800, w: 180, h: 20, type: "thin" },
-      { x: 3120, y: 800, w: 180, h: 20, type: "thin" },
-      { x: 840, y: 680, w: 460, h: 26, type: "thin" },
-      { x: 2700, y: 680, w: 460, h: 26, type: "thin" },
-      { x: 1080, y: 480, w: 520, h: 28 },
-      { x: 2400, y: 480, w: 520, h: 28 },
-      { x: 1480, y: 780, w: 1040, h: 28 },
-      { x: 1520, y: 640, w: 36, h: 140 },
-      { x: 2444, y: 640, w: 36, h: 140 },
-      { x: 1740, y: 580, w: 520, h: 28 },
-      { x: 1760, y: 310, w: 480, h: 28 },
-      { x: 1900, y: 870, w: 200, h: 20, type: "thin" },
-      { x: 1300, y: 820, w: 36, h: 140 },
-      { x: 2664, y: 820, w: 36, h: 140 }
+      { x: 1100, y: 950, w: 1800, h: 42 },
+      // Base upper decks (step 150px)
+      { x: 100, y: 770, w: 580, h: 26, type: "thin" },
+      { x: 3320, y: 770, w: 580, h: 26, type: "thin" },
+      // Mid-lane connectors (connected left-to-right, step <= 140px)
+      { x: 780, y: 680, w: 520, h: 26, type: "thin" },
+      { x: 2700, y: 680, w: 520, h: 26, type: "thin" },
+      // Upper wing decks (step 140px above connectors)
+      { x: 1080, y: 540, w: 520, h: 26, type: "thin" },
+      { x: 2400, y: 540, w: 520, h: 26, type: "thin" },
+      // Center lower step decks (step 140px up from ground)
+      { x: 1440, y: 810, w: 340, h: 22, type: "thin" },
+      { x: 2220, y: 810, w: 340, h: 22, type: "thin" },
+      // Center main deck (step 130px above lower step decks)
+      { x: 1480, y: 680, w: 1040, h: 28 },
+      // Center upper deck (step 140px above main deck)
+      { x: 1740, y: 540, w: 520, h: 26, type: "thin" },
+      // Center crown deck (step 140px above upper deck)
+      { x: 1760, y: 400, w: 480, h: 26, type: "thin" }
     ],
     fixedWeapons: [
-      { x: 2000, y: 260, type: "awp" },
-      { x: 2000, y: 530, type: "lightning_staff" },
-      { x: 2000, y: 730, type: "laser" },
-      { x: 1320, y: 430, type: "harpoon" },
-      { x: 2680, y: 430, type: "harpoon" },
-      { x: 1720, y: 910, type: "blood_staff" },
-      { x: 2280, y: 910, type: "blood_staff" },
-      { x: 300, y: 590, type: "m4" },
-      { x: 3700, y: 590, type: "m4" },
-      { x: 520, y: 590, type: "shotgun" },
-      { x: 3480, y: 590, type: "shotgun" },
+      { x: 2000, y: 350, type: "awp" },
+      { x: 2000, y: 490, type: "lightning_staff" },
+      { x: 2000, y: 630, type: "laser" },
+      { x: 1320, y: 490, type: "harpoon" },
+      { x: 2680, y: 490, type: "harpoon" },
+      { x: 1720, y: 900, type: "blood_staff" },
+      { x: 2280, y: 900, type: "blood_staff" },
+      { x: 300, y: 720, type: "m4" },
+      { x: 3700, y: 720, type: "m4" },
+      { x: 520, y: 720, type: "shotgun" },
+      { x: 3480, y: 720, type: "shotgun" },
       { x: 260, y: 870, type: "ak47" },
       { x: 3740, y: 870, type: "ak47" },
       { x: 540, y: 870, type: "sword" },
@@ -1649,10 +1793,10 @@ const TEAM_STAGES = [
     boxes: [
       { x: 760, y: 870 },
       { x: 3240, y: 870 },
-      { x: 1220, y: 430 },
-      { x: 2780, y: 430 },
-      { x: 1840, y: 530 },
-      { x: 2160, y: 530 }
+      { x: 1220, y: 490 },
+      { x: 2780, y: 490 },
+      { x: 1840, y: 490 },
+      { x: 2160, y: 490 }
     ]
   },
   {
@@ -1662,70 +1806,81 @@ const TEAM_STAGES = [
     width: 4200,
     height: 1200,
     spawnPoints: [],
+    decors: [
+      { type: "broken_pillar", x: 130, y: 960, w: 40, h: 72 },
+      { type: "lantern_post", x: 540, y: 960, w: 40, h: 88 },
+      { type: "lantern_post", x: 3660, y: 960, w: 40, h: 88 },
+      { type: "broken_pillar", x: 4070, y: 960, w: 40, h: 72 },
+      { type: "broken_pillar", x: 1560, y: 720, w: 36, h: 64 },
+      { type: "lantern_post", x: 2100, y: 720, w: 38, h: 84 },
+      { type: "broken_pillar", x: 2640, y: 720, w: 36, h: 64 }
+    ],
     redSpawns: [
       { x: 180, y: 880 },
       { x: 360, y: 880 },
       { x: 540, y: 880 },
-      { x: 280, y: 600 },
-      { x: 460, y: 600 }
+      { x: 280, y: 730 },
+      { x: 460, y: 730 }
     ],
     blueSpawns: [
       { x: 4020, y: 880 },
       { x: 3840, y: 880 },
       { x: 3660, y: 880 },
-      { x: 3920, y: 600 },
-      { x: 3740, y: 600 }
+      { x: 3920, y: 730 },
+      { x: 3740, y: 730 }
     ],
     platforms: [
-      { x: 0, y: 960, w: 1080, h: 56 },
-      { x: 3120, y: 960, w: 1080, h: 56 },
-      { x: 1280, y: 1010, w: 1640, h: 42 },
-      { x: 120, y: 680, w: 580, h: 32 },
-      { x: 3500, y: 680, w: 580, h: 32 },
-      { x: 180, y: 430, w: 460, h: 28 },
-      { x: 3560, y: 430, w: 460, h: 28 },
-      { x: 660, y: 550, w: 36, h: 130 },
-      { x: 3504, y: 550, w: 36, h: 130 },
-      { x: 840, y: 940, w: 96, h: 20, type: "bounce" },
-      { x: 3264, y: 940, w: 96, h: 20, type: "bounce" },
-      { x: 920, y: 730, w: 420, h: 24, type: "thin" },
-      { x: 2860, y: 730, w: 420, h: 24, type: "thin" },
-      { x: 1460, y: 640, w: 1280, h: 34 },
-      { x: 1620, y: 510, w: 38, h: 130 },
-      { x: 2542, y: 510, w: 38, h: 130 },
-      { x: 1080, y: 490, w: 340, h: 24, type: "thin" },
-      { x: 2780, y: 490, w: 340, h: 24, type: "thin" },
-      { x: 1840, y: 340, w: 520, h: 30 },
-      { x: 2050, y: 990, w: 100, h: 20, type: "bounce" },
-      { x: 1580, y: 830, w: 280, h: 22, type: "thin" },
-      { x: 2340, y: 830, w: 280, h: 22, type: "thin" }
+      // Bases (ground)
+      { x: 0, y: 960, w: 1160, h: 56 },
+      { x: 3040, y: 960, w: 1160, h: 56 },
+      // Continuous center ground (gap 120px)
+      { x: 1280, y: 1000, w: 1640, h: 42 },
+      // Base upper decks (step 140px, thin for drop-down, clear of back wall)
+      { x: 260, y: 820, w: 500, h: 26, type: "thin" },
+      { x: 3440, y: 820, w: 500, h: 26, type: "thin" },
+      // Connector bridges (step 150px, connected forward)
+      { x: 860, y: 740, w: 480, h: 24, type: "thin" },
+      { x: 2860, y: 740, w: 480, h: 24, type: "thin" },
+      // Open-sky bounce pads on base outer edges (no solid ceiling above)
+      { x: 960, y: 940, w: 96, h: 20, type: "bounce" },
+      { x: 3144, y: 940, w: 96, h: 20, type: "bounce" },
+      // Upper connector wing decks (step 150px above bridges)
+      { x: 1080, y: 590, w: 380, h: 24, type: "thin" },
+      { x: 2740, y: 590, w: 380, h: 24, type: "thin" },
+      // Center lower step decks (step 140px above center ground)
+      { x: 1520, y: 860, w: 320, h: 22, type: "thin" },
+      { x: 2360, y: 860, w: 320, h: 22, type: "thin" },
+      // Center main deck (step 140px above thin steps, NO narrow pillars!)
+      { x: 1460, y: 720, w: 1280, h: 34 },
+      // Center mid-high sniper deck (step 150px above main deck)
+      { x: 1840, y: 570, w: 520, h: 26, type: "thin" }
     ],
     fixedWeapons: [
-      { x: 2100, y: 290, type: "awp" },
-      { x: 2100, y: 590, type: "hammer" },
-      { x: 2100, y: 940, type: "rocket" },
-      { x: 1820, y: 590, type: "laser" },
-      { x: 2380, y: 590, type: "laser" },
-      { x: 1240, y: 440, type: "harpoon" },
-      { x: 2960, y: 440, type: "harpoon" },
-      { x: 320, y: 380, type: "bow" },
-      { x: 3880, y: 380, type: "bow" },
-      { x: 280, y: 630, type: "m4" },
-      { x: 3920, y: 630, type: "m4" },
-      { x: 500, y: 630, type: "shotgun" },
-      { x: 3700, y: 630, type: "shotgun" },
+      { x: 2100, y: 520, type: "awp" },
+      { x: 2100, y: 670, type: "hammer" },
+      { x: 2100, y: 950, type: "rocket" },
+      { x: 1820, y: 670, type: "laser" },
+      { x: 2380, y: 670, type: "laser" },
+      { x: 1240, y: 540, type: "harpoon" },
+      { x: 2960, y: 540, type: "harpoon" },
+      { x: 280, y: 760, type: "m4" },
+      { x: 3920, y: 760, type: "m4" },
+      { x: 500, y: 760, type: "shotgun" },
+      { x: 3700, y: 760, type: "shotgun" },
       { x: 260, y: 910, type: "ak47" },
       { x: 3940, y: 910, type: "ak47" },
       { x: 520, y: 910, type: "sword" },
-      { x: 3680, y: 910, type: "sword" }
+      { x: 3680, y: 910, type: "sword" },
+      { x: 960, y: 690, type: "bow" },
+      { x: 3240, y: 690, type: "bow" }
     ],
     boxes: [
       { x: 700, y: 910 },
       { x: 3500, y: 910 },
-      { x: 1720, y: 590 },
-      { x: 2480, y: 590 },
-      { x: 1960, y: 960, tnt: true },
-      { x: 2240, y: 960, tnt: true }
+      { x: 1720, y: 670 },
+      { x: 2480, y: 670 },
+      { x: 1960, y: 950, tnt: true },
+      { x: 2240, y: 950, tnt: true }
     ]
   },
   {
@@ -1735,81 +1890,77 @@ const TEAM_STAGES = [
     width: 5e3,
     height: 1200,
     spawnPoints: [],
+    decors: [
+      { type: "antenna", x: 130, y: 1000, w: 30, h: 84 },
+      { type: "antenna", x: 4870, y: 1000, w: 30, h: 84 },
+      { type: "antenna", x: 1580, y: 660, w: 28, h: 74 },
+      { type: "antenna", x: 3420, y: 660, w: 28, h: 74 }
+    ],
     redSpawns: [
-      { x: 200, y: 800 },
-      { x: 400, y: 800 },
-      { x: 600, y: 800 },
-      { x: 300, y: 550 },
-      { x: 500, y: 550 }
+      { x: 200, y: 920 },
+      { x: 400, y: 920 },
+      { x: 600, y: 920 },
+      { x: 300, y: 770 },
+      { x: 500, y: 770 }
     ],
     blueSpawns: [
-      { x: 4800, y: 800 },
-      { x: 4600, y: 800 },
-      { x: 4400, y: 800 },
-      { x: 4700, y: 550 },
-      { x: 4500, y: 550 }
+      { x: 4800, y: 920 },
+      { x: 4600, y: 920 },
+      { x: 4400, y: 920 },
+      { x: 4700, y: 770 },
+      { x: 4500, y: 770 }
     ],
     platforms: [
+      // Continuous ground lane (bases + center floor)
       { x: 0, y: 1e3, w: 1200, h: 60 },
-      { x: 750, y: 620, w: 150, h: 20, type: "thin" },
       { x: 3800, y: 1e3, w: 1200, h: 60 },
-      { x: 4100, y: 620, w: 150, h: 20, type: "thin" },
-      { x: 1200, y: 1050, w: 2600, h: 36 },
-      { x: 2e3, y: 900, w: 1e3, h: 50 },
-      { x: 1500, y: 600, w: 800, h: 50 },
-      { x: 2700, y: 600, w: 800, h: 50 },
-      { x: 1300, y: 750, w: 400, h: 20, type: "thin" },
-      { x: 3300, y: 750, w: 400, h: 20, type: "thin" },
-      { x: 2300, y: 350, w: 400, h: 30 },
-      { x: 2260, y: 650, w: 40, h: 130 },
-      { x: 2700, y: 650, w: 40, h: 130 },
-      { x: 180, y: 720, w: 550, h: 30 },
-      { x: 4270, y: 720, w: 550, h: 30 },
-      { x: 250, y: 490, w: 450, h: 30 },
-      { x: 4300, y: 490, w: 450, h: 30 },
-      { x: 2400, y: 760, w: 60, h: 20, type: "cloud" },
-      { x: 2540, y: 760, w: 60, h: 20, type: "cloud" },
-      { x: 1100, y: 980, w: 90, h: 20, type: "bounce" },
-      { x: 3810, y: 980, w: 90, h: 20, type: "bounce" },
-      { x: 2340, y: 600, w: 60, h: 20, type: "cloud" },
-      { x: 2600, y: 600, w: 60, h: 20, type: "cloud" },
-      { x: 2470, y: 600, w: 60, h: 20, type: "cloud" },
-      { x: 1310, y: 890, w: 210, h: 20, type: "thin" },
-      { x: 3480, y: 890, w: 210, h: 20, type: "thin" }
+      { x: 1200, y: 1040, w: 2600, h: 36 },
+      // Base upper decks (step 150px, thin so bots drop cleanly, NO dead-end ledges!)
+      { x: 180, y: 850, w: 560, h: 26, type: "thin" },
+      { x: 4260, y: 850, w: 560, h: 26, type: "thin" },
+      // Forward bridge decks from base straight toward mid (NO dead-end plat[1]!)
+      { x: 860, y: 760, w: 540, h: 24, type: "thin" },
+      { x: 3600, y: 760, w: 540, h: 24, type: "thin" },
+      // Center lower deck (step 140px above ground floor)
+      { x: 2e3, y: 900, w: 1e3, h: 42 },
+      // Open-sky bounce pads on outer sides of base (clean boost toward forward bridges)
+      { x: 1080, y: 980, w: 96, h: 20, type: "bounce" },
+      { x: 3824, y: 980, w: 96, h: 20, type: "bounce" },
+      // Mid-outer main decks (step 140px above bridge decks)
+      { x: 1500, y: 660, w: 800, h: 40 },
+      { x: 2700, y: 660, w: 800, h: 40 },
+      // Center connecting bridge between left/right mid decks (wide, no narrow pillars!)
+      { x: 2300, y: 660, w: 400, h: 26, type: "thin" },
+      // High center crown deck (step 150px above center bridge)
+      { x: 2260, y: 510, w: 480, h: 28, type: "thin" }
     ],
     fixedWeapons: [
-      { x: 2500, y: 300, type: "awp" },
-      { x: 2500, y: 550, type: "laser" },
-      { x: 4500, y: 660, type: "rocket" },
-      { x: 500, y: 650, type: "rocket" },
-      { x: 300, y: 640, type: "sword" },
-      { x: 4700, y: 640, type: "sword" },
-      { x: 4400, y: 940, type: "bow" },
-      { x: 600, y: 940, type: "bow" },
-      { x: 4600, y: 940, type: "m4" },
-      { x: 400, y: 940, type: "m4" },
-      { x: 4800, y: 940, type: "ak47" },
-      { x: 200, y: 940, type: "ak47" },
-      { x: 4700, y: 660, type: "shotgun" },
-      { x: 300, y: 640, type: "shotgun" }
+      { x: 2500, y: 460, type: "awp" },
+      { x: 2500, y: 610, type: "laser" },
+      { x: 4500, y: 800, type: "rocket" },
+      { x: 500, y: 800, type: "rocket" },
+      { x: 300, y: 800, type: "sword" },
+      { x: 4700, y: 800, type: "sword" },
+      { x: 4400, y: 950, type: "bow" },
+      { x: 600, y: 950, type: "bow" },
+      { x: 4600, y: 950, type: "m4" },
+      { x: 400, y: 950, type: "m4" },
+      { x: 4800, y: 950, type: "ak47" },
+      { x: 200, y: 950, type: "ak47" },
+      { x: 4700, y: 800, type: "shotgun" },
+      { x: 300, y: 800, type: "shotgun" }
     ],
     boxes: [
       { x: 1e3, y: 950 },
       { x: 4e3, y: 950 },
-      { x: 2e3, y: 550 },
-      { x: 3e3, y: 550 },
-      { x: 500, y: 450 },
-      { x: 4500, y: 450 },
-      { x: 1700, y: 550 },
-      { x: 1750, y: 550 },
-      { x: 3200, y: 550 },
-      { x: 3250, y: 550 },
-      { x: 2970, y: 780 },
-      { x: 2030, y: 780 },
-      { x: 2970, y: 720 },
-      { x: 2030, y: 720 },
-      { x: 2670, y: 290 },
-      { x: 2330, y: 290 }
+      { x: 2e3, y: 610 },
+      { x: 3e3, y: 610 },
+      { x: 1700, y: 610 },
+      { x: 1750, y: 610 },
+      { x: 3200, y: 610 },
+      { x: 3250, y: 610 },
+      { x: 2380, y: 460 },
+      { x: 2620, y: 460 }
     ],
     capsules: [],
     traps: []

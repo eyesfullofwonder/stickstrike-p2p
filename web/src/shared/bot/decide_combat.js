@@ -1,5 +1,5 @@
 // Phase 2C (Decide - Combat & Wander): perception, ballistic aiming, archetype movement, firing, and wander.
-import { isPointOverPlatform, hasSpikeNear, findForwardHighPlatform, getLineOfSightKind, hasCloseWallAhead, hasBounceAt } from "./geometry.js";
+import { isPointOverPlatform, hasSpikeNear, findForwardHighPlatform, isInOwnBase, getLineOfSightKind, hasCloseWallAhead, hasBounceAt } from "./geometry.js";
 import { getBowBallistics, getBowDrawTarget, solveBowAim, isArcClear, lerpAngle } from "./ballistics.js";
 import { getPlatformIndexAt, findClimbWaypoint } from "./nav.js";
 import { getWeaponCfg, getWeaponRangeBand, getPerceivedPos } from "./config.js";
@@ -151,11 +151,23 @@ export function decideCombatAndWander(ctx) {
     const isSafeForPersonality = !ctx.urgentMove && !ctx.incomingThreat && !iHaveBomb && !room._suddenDeath && hazardY === null && bot.grounded;
     const pickEm = (list) => list[Math.floor(Math.random() * list.length)];
 
-    if (justKilled && !ctx.incomingThreat && !iHaveBomb && !room._suddenDeath && bot.grounded && enemyDist > 210 && now > ai.emoteCdUntil) {
-      if (Math.random() < archCfg.bmChance) {
+    if (justKilled && !ctx.incomingThreat && !iHaveBomb && !room._suddenDeath && bot.grounded && now > ai.emoteCdUntil) {
+      // Only BM-emote after a kill when no other enemy is alive nearby (avoid emoting into a 1v4!).
+      let nearbyEnemies = 0;
+      for (let ei = 0; ei < room.fighters.length; ei++) {
+        const ef = room.fighters[ei];
+        if (!ef || ef.id === bot.id || ef.isDead || ef.isSpectator) continue;
+        if (room.modeType === "team" && bot.team && ef.team === bot.team) continue;
+        if (room.isJuggernautRound && !bot.isJuggernaut && !ef.isJuggernaut) continue;
+        if (Math.hypot((ef.x || 0) - cx, (ef.y || 0) - cy) < 520) {
+          nearbyEnemies++;
+          break;
+        }
+      }
+      if (nearbyEnemies === 0 && enemyDist > 520 && Math.random() < archCfg.bmChance) {
         ctx.triggerEmote = pickEm(archCfg.emotes);
-        ai.emoteUntil = now + 1000 + Math.random() * 550;
-        ai.emoteCdUntil = now + 3200;
+        ai.emoteUntil = now + 900 + Math.random() * 450;
+        ai.emoteCdUntil = now + 4500;
       }
     }
 
@@ -242,11 +254,21 @@ export function decideCombatAndWander(ctx) {
       const enemyIsClose = !ewType || !!ewCfg.closeRole;
       const timeSinceCombat = now - (ai.lastCombatAt || 0);
       const canPatientHold = allowCampHere && !room._suddenDeath && hazardY === null && !ctx.incomingThreat && !iHaveBomb && bot.grounded && archCfg.holdWaitMs > 0 && timeSinceCombat < archCfg.holdWaitMs && enemyDist > 360 && enemyDist < 1100;
-      const isPatientWaiting = !canSee && canPatientHold && (
+      const inOwnBase = isInOwnBase(cx, bot, stage, room);
+      const tookDamageRecently = now - (ai.lastDamageAt || 0) < 2500;
+      const bowEmpty = wType === "bow" && (!bot.weapon || (bot.weapon.ammo || 0) <= 0);
+      const canCrouchSafeHere = canCrouchSafe && !inOwnBase && inHumanView && !tookDamageRecently && !ctx.incomingThreat && !bowEmpty;
+      if (!canCrouchSafeHere || enemyDist < 260) {
+        ai.campUntil = 0;
+        isCamping = false;
+      }
+      const intentIsRetreat = ai.intent === "retreat" && inHumanView;
+      const isPatientWaiting = canCrouchSafeHere && !intentIsRetreat && !canSee && canPatientHold && (
         (arch === "camper" && hasLoadedGun) ||
         (arch === "ambusher" && (hasLoadedGun || (standingPlat && standingPlat.y < worldH * 0.62)))
       );
-      const wantHighGround = !room._suddenDeath && hazardY === null && !ctx.incomingThreat && !iHaveBomb && (
+      const wantHighGround = !intentIsRetreat && !inOwnBase && !room._suddenDeath && hazardY === null && !ctx.incomingThreat && !iHaveBomb && (
+        now < (ai.highGroundCommitUntil || 0) ||
         (archCfg.preferHighGround && !canSeeMove) ||
         (room.modeType === "team" && ai.laneY < worldH * 0.35 && hasLoadedGun && !canSeeMove && enemyDist > 420 && feetY > worldH * 0.56)
       );
@@ -254,11 +276,31 @@ export function decideCombatAndWander(ctx) {
       if (wantHighGround) {
         const topP = findForwardHighPlatform(cx, ex, plats, safeMinX, safeMaxX, worldW, worldH);
         if (topP && topP.y < feetY - 55) {
+          if (now >= (ai.highGroundCommitUntil || 0)) ai.highGroundCommitUntil = now + 2400;
           highGroundHandled = followNavTo(topP.x + topP.w * 0.5, topP.y);
+        } else {
+          ai.highGroundCommitUntil = 0;
         }
       }
       if (isWatchingFight) {
-        if (canCrouchSafe && now >= ai.emoteUntil) ctx.crouch = true;
+        if (canCrouchSafeHere && now >= ai.emoteUntil) ctx.crouch = true;
+      } else if (intentIsRetreat) {
+        // Single source of truth: honor Utility AI "retreat" intent without letting highground/camp/nav override it.
+        ai.highGroundCommitUntil = 0;
+        ai.campUntil = 0;
+        ai._holdingWait = false;
+        const safeBackDist = unarmedVsArmed ? 460 : 420;
+        if (enemyDist < safeBackDist) {
+          const awayDir = cx < ex ? -1 : 1;
+          if (ai.blockedDir !== awayDir) {
+            if (awayDir < 0) ctx.left = true;
+            else ctx.right = true;
+          }
+          if (enemyDist < 190 && now > ai.dashCdUntil) {
+            ctx.dash = true;
+            ai.dashCdUntil = now + 2600;
+          }
+        }
       } else if (isCamping && inHumanView) {
         ctx.crouch = true;
       } else if (isPatientWaiting) {
@@ -280,14 +322,15 @@ export function decideCombatAndWander(ctx) {
       canHoldRangedShot = !isMelee && hasLoadedGun && canSee && inHumanView && enemyDist <= holdMaxDist;
       ai._holdRangedPlat = canHoldRangedShot;
       const enemyOnOtherPlat = !canHoldRangedShot && enemyPlatIdx >= 0 && myPlatIdx >= 0 && enemyPlatIdx !== myPlatIdx && Math.abs(verticalGap) <= 110;
-      const needNav = !(unarmedVsArmed && canSeeMove) && (!canSeeMove || !inHumanView || (!canHoldRangedShot && Math.abs(verticalGap) > (isMelee ? 75 : 210)) || (isMelee && enemyDist > 130) || enemyOnOtherPlat);
+      const avoidOpenMeleeRush = !!(ctx.matchup && ctx.matchup.meleeVsRangedFar && canSeeMove);
+      const needNav = !((unarmedVsArmed || avoidOpenMeleeRush) && canSeeMove) && (!canSeeMove || !inHumanView || (!canHoldRangedShot && Math.abs(verticalGap) > (isMelee ? 75 : 210)) || (isMelee && !avoidOpenMeleeRush && enemyDist > 130) || enemyOnOtherPlat);
       const usedNav = needNav ? followNavTo(ex, ey + eh * 0.5) : false;
 
       if (usedNav) {
-      } else if (outgunned && canSeeMove) {
-        const safeBackDist = unarmedVsArmed ? 460 : 380;
+      } else if ((outgunned || avoidOpenMeleeRush) && canSeeMove) {
+        const safeBackDist = unarmedVsArmed ? 460 : avoidOpenMeleeRush ? 420 : 380;
         if (enemyDist < safeBackDist) {
-          // Calmly back away from a stronger weapon until at safe distance, then hold instead of oscillating at 520px.
+          // Calmly back away from a stronger/longer-range weapon until at safe distance instead of rushing into fire.
           const awayDir = cx < ex ? -1 : 1;
           if (ai.blockedDir !== awayDir) {
             if (awayDir < 0) ctx.left = true;
@@ -298,13 +341,7 @@ export function decideCombatAndWander(ctx) {
             ai.dashCdUntil = now + 2800;
           }
         }
-      } else if (isMelee && enemyHasLongGun && canSee && enemyDist > 230 && Math.abs(verticalGap) < 95) {
-        moveTowardX(ex, 18);
-        if (enemyDist < 280 && now > ai.dashCdUntil) {
-          ctx.dash = true;
-          ai.dashCdUntil = now + 2800;
-        }
-      } else if (verticalGap > 65 && (!canSee || isMelee || enemyDist < 260)) {
+      } else if (!inOwnBase && verticalGap > 65 && (!canSee || isMelee || enemyDist < 260)) {
         const climb = findClimbWaypoint(cx, feetY, ex, ey, plats, safeMinX, safeMaxX, stage, ai, now, botMaxClimb, ai.floorPlat, { bw, bh, jm: botJumpMult });
         if (climb) {
           if (climb.diag) {
@@ -321,9 +358,13 @@ export function decideCombatAndWander(ctx) {
           } else {
           moveTowardX(climb.x, 14);
           if (climb.shouldJump) {
-            if (bot.grounded && now > ai.nextJumpAt) {
+            const climbKey = `${myPlatIdx}_${climb.x >= cx ? 1 : -1}_climb`;
+            const climbRec = ai.failedJumps && ai.failedJumps.get(climbKey);
+            const climbBlocked = !!(climbRec && climbRec.count >= 2 && now < climbRec.until);
+            if (bot.grounded && now > ai.nextJumpAt && !climbBlocked) {
               ctx.jump = true;
               ai.nextJumpAt = now + 460;
+              ai.lastJumpMeta = { key: climbKey, platIdx: myPlatIdx, x: cx, y: feetY, dir: climb.x >= cx ? 1 : -1, at: now };
               if (climb.hopDir) {
                 ai.climbHopDir = climb.hopDir;
                 ai.climbBackX = climb.backX;
@@ -527,6 +568,11 @@ export function decideCombatAndWander(ctx) {
       } else {
         ctx.shoot = false;
       }
+    } else if (wType === "bow" && !hasAmmo) {
+      // Empty bow: drop immediately so bot picks up another weapon or uses melee.
+      ctx.throwWep = true;
+      ctx.isDiscardThrow = true;
+      ctx.shoot = false;
     } else if (wType === "bow" && hasAmmo && !iHaveBomb && !isWatchingFight) {
       // Holding bow charge has no speed penalty or overcharge in game_logic/melee.js,
       // so keep the bow pre-drawn and only release when charge + line of sight + aim align.

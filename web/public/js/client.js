@@ -1516,6 +1516,8 @@ const SOUND_GAIN = {
   bow_cast: 0.9,
   blood_orb: 0.2
 };
+const _activeSfxSources = [];
+let _lastAudioSlowState = false;
 function playSound(type, loop = false, sx, sy) {
   if (audioCtx.state === "suspended") audioCtx.resume();
   if (globalVolume <= 0.01) return;
@@ -1536,6 +1538,9 @@ function playSound(type, loop = false, sx, sy) {
     source.loop = loop;
     const gain = audioCtx.createGain();
     const isAmbientLoop = type === "toxic_run" || type === "thunder_loop" || type === "wind_loop" || type === "conveyor_loop" || type === "blackhole" && loop;
+    if (typeof window !== "undefined" && window._isSlowMoActive && !isAmbientLoop) {
+      source.playbackRate.value = isEmoteSfx ? 0.68 : 0.58;
+    }
     const isQuietSfx = type === "step" || type === "lava" || type === "thorns";
     let baseVol = isAmbientLoop ? ambientVolume * 0.45 : globalVolume * (type === "headshot" || type === "knife_stab" ? 1 : type === "bow_cast" ? 0.15 : type === "ninjastar_throw" ? 0.3 : isQuietSfx ? 0.3 : type === "menu_ui" ? 0.45 : 0.6);
     let panVal = 0;
@@ -1563,9 +1568,15 @@ function playSound(type, loop = false, sx, sy) {
     if (!loop) {
       activeSoundCount++;
       if (isEmoteSfx) activeEmoteSfx = true;
+      const entry = !isAmbientLoop ? { source, isEmoteSfx } : null;
+      if (entry) _activeSfxSources.push(entry);
       source.onended = () => {
         activeSoundCount = Math.max(0, activeSoundCount - 1);
         if (isEmoteSfx) activeEmoteSfx = false;
+        if (entry) {
+          const idx = _activeSfxSources.indexOf(entry);
+          if (idx !== -1) _activeSfxSources.splice(idx, 1);
+        }
       };
     }
     source.start(0);
@@ -1711,6 +1722,22 @@ const CLIENT_PICKUP_DELAYS = {
   smg_ppsh: 560,
   silenced: 540
 };
+window._applyFireFeel = function(f) {
+  if (!f || !f.weapon) return;
+  const wt = f.weapon.type;
+  const fireShakeMap = {
+    awp: 11, rocket: 9, shotgun: 8.5, lever: 6, revolver: 5,
+    sks: 3.6, ak47: 2.8, m4: 2.2, pistol: 1.8, smg_m45: 1.6, smg_ppsh: 1.4, silenced: 1.0
+  };
+  const fShake = fireShakeMap[wt] || 0;
+  if (fShake > 0) {
+    shake = Math.max(shake, fShake);
+    const kick = Math.min(7.5, fShake * 0.62);
+    const ang = f.angle || 0;
+    window._camKickX = (window._camKickX || 0) - Math.cos(ang) * kick;
+    window._camKickY = (window._camKickY || 0) - Math.sin(ang) * kick;
+  }
+};
 function tryPredictGuestFire(myPlayer, now) {
   const isLocalHost = window.__ssSocket && window.__ssSocket._role === "host";
   if (isLocalHost || !myPlayer || myPlayer.isDead || myPlayer.spec || myPlayer.ice || myPlayer.disarm > 0 || gameState.countdown > 0 || isTyping) return;
@@ -1723,6 +1750,7 @@ function tryPredictGuestFire(myPlayer, now) {
   myPlayer._predLastFire = now;
   myPlayer.lastFireTime = Date.now();
   if (typeof spawnWeaponFireVfx === "function") spawnWeaponFireVfx(myPlayer);
+  if (typeof window._applyFireFeel === "function") window._applyFireFeel(myPlayer);
   const sfxKey = wt === "grenade" ? "grenade_throw" : wt === "freeze" ? "freezer_throw" : wt === "ninjaStar" ? "ninjastar_throw" : wt;
   playSound(sfxKey);
   _predFire = { sfx: sfxKey, at: now, vfxUsed: false };
@@ -1796,11 +1824,20 @@ socket.on("vfx", (data) => {
     }
     if (data.pType === "beam" || data.col === "#5ff" || data.col === "#00ffff") {
       if (explosions.length < 24) explosions.push({ x: spawnX, y: spawnY, life: 10, maxLife: 10, type: "laser_hit", rot: (Math.random() * 360 - 180) * Math.PI / 180 });
+      if (typeof spawnSparks === "function") spawnSparks(spawnX, spawnY, "#38bdf8", 8, 1.0);
+    } else if (data.col === "wall") {
+      if (typeof spawnSparks === "function") {
+        const isHookOrThrow = data.pType === "harpoon" || data.pType === "melee_javelin_throw" || data.pType === "melee_ninja_star";
+        spawnSparks(spawnX, spawnY, isHookOrThrow ? "#ffe0a3" : "#ffb74d", isHookOrThrow ? 12 : 8, isHookOrThrow ? 1.2 : 0.95);
+      }
     } else {
       spawnParticles(spawnX, spawnY, data.col || "#8a0303", 10, "hit");
     }
     if (data.targetId === myId || data.id === myId) {
       shake = Math.max(shake, data.hs ? 36 : 8);
+      if (data.hs) {
+        window._impactFlash = Math.max(window._impactFlash || 0, 0.22);
+      }
     }
   }
   if (data.type === "explosion") {
@@ -1808,7 +1845,10 @@ socket.on("vfx", (data) => {
     const myPlayer = gameState.fighters.find((f) => f.id === myId);
     if (myPlayer) {
       const dist = Math.hypot(data.x - myPlayer.x, data.y - myPlayer.y);
-      if (dist < 500) shake = Math.max(shake, 25 * (1 - dist / 500));
+      if (dist < 500) {
+        shake = Math.max(shake, 25 * (1 - dist / 500));
+        if (dist < 260) window._impactFlash = Math.max(window._impactFlash || 0, 0.16 * (1 - dist / 260));
+      }
     }
   }
   if (data.type === "grenade_explosion") {
@@ -1825,7 +1865,9 @@ socket.on("vfx", (data) => {
   }
   if (data.type === "parry") {
     spawnParticles(data.x, data.y, "#00ffff", 15, "sparkle");
+    if (typeof spawnSparks === "function") spawnSparks(data.x, data.y, "#67e8f9", 14, 1.3);
     shake = Math.max(shake, 15);
+    window._impactFlash = Math.max(window._impactFlash || 0, 0.18);
   }
   if (data.type === "box_fragments") {
     spawnParticles(data.x, data.y, "#7f8c8d", 15, "box_fragments");
@@ -1868,7 +1910,17 @@ socket.on("vfx", (data) => {
     if (!window._specialVfx) window._specialVfx = [];
     const durMs = data.type === "hammer_impact" ? 460 : data.type === "blood_return" ? 650 : data.type === "ice_cast" || data.type === "harpoon_snap" || data.type === "lightning_cast" ? 420 : data.type === "hammer_swing" ? 280 : 320;
     window._specialVfx.push(Object.assign({}, data, { startMs: performance.now(), durMs }));
-    if (data.type === "hammer_impact") shake = Math.max(shake, 8 + (data.k || 0) * 14);
+    if (data.type === "hammer_impact") {
+      const hk = data.k || 0;
+      shake = Math.max(shake, 8 + hk * 14);
+      if (typeof spawnSparks === "function") spawnSparks(data.x || 0, data.y || 0, "#fb923c", 10 + Math.round(hk * 8), 1.15);
+      if (hk >= 0.4) {
+        window._impactFlash = Math.max(window._impactFlash || 0, 0.14);
+      }
+    }
+    if (data.type === "harpoon_snap" && typeof spawnSparks === "function") {
+      spawnSparks(data.x || 0, data.y || 0, "#ffe0a3", 10, 1.1);
+    }
     if (data.type === "ice_cast" && typeof window._addClientIceRect === "function") {
       window._addClientIceRect(data.bx, data.by, data.bw, data.bh);
     }
@@ -3241,6 +3293,7 @@ window.addEventListener("focus", () => {
 });
 const chatBubbles = new Map();
 let _finalKillCam = null;
+let _localDeathCam = null;
 let _sdVisualAlpha = 0;
 let _sdVisualInset = 0;
 let _specTargetId = null;
@@ -3303,6 +3356,7 @@ socket.on("stageUpdate", (data) => {
   _sdVisualAlpha = 0;
   _sdVisualInset = 0;
   _finalKillCam = null;
+  _localDeathCam = null;
   gameState.blackHole = null;
   gameState.portals = null;
   gameState.hotPotato = null;
@@ -3408,7 +3462,7 @@ function mergeCoopModeState(prevMode, nextMode) {
   return nextMode;
 }
 const INTERP_DELAY_MS = 100;
-const SNAP_BUF_MAX = 12;
+const SNAP_BUF_MAX = 48;
 const snapBuffer = [];
 let snapClockOffset = null;
 let snapInterpActive = false;
@@ -3937,7 +3991,22 @@ function applySnapshotInterpolation(now) {
   }
   const isLocalHost = window.__ssSocket && window.__ssSocket._role === "host";
   const inSlowMoInterp = !!(_finalKillCam && now - _finalKillCam.startMs < 1850);
-  const dynamicDelay = inSlowMoInterp ? 76 : (isLocalHost ? 36 : Math.max(55, Math.min(100, (displayPing || 20) * 0.5 + 45)));
+  const localDeathAge = _localDeathCam ? (now - _localDeathCam.startMs) : -1;
+  let localDeathSlowLag = 0;
+  if (_localDeathCam && !_finalKillCam && localDeathAge >= 0 && localDeathAge < _localDeathCam.durMs) {
+    const holdEnd = 950;
+    const maxLag = 550;
+    if (localDeathAge < holdEnd) {
+      // Smooth entry into slowmo (~0.42x)
+      localDeathSlowLag = (localDeathAge / holdEnd) * maxLag;
+    } else {
+      // Long, gradual cosine release back to live time (no sudden fast-forward jump)
+      const k = (localDeathAge - holdEnd) / Math.max(1, _localDeathCam.durMs - holdEnd);
+      const ease = 0.5 * (1 + Math.cos(Math.PI * k));
+      localDeathSlowLag = maxLag * Math.max(0, ease);
+    }
+  }
+  const dynamicDelay = (inSlowMoInterp ? 76 : (isLocalHost ? 36 : Math.max(55, Math.min(100, (displayPing || 20) * 0.5 + 45)))) + localDeathSlowLag;
   const renderTs = now - snapClockOffset - dynamicDelay;
   let snapA = snapBuffer[0];
   let snapB = snapBuffer[1];
@@ -4217,13 +4286,20 @@ socket.on("s", (s) => {
       spawnDebris(src.x + 16, deathYPos, deadCol, src.pk || src.perk || t.perk || "none", src.ht || t.hat || "none");
       spawnParticles(src.x + 16, deathYPos, "player", 44, "death");
       playSound("death");
-      if (t.id === myId) shake = 30;
+      if (t.id === myId) {
+        shake = 30;
+        if (!_finalKillCam) {
+          _localDeathCam = { x: src.x + 16, y: deathYPos, startMs: performance.now(), durMs: 2200 };
+        }
+      }
       if (t.id !== myId) socket.emit("xpEvent", { type: "kill" });
     }
     if ((src.k || 0) > prevKills) {
       _newKiller = t;
       if (t.id === myId) {
         const nowMs = performance.now();
+        window._impactFlash = Math.max(window._impactFlash || 0, 0.18);
+        shake = Math.max(shake, 14);
         _myKillStreak = nowMs - _myLastKillTs < 5e3 ? _myKillStreak + 1 : 1;
         _myLastKillTs = nowMs;
         if (_myKillStreak >= 2) {
@@ -4266,6 +4342,9 @@ socket.on("s", (s) => {
         t.lastFireTime = Date.now();
         if (typeof spawnWeaponFireVfx === "function") {
           spawnWeaponFireVfx(t);
+        }
+        if (t.id === myId && typeof window._applyFireFeel === "function") {
+          window._applyFireFeel(t);
         }
       }
     }
@@ -4935,9 +5014,34 @@ function draw() {
       targetCamX = _finalKillCam.x;
       targetCamY = _finalKillCam.y;
     }
+  } else if (_localDeathCam) {
+    const ldAge = now - _localDeathCam.startMs;
+    if (ldAge >= _localDeathCam.durMs) {
+      _localDeathCam = null;
+    } else {
+      isSlowMoActive = ldAge < 1150;
+      const u = ldAge / _localDeathCam.durMs;
+      const bell = u < 0.14 ? Math.sin(u / 0.14 * Math.PI * 0.5) : u < 0.50 ? 1 : Math.cos((u - 0.50) / 0.50 * Math.PI * 0.5);
+      fkZoom = 1 + 0.32 * bell;
+      fkBarP = bell * 0.72;
+      targetCamX = _localDeathCam.x;
+      targetCamY = _localDeathCam.y;
+    }
   }
   const effViewW = VIEW_W / fkZoom;
   const effViewH = VIEW_H / fkZoom;
+  window._isSlowMoActive = isSlowMoActive;
+  if (isSlowMoActive !== _lastAudioSlowState && typeof audioCtx !== "undefined" && audioCtx) {
+    _lastAudioSlowState = isSlowMoActive;
+    const tNow = audioCtx.currentTime;
+    const tc = isSlowMoActive ? 0.08 : 0.18;
+    for (let i = 0; i < _activeSfxSources.length; i++) {
+      const e = _activeSfxSources[i];
+      const rate = isSlowMoActive ? (e.isEmoteSfx ? 0.68 : 0.58) : 1.0;
+      try { e.source.playbackRate.setTargetAtTime(rate, tNow, tc); } catch (_) {}
+    }
+  }
+  window._emoteAnimTime = (window._emoteAnimTime || 0) + dt * 1000 * (isSlowMoActive ? 0.32 : 1);
   const lookLerp = 1 - Math.exp(-5.2 * dt);
   let goalLookX = 0;
   let goalLookY = 0;
@@ -4983,7 +5087,10 @@ function draw() {
   mousePos.x = (mouseScreenX - offsetX) / scale + (camX - VIEW_W / 2);
   mousePos.y = (mouseScreenY - offsetY) / scale + (camY - VIEW_H / 2);
   ctx.clearRect(0, 0, uiW, uiH);
-  drawBackgroundFullScreen(ctx, gameState.stageTheme, uiW, uiH, 0, 0, gameState.stageId);
+  const _pRef = myPlayer && !myPlayer.isDead ? myPlayer : null;
+  const _bgX = camX + (_pRef ? ((_pRef.x || 0) - VIEW_W * 0.5) * 0.45 : 0);
+  const _bgY = camY + (_pRef ? ((_pRef.y || 0) - VIEW_H * 0.5) * 0.30 : 0);
+  drawBackgroundFullScreen(ctx, gameState.stageTheme, uiW, uiH, _bgX, _bgY, gameState.stageId);
   const fairViewW = VIEW_W * baseScale;
   const fairViewX = (uiW - fairViewW) * 0.5;
   const hasWideClip = fairViewX > 2;
@@ -5053,12 +5160,20 @@ function draw() {
     ctx.rect(fairViewX, 0, fairViewW, uiH);
     ctx.clip();
   }
-  if (shake > 0) {
+  if (shake > 0 || window._camKickX || window._camKickY) {
     const fxShakeMult = window.SS_EFFECTS === "clean" ? 0 : window.SS_EFFECTS === "reduced" ? 0.45 : 1;
     const sAmp = shake * 1.45 * fxShakeMult;
-    if (sAmp > 0.1) ctx.translate((Math.random() - 0.5) * sAmp, (Math.random() - 0.5) * sAmp);
+    const kx = (window._camKickX || 0) * fxShakeMult;
+    const ky = (window._camKickY || 0) * fxShakeMult;
+    if (sAmp > 0.1 || Math.abs(kx) > 0.1 || Math.abs(ky) > 0.1) {
+      ctx.translate((Math.random() - 0.5) * sAmp + kx, (Math.random() - 0.5) * sAmp + ky);
+    }
     shake *= 0.88;
     if (shake < 0.15) shake = 0;
+    window._camKickX = (window._camKickX || 0) * 0.78;
+    window._camKickY = (window._camKickY || 0) * 0.78;
+    if (Math.abs(window._camKickX) < 0.08) window._camKickX = 0;
+    if (Math.abs(window._camKickY) < 0.08) window._camKickY = 0;
   }
   ctx.translate(offsetX, offsetY);
   ctx.scale(scale, scale);
@@ -5283,17 +5398,38 @@ function draw() {
         ctx.beginPath();
         ctx.roundRect(rx, ry, rw, capH, [rad, rad, 1, 1]);
         ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,0.16)";
-        ctx.fillRect(rx + 2, ry + 1, Math.max(0, rw - 4), 1.5);
+        const rimMap = {
+          volcano: "rgba(255, 165, 85, 0.55)",
+          ice: "rgba(186, 230, 253, 0.62)",
+          neon: "rgba(56, 189, 248, 0.62)",
+          scifi_lab: "rgba(94, 234, 212, 0.52)",
+          space: "rgba(125, 211, 252, 0.52)",
+          nature: "rgba(163, 230, 53, 0.36)",
+          haunted_forest: "rgba(163, 230, 53, 0.32)",
+          dungeon: "rgba(196, 181, 253, 0.38)",
+          dark: "rgba(148, 163, 184, 0.34)",
+          sky: "rgba(255, 226, 168, 0.50)",
+          desert: "rgba(253, 186, 116, 0.45)",
+          military: "rgba(251, 191, 36, 0.38)",
+          industrial: "rgba(251, 146, 60, 0.42)"
+        };
+        const rimCol = p.type === "bounce" ? "rgba(110, 231, 183, 0.72)" : (rimMap[gameState.stageTheme] || "rgba(255, 255, 255, 0.30)");
+        ctx.fillStyle = rimCol;
+        ctx.fillRect(rx + 2, ry + 1, Math.max(0, rw - 4), 2);
         if (!isThin && rh >= 18) {
-          ctx.fillStyle = "rgba(0,0,0,0.34)";
-          ctx.fillRect(rx + 1, ry + rh - 4, Math.max(0, rw - 2), 3);
+          ctx.fillStyle = "rgba(0,0,0,0.42)";
+          ctx.fillRect(rx + 1, ry + rh - Math.min(7, rh * 0.25), Math.max(0, rw - 2), Math.min(7, rh * 0.25));
+          ctx.fillStyle = "rgba(0,0,0,0.22)";
+          ctx.fillRect(rx + 3, ry + rh, Math.max(0, rw - 6), 4);
         }
         if (isThin && rw >= 60) {
           ctx.fillStyle = "rgba(255,255,255,0.12)";
           for (let tx = rx + 18; tx < rx + rw - 18; tx += 28) {
             ctx.fillRect(tx, ry + rh - 4, 10, 2);
           }
+        }
+        if (typeof drawPlatformSurface === "function") {
+          drawPlatformSurface(ctx, p, rx, ry, rw, rh, gameState.stageTheme);
         }
         if (p.type === "bounce" && rw >= 30) {
           ctx.strokeStyle = "#a7f3d0";
@@ -5555,66 +5691,8 @@ function draw() {
       ctx.restore();
     });
   }
-  if (gameState.decors) {
-    gameState.decors.forEach((d) => {
-      if (d.x < cullLeft - 120 || d.x > cullRight + 120) return;
-      if (d.type === "rock") {
-        const w = d.w || 80;
-        const h = d.h || 80;
-        ctx.save();
-        ctx.translate(d.x, d.y);
-        ctx.scale(w / 80, h / 80);
-        ctx.fillStyle = "#5d6d7e";
-        ctx.beginPath();
-        ctx.moveTo(-38, 0);
-        ctx.lineTo(-32, -18);
-        ctx.lineTo(-18, -38);
-        ctx.lineTo(5, -45);
-        ctx.lineTo(22, -40);
-        ctx.lineTo(35, -20);
-        ctx.lineTo(38, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#7f8c8d";
-        ctx.beginPath();
-        ctx.moveTo(-32, -18);
-        ctx.lineTo(-18, -38);
-        ctx.lineTo(5, -45);
-        ctx.lineTo(8, -20);
-        ctx.lineTo(-20, -10);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#4a5568";
-        ctx.beginPath();
-        ctx.moveTo(5, -45);
-        ctx.lineTo(22, -40);
-        ctx.lineTo(35, -20);
-        ctx.lineTo(38, 0);
-        ctx.lineTo(8, -20);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = "#34495e";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-38, 0);
-        ctx.lineTo(-32, -18);
-        ctx.lineTo(-18, -38);
-        ctx.lineTo(5, -45);
-        ctx.lineTo(22, -40);
-        ctx.lineTo(35, -20);
-        ctx.lineTo(38, 0);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(44,62,80,0.5)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-5, -35);
-        ctx.lineTo(0, -22);
-        ctx.lineTo(8, -18);
-        ctx.stroke();
-        ctx.restore();
-      }
-    });
+  if (typeof drawBackDecors === "function") {
+    drawBackDecors(ctx, gameState.decors, gameState.stageTheme || gameState.theme, cullLeft, cullRight, now, gameState.platforms, gameState.stageId);
   }
   if (gameState.stageHazard === "lava" && gameState.hazards) {
     const lavaY = gameState.hazards.lavaY;
@@ -6544,149 +6622,8 @@ function draw() {
   } else {
     renderEffects(ctx, [], null, gameState.platforms, now, typeof currentWorldH !== "undefined" ? currentWorldH : 800);
   }
-  if (gameState.decors) {
-    gameState.decors.forEach((d) => {
-      if (d.x < cullLeft - 140 || d.x > cullRight + 140) return;
-      if (d.type === "tree") {
-        const w = d.w || 80;
-        const h = d.h || 80;
-        ctx.save();
-        ctx.translate(d.x, d.y);
-        ctx.scale(w / 80, h / 80);
-        ctx.fillStyle = "#5D3A1A";
-        ctx.beginPath();
-        ctx.moveTo(-10, 0);
-        ctx.lineTo(-7, -50);
-        ctx.lineTo(7, -50);
-        ctx.lineTo(10, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = "#4A2E14";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-4, -5);
-        ctx.lineTo(-2, -20);
-        ctx.moveTo(3, -12);
-        ctx.lineTo(1, -30);
-        ctx.moveTo(-1, -35);
-        ctx.lineTo(2, -45);
-        ctx.stroke();
-        ctx.fillStyle = "#1B8C42";
-        ctx.beginPath();
-        ctx.arc(0, -75, 42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-30, -58, 28, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(30, -58, 28, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#27AE60";
-        ctx.beginPath();
-        ctx.arc(-5, -80, 32, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(18, -65, 26, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-22, -62, 24, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#2ECC71";
-        ctx.beginPath();
-        ctx.arc(-10, -88, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(12, -72, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      } else if (d.type === "bush") {
-        const w = d.w || 80;
-        const h = d.h || 80;
-        ctx.save();
-        ctx.translate(d.x, d.y);
-        ctx.scale(w / 80, h / 80);
-        ctx.fillStyle = "#1E8449";
-        ctx.beginPath();
-        ctx.arc(-25, -10, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(20, -12, 22, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(0, -25, 25, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-15, -28, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(28, -20, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#27AE60";
-        ctx.beginPath();
-        ctx.arc(-12, -12, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(14, -15, 18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(2, -18, 20, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-22, -5, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(25, -6, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-30, -18, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#2ECC71";
-        ctx.beginPath();
-        ctx.arc(-5, -22, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(10, -24, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-18, -15, 8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(22, -12, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(-38, -8, 6, 3, -0.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(35, -14, 5, 3, 0.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(18, -35, 7, 4, 0.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(-10, -38, 6, 3, -0.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#E74C3C";
-        ctx.beginPath();
-        ctx.arc(-18, -12, 3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(8, -8, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(22, -14, 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-28, -20, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(2, -25, 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(15, -18, 3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    });
+  if (typeof drawFrontDecors === "function") {
+    drawFrontDecors(ctx, gameState.decors, gameState.stageTheme || gameState.theme, cullLeft, cullRight, now, gameState.platforms, gameState.stageId);
   }
   if (window._bumperFlashes && window._bumperFlashes.length > 0) {
     for (let i = window._bumperFlashes.length - 1; i >= 0; i--) {
@@ -7892,6 +7829,14 @@ function draw() {
       ctx.fillText(isInf ? "\u221E" : `${myPlayer.weapon.ammo}`, boxX + 88, boxY + 41);
       ctx.restore();
     }
+  }
+  if (window._impactFlash && window._impactFlash > 0.01 && window.SS_EFFECTS !== "clean") {
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 240, 200, ${window._impactFlash.toFixed(3)})`;
+    ctx.fillRect(0, 0, uiW, uiH);
+    ctx.restore();
+    window._impactFlash *= 0.72;
+    if (window._impactFlash < 0.01) window._impactFlash = 0;
   }
   if (gameState.stageTheme === "dark" || gameState.stageHazard === "lights_out") {
     renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, effDpr, myPlayer, gameState.projectiles, explosions);

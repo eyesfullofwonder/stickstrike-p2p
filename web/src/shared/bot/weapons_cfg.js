@@ -60,11 +60,9 @@ function getWeaponRangeBand(wType, effRangeMult = 1, isDemo = false) {
   return { min, max, fireMax: base.fireMax };
 }
 
-function getWeaponPower(type, prof) {
+function getWeaponPower(type) {
   if (!type) return 0;
-  const base = WEAPON_POWER[type] || 0;
-  if (!base) return 0;
-  return base + (prof && Array.isArray(prof.favWep) && prof.favWep.includes(type) ? 1.5 : 0);
+  return WEAPON_POWER[type] || 0;
 }
 
 export {

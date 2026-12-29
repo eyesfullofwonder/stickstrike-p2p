@@ -365,7 +365,10 @@ export function decideSurvival(ctx) {
     else ctx.left = true;
     ctx.urgentMove = true;
   } else if (!isDontJump && now < ai.climbBackUntil && feetY < worldH - 130) {
-    if (now < ai.climbBackAt) {
+    if (bot.grounded && now >= ai.climbBackAt) {
+      // Landed cleanly — cancel climbBack so it never overrides loot/combat into left-right oscillation on the ground.
+      ai.climbBackUntil = 0;
+    } else if (now < ai.climbBackAt) {
       if (ai.climbHopDir > 0) ctx.right = true;
       else ctx.left = true;
     } else {

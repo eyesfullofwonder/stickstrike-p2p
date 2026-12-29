@@ -1,12 +1,13 @@
 // Phase 1 (Sense): initialize per-bot state, build/cache nav graph, detect floor/hazards, create ctx.
 import {
   getSolidPlatforms, hasSolidPlatformAt, isPointOverPlatform,
-  hasSpikeNear, hasLowCeilingAbove, getGravReachMult, isThinPlat, hasBounceAt
+  hasSpikeNear, hasLowCeilingAbove, getGravReachMult, isThinPlat, hasBounceAt, isInOwnBase
 } from "./geometry.js";
 import {
   BOUNCE_LAND_SNAP, getBounceCap, getJumpCap, getPlatformIndexAt, buildNavGraph, findFirstPathEdge, makeDiagClimbPlan
 } from "./nav.js";
 import { DIFF_CFG, PERK_PROFILES, pickArchetypeForPerk, getWeaponCfg } from "./config.js";
+import { getBakedNavGraph } from "./map_nav.js";
 
 export function senseBot(bot, room, now) {
   const ctx = {
@@ -64,6 +65,8 @@ export function senseBot(bot, room, now) {
       navStartIdx: -1,
       navEdgeSince: 0,
       badEdges: new Map(),
+      failedJumps: new Map(),
+      lastJumpMeta: null,
       altTargetId: null,
       altTargetUntil: 0,
       blockedDir: 0,
@@ -135,6 +138,9 @@ export function senseBot(bot, room, now) {
     ai.navStartIdx = -1;
     ai.navEdgeSince = 0;
     ai.badEdges.clear();
+    if (ai.failedJumps) ai.failedJumps.clear();
+    else ai.failedJumps = new Map();
+    ai.lastJumpMeta = null;
     ai.ignorePickupUntil = 0;
     ai.ignorePickupKey = null;
     ai.pickupStuckTicks = 0;
@@ -180,6 +186,11 @@ export function senseBot(bot, room, now) {
       if (now >= exp) ai.badEdges.delete(k);
     }
   }
+  if (ai.failedJumps && ai.failedJumps.size > 24) {
+    for (const [k, rec] of ai.failedJumps) {
+      if (now >= (rec && rec.until ? rec.until : 0)) ai.failedJumps.delete(k);
+    }
+  }
   ai.lastRoundTicks = curRoundTicks;
   const curKills = bot.kills || 0;
   let justKilled = false;
@@ -199,6 +210,15 @@ export function senseBot(bot, room, now) {
   const isDontJump = stage.mutator === "dont_jump" || stage.id === "dont_jump";
   const hasAirJump = (bot._jumpCount || 0) < 2 + (bot.extraJumps || 0);
   const curWType = bot.weapon ? bot.weapon.type : null;
+  // Clear intent/pickup locks immediately when a weapon is picked up or dropped so bots don't pause afterwards.
+  if (ai._prevWepType !== curWType) {
+    ai._prevWepType = curWType;
+    ai.intentUntil = 0;
+    ai.pickupRecalcAt = 0;
+    ai.cachedPickup = null;
+    ai.pickupStuckTicks = 0;
+    ai.stuckTicks = 0;
+  }
   const curWepCfg = getWeaponCfg(curWType);
   const isLongGunRole = !!curWepCfg.longRole;
   const isCloseRole = !curWType || !!curWepCfg.closeRole || bot.perk === "martial_artist";
@@ -218,7 +238,12 @@ export function senseBot(bot, room, now) {
     const rank = Math.max(0, mates.findIndex((m) => m.id === bot.id));
     const upperSlots = Math.max(1, Math.round(mates.length * 0.4));
     const midSlots = mates.length >= 3 ? Math.max(1, Math.round(mates.length * 0.2)) : 0;
-    if (rank < upperSlots) {
+    const inBaseNow = isInOwnBase(cx, bot, stage, room);
+    if (inBaseNow) {
+      // Leave base horizontally toward mid instead of climbing spawn balconies.
+      ai.laneY = worldH * 0.56;
+      ai.laneWeight = 0.08;
+    } else if (rank < upperSlots) {
       ai.laneY = worldH * 0.22;
       ai.laneWeight = 0.85;
     } else if (rank < upperSlots + midSlots) {
@@ -234,7 +259,17 @@ export function senseBot(bot, room, now) {
     ai.laneWeight = isLongGunRole ? 0.24 : 0.14;
   }
   const plats = getSolidPlatforms(stage, now);
-  if (!stage._navGraph || !stage._navPlats || stage._navPlatCount !== plats.length || now - (stage._navBuiltAt || 0) > 1600) {
+  const bakedGraph = getBakedNavGraph(stage, plats.length);
+  if (bakedGraph) {
+    if (stage._navGraph !== bakedGraph || stage._navPlatCount !== plats.length) {
+      stage._navPlats = plats;
+      stage._navGraph = bakedGraph;
+      stage._navPlatCount = plats.length;
+      stage._navBuiltAt = now;
+    } else {
+      stage._navPlats = plats;
+    }
+  } else if (!stage._navGraph || !stage._navPlats || stage._navPlatCount !== plats.length || now - (stage._navBuiltAt || 0) > 1600) {
     stage._navPlats = plats;
     stage._navGraph = buildNavGraph(plats, stage);
     stage._navPlatCount = plats.length;
@@ -253,7 +288,7 @@ export function senseBot(bot, room, now) {
     ai.floorPlat = (myPlatIdx >= 0 ? navPlats[myPlatIdx] : null) || isPointOverPlatform(cx, feetY, plats, 28, stage) || null;
     if (ai.floorPlat && ai.floorPlat.type === "thin" && prevFloor && prevFloor !== ai.floorPlat && prevFloor.y > ai.floorPlat.y + 30) {
       ai.climbedThinPlat = ai.floorPlat;
-      ai.climbedThinUntil = now + 1400;
+      ai.climbedThinUntil = now + 900;
     }
     if (ai.blockedDir && (ai.floorPlat !== ai.blockedPlat || Math.abs(cx - (ai.blockedX || 0)) > 48 || now - (ai.blockedAt || 0) > 1200)) {
       ai.blockedDir = 0;
@@ -264,7 +299,7 @@ export function senseBot(bot, room, now) {
 
   const followNavTo = (tx, ty) => {
     // Bounce pads are never walkable destinations: bots can't stand on them.
-    const goalIdx = getPlatformIndexAt(tx, ty, navPlats, stage, 120, true);
+    const goalIdx = getPlatformIndexAt(tx, ty, navPlats, stage, 240, true);
     if (goalIdx < 0) {
       ai.navEdge = null;
       return false;
@@ -303,9 +338,12 @@ export function senseBot(bot, room, now) {
     const distToEntry = Math.abs(ed.entryX - cx);
     if (ed.mode === "drop_thin") {
       const srcPlat = navPlats[myPlatIdx];
-      // Prevent climb-then-immediately-drop yo-yoing on thin platforms when goal shifts mid-climb.
-      const justClimbedThisThin = !!(srcPlat && ai.climbedThinPlat === srcPlat && now < (ai.climbedThinUntil || 0));
-      if (justClimbedThisThin && dstPlat && dstPlat.y > srcPlat.y + 40) {
+      // Prevent climb-then-immediately-drop yo-yoing when goal shifts right after climbing up.
+      const justClimbedThisPlat = !!(srcPlat && (
+        (ai.climbedThinPlat === srcPlat && now < (ai.climbedThinUntil || 0)) ||
+        (ai.lastClimbedPlat === srcPlat && now < (ai.lastClimbedUntil || 0))
+      ));
+      if (justClimbedThisPlat && dstPlat && dstPlat.y > srcPlat.y + 40) {
         const upEdge = navGraph[myPlatIdx] && navGraph[myPlatIdx].find((e) => (e.mode === "jump_thin" || e.mode === "jump_edge") && navPlats[e.to] && navPlats[e.to].y < srcPlat.y - 30);
         if (upEdge) {
           ai.navEdge = upEdge;
@@ -313,6 +351,7 @@ export function senseBot(bot, room, now) {
           moveTowardX(upEdge.entryX, 14);
           return true;
         }
+        return false;
       }
       const ovL = srcPlat && dstPlat ? Math.max(srcPlat.x + 14, dstPlat.x + 14) : -Infinity;
       const ovR = srcPlat && dstPlat ? Math.min(srcPlat.x + srcPlat.w - 14, dstPlat.x + dstPlat.w - 14) : Infinity;
@@ -421,8 +460,11 @@ export function senseBot(bot, room, now) {
       : ed.entryX;
     const distToTakeoff = Math.abs(takeoffX - cx);
     const headClearForUp = !isThickUp || (edgeDir > 0 ? cx <= dstP.x - 24 : cx >= dstP.x + dstP.w + 24);
-    moveTowardX(takeoffX, 12);
-    if (!isDontJump && headClearForUp && distToTakeoff < 34 && bot.grounded && now > ai.nextJumpAt) {
+    const rotSafe = !dstP || dstP.type !== "rotating" || Math.abs(Math.sin(dstP._rotAngle || 0)) <= 0.35;
+    const isWideGap = Math.abs(ed.landX - takeoffX) > 130;
+    const takeoffTol = isWideGap ? Math.max(18, Math.round(18 * (bot._speedMult || 1))) : 34;
+    moveTowardX(takeoffX, isWideGap ? 8 : 12);
+    if (!isDontJump && headClearForUp && rotSafe && distToTakeoff < takeoffTol && bot.grounded && now > ai.nextJumpAt) {
       const edgeKey = `${myPlatIdx}_${ed.to}_${ed.mode}`;
       if (ai.lastJumpEdgeKey === edgeKey && now - (ai.lastJumpEdgeAt || 0) < 2600) {
         ai.jumpEdgeFails = (ai.jumpEdgeFails || 0) + 1;

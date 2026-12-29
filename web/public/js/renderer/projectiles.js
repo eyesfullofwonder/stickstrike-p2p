@@ -33,11 +33,16 @@ function renderProjectiles(ctx, projectiles, dt) {
     }
     ctx.save();
     if (p.type === "beam") {
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = p.col || "#00ffff";
+      // Zero-shadowBlur layered beam glow for sharper look and much faster Canvas2D rendering.
       ctx.globalCompositeOperation = "screen";
       ctx.translate(p.x + 4, p.y + 4);
       ctx.rotate(p.angle + Math.PI);
+      ctx.fillStyle = p.col || "rgba(0, 255, 255, 0.32)";
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.roundRect(-2, -9, 54, 18, 9);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       if (window.laserSprite && window.laserSprite.complete && window.laserSprite.naturalWidth !== 0) {
         const frame = Math.floor(Date.now() / 60 % 6);
         ctx.drawImage(window.laserSprite, frame * 32, 0, 32, 32, 0, -7, 48, 12);
@@ -71,16 +76,16 @@ function renderProjectiles(ctx, projectiles, dt) {
     } else if (p.type === "bullet" || p.type === "bolt") {
       ctx.translate(p.x + (p.type === "bolt" ? 4 : 5), p.y + (p.type === "bolt" ? 1.5 : 2));
       ctx.rotate(p.angle);
-      const traceLength = p.type === "bolt" ? 54 : 36;
+      const traceLength = p.type === "bolt" ? 76 : 48;
       const bg = ctx.createLinearGradient(-traceLength, 0, 0, 0);
       bg.addColorStop(0, "rgba(255, 220, 130, 0)");
-      bg.addColorStop(0.65, p.col || "#facc15");
+      bg.addColorStop(0.55, p.type === "bolt" ? "rgba(56, 189, 248, 0.55)" : (p.col || "rgba(250, 204, 21, 0.65)"));
       bg.addColorStop(1, "#ffffff");
       ctx.fillStyle = bg;
       ctx.beginPath();
-      ctx.moveTo(4, 0);
-      ctx.lineTo(-traceLength, -2.6);
-      ctx.lineTo(-traceLength, 2.6);
+      ctx.moveTo(5, 0);
+      ctx.lineTo(-traceLength, p.type === "bolt" ? -3.4 : -2.6);
+      ctx.lineTo(-traceLength, p.type === "bolt" ? 3.4 : 2.6);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#0b0d14";

@@ -1292,7 +1292,10 @@ function drawCharacter(x, y, f, now) {
   ctx.restore();
   ctx.save();
   if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
-  const swordSwingP = f.anim === "sword_swing" ? Math.min(1, Math.max(0, pState.swordStartMs ? (now - pState.swordStartMs) / 250 : (14 - (f.animT || 0)) / 14)) : 0;
+  const useTickSword = !!(typeof window !== "undefined" && window._isSlowMoActive);
+  const swordSwingP = f.anim === "sword_swing"
+    ? Math.min(1, Math.max(0, (!useTickSword && pState.swordStartMs) ? (now - pState.swordStartMs) / 250 : (14 - (f.animT || 0)) / 14))
+    : 0;
   let activeWeaponRot = 0;
   if (f.anim === "sword_swing") {
     ctx.rotate(f.angle);
@@ -1327,15 +1330,19 @@ function drawCharacter(x, y, f, now) {
     activeWeaponRot = rot;
     ctx.rotate(rot * (facingLeft ? -1 : 1));
   } else if (f.emote === "wave") {
-    ctx.rotate(-Math.PI * 0.55 + Math.sin(now * 0.024) * 0.45);
+    const en = (typeof window !== "undefined" && window._emoteAnimTime) || now;
+    ctx.rotate(-Math.PI * 0.55 + Math.sin(en * 0.024) * 0.45);
   } else if (f.emote === "taunt") {
-    ctx.rotate(-Math.PI * 0.25 + Math.sin(now * 0.032) * 0.45);
+    const en = (typeof window !== "undefined" && window._emoteAnimTime) || now;
+    ctx.rotate(-Math.PI * 0.25 + Math.sin(en * 0.032) * 0.45);
   } else if (f.emote === "sit") {
     ctx.rotate(Math.PI * 0.18);
   } else if (f.emote === "bow") {
-    ctx.rotate(Math.PI * 0.12 + Math.sin(now * 0.028) * 0.06);
+    const en = (typeof window !== "undefined" && window._emoteAnimTime) || now;
+    ctx.rotate(Math.PI * 0.12 + Math.sin(en * 0.028) * 0.06);
   } else if (f.emote === "dance") {
-    ctx.rotate(-Math.PI * 0.12 + Math.sin(now * 0.016) * 0.25);
+    const en = (typeof window !== "undefined" && window._emoteAnimTime) || now;
+    ctx.rotate(-Math.PI * 0.12 + Math.sin(en * 0.016) * 0.25);
   } else if (f.anim === "punch" || f.anim === "heavy_punch") {
     const isHeavy = f.anim === "heavy_punch";
     const duration = isHeavy ? 30 : 15;
@@ -1392,8 +1399,9 @@ function drawCharacter(x, y, f, now) {
   const hideWeapon = f._hideWeapon || _ALL_EM.includes(f.emote);
   let fireRecoilX = 0, fireRecoilAngle = 0;
   const isMeleeWep = f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword" || f.weapon.type === "javelin" || f.weapon.type === "melee_javelin" || f.weapon.type === "hammer" || f.weapon.type === "lightning_staff" || f.weapon.type === "rocket");
-  if (!isMeleeWep && f.lastFireTime && now - f.lastFireTime < 190) {
-    const t = (now - f.lastFireTime) / 190;
+  const fireDur = (typeof window !== "undefined" && window._isSlowMoActive) ? 760 : 190;
+  if (!isMeleeWep && f.lastFireTime && now - f.lastFireTime < fireDur) {
+    const t = (now - f.lastFireTime) / fireDur;
     const recoilIntensity = Math.max(f._fireKick || 0, Math.sin(t * Math.PI) * Math.exp(-t * 1.4));
     fireRecoilX = f.weapon && f.weapon.type === "laser" ? -1.5 * recoilIntensity : -10 * recoilIntensity;
     fireRecoilAngle = f.weapon && f.weapon.type === "laser" ? 0 : -0.06 * recoilIntensity;

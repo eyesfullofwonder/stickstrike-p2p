@@ -258,6 +258,28 @@ function findHighestSafePlatform(cx, plats, minX, maxX) {
   return best;
 }
 
+function isInOwnBase(cx, bot, stage, room) {
+  if (!room || room.modeType !== "team" || !stage || !bot || !bot.team) return false;
+  const worldW = stage.width || 1600;
+  const spawns = bot.team === "red" ? stage.redSpawns : bot.team === "blue" ? stage.blueSpawns : null;
+  if (Array.isArray(spawns) && spawns.length > 0) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (let i = 0; i < spawns.length; i++) {
+      const sx = spawns[i] && spawns[i].x;
+      if (typeof sx === "number") {
+        if (sx < minX) minX = sx;
+        if (sx > maxX) maxX = sx;
+      }
+    }
+    if (minX <= maxX) {
+      const pad = Math.max(240, Math.min(420, worldW * 0.09));
+      return cx >= minX - pad && cx <= maxX + pad;
+    }
+  }
+  return bot.team === "red" ? cx < worldW * 0.24 : cx > worldW * 0.76;
+}
+
 function findForwardHighPlatform(cx, ex, plats, minX, maxX, worldW, worldH) {
   const isWideArena = worldW > 2200;
   // On wide Team maps, bias toward the mid-arena upper decks on our side/center rather than spawn balconies.
@@ -281,7 +303,7 @@ function findForwardHighPlatform(cx, ex, plats, minX, maxX, worldW, worldH) {
       best = p;
     }
   }
-  return best || findHighestSafePlatform(cx, plats, minX, maxX);
+  return best || (isWideArena ? null : findHighestSafePlatform(cx, plats, minX, maxX));
 }
 
 function segmentHitsRect(ax, ay, bx, by, rx, ry, rw, rh) {
@@ -493,4 +515,4 @@ function hasBounceAt(x, y, plats, pad = 18) {
   return !!findBounceAt(x, y, plats, pad);
 }
 
-export { getSolidPlatforms, hasSolidPlatformAt, isPointOverPlatform, hasSpikeNear, hasCeilingSpikeAbove, getBoxAhead, getPickupCenter, hasLowCeilingAbove, getWallAhead, getBlockingPlatCornerAhead, findIceWallAhead, findNearestLethalHazard, findNearestSafePlatform, findHighestSafePlatform, findForwardHighPlatform, segmentHitsRect, getLineOfSightKind, hasLineOfSight, hasCloseWallAhead, getGravReachMult, hasLandingAhead, isThinPlat, findBounceAt, hasBounceAt };
+export { getSolidPlatforms, hasSolidPlatformAt, isPointOverPlatform, hasSpikeNear, hasCeilingSpikeAbove, getBoxAhead, getPickupCenter, hasLowCeilingAbove, getWallAhead, getBlockingPlatCornerAhead, findIceWallAhead, findNearestLethalHazard, findNearestSafePlatform, findHighestSafePlatform, findForwardHighPlatform, isInOwnBase, segmentHitsRect, getLineOfSightKind, hasLineOfSight, hasCloseWallAhead, getGravReachMult, hasLandingAhead, isThinPlat, findBounceAt, hasBounceAt };

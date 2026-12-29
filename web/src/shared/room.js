@@ -1773,7 +1773,7 @@ class GameRoom {
             f.dy = 0;
           } else if ((isWarmup || this.modeType === "training") && (f.isDead || f.health <= 0)) {
             f._warmupRespawnT = (f._warmupRespawnT || 0) + 1;
-            if (f._warmupRespawnT >= 50) {
+            if (f._warmupRespawnT >= 100) {
               const prevWepType = this.modeType === "training" && f.weapon ? f.weapon.type : null;
               const prevInf = !!f._infAmmo;
               const sp = this._getSpawnPoint(fi);

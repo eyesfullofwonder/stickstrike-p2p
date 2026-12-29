@@ -46,6 +46,23 @@ export function applyBotActions(ctx) {
   }
 
   const lowCeilAbove = hasLowCeilingAbove(cx, bot.y || 0, plats, 42);
+  // Track repeated failed jumps (landing back on the same spot/platform with no vertical or horizontal progress).
+  if (bot.grounded && ai.lastJumpMeta && now - ai.lastJumpMeta.at > 260) {
+    const jm = ai.lastJumpMeta;
+    const stayedNearStart = jm.platIdx === myPlatIdx && Math.abs(cx - jm.x) < 62 && Math.abs(feetY - jm.y) < 30;
+    if (stayedNearStart && ai.failedJumps) {
+      const prev = ai.failedJumps.get(jm.key);
+      const count = (prev && now < prev.until) ? prev.count + 1 : 1;
+      ai.failedJumps.set(jm.key, { count, until: now + (count >= 2 ? 4500 : 2500) });
+      if (count >= 2 && ai.navEdge && myPlatIdx >= 0) {
+        ai.badEdges.set(`${myPlatIdx}_${ai.navEdge.to}_${ai.navEdge.mode}`, now + 6000);
+        ai.navEdge = null;
+      }
+    } else if (!stayedNearStart && ai.failedJumps) {
+      ai.failedJumps.delete(jm.key);
+    }
+    ai.lastJumpMeta = null;
+  }
   applyGroundedLocomotion(ctx, lowCeilAbove);
 
   const movedThisTick = Math.abs((bot.x || 0) - ai.lastX);
@@ -79,9 +96,13 @@ export function applyBotActions(ctx) {
     ai.stuckTicks++;
     const suppressStuckJump = lowCeilAbove || now < (ai.crateBreakNoJumpUntil || 0) || waitingSpawnSafe || !!stuckIceWall || !!(crateTarget && crateTarget.d < 95);
     const hasJumpableAhead = !!(stuckMoveDir && (getBoxAhead(cx, feetY, stuckMoveDir, room.boxes) || getWallAhead(cx, feetY, stuckMoveDir, plats) || hasLandingAhead(cx, feetY, stuckMoveDir, plats, stage, botReachMult, botJumpMult)));
-    if (ai.stuckTicks >= 28 && bot.grounded && now > ai.nextJumpAt && !ai.diagClimb && !suppressStuckJump && hasJumpableAhead) {
+    const stuckJumpKey = `${myPlatIdx}_${stuckMoveDir}_stuck`;
+    const stuckRec = ai.failedJumps && ai.failedJumps.get(stuckJumpKey);
+    const stuckJumpBlocked = !!(stuckRec && stuckRec.count >= 2 && now < stuckRec.until);
+    if (ai.stuckTicks >= 28 && bot.grounded && now > ai.nextJumpAt && !ai.diagClimb && !suppressStuckJump && !stuckJumpBlocked && hasJumpableAhead) {
       ctx.jump = true;
       ai.nextJumpAt = now + 850;
+      ai.lastJumpMeta = { key: stuckJumpKey, platIdx: myPlatIdx, x: cx, y: feetY, dir: stuckMoveDir, at: now };
     }
     if (ai.stuckTicks >= 34 && !stuckIceWall) {
       if (ai.navEdge && myPlatIdx >= 0) {
