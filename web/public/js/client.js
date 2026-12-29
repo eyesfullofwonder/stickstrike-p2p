@@ -286,7 +286,7 @@ let dpr = 1;
       } catch {
       }
     }
-    if (isAuto) {
+    if (isAuto && !window._isMenuDemo) {
       const toast = document.createElement("div");
       toast.textContent = `Low FPS \u2014 quality lowered to ${level === "low" ? "Low" : "Medium"}`;
       toast.style.cssText = "position:fixed;top:14px;right:14px;z-index:99999;background:rgba(15,17,26,0.92);color:#ffd166;border:1px solid rgba(255,209,102,0.4);padding:8px 14px;border-radius:8px;font:600 12px Inter,sans-serif;pointer-events:none;";
@@ -826,7 +826,10 @@ function startPreviewLoop() {
 }
 if (lobby && typeof MutationObserver !== "undefined") {
   new MutationObserver(() => {
-    if (!lobby.classList.contains("hidden")) startPreviewLoop();
+    if (!lobby.classList.contains("hidden")) {
+      startPreviewLoop();
+      if (typeof window._scheduleMenuDemo === "function") window._scheduleMenuDemo(650);
+    }
   }).observe(lobby, { attributes: true, attributeFilter: ["class"] });
 }
 function drawPreview() {
@@ -859,8 +862,21 @@ function drawPreview() {
   _lastPreviewNow = now;
   const targetFrac = window._lobbyDrawerOpen ? 0.34 : 0.62;
   _heroXFrac += (targetFrac - _heroXFrac) * 0.12;
+  const wantHero = !window._isMenuDemo || (window._lobbyDrawerOpen && (window._lobbyDrawerPanel === "fighters" || window._lobbyDrawerPanel === "customize"));
+  if (typeof window._heroReveal !== "number") window._heroReveal = wantHero ? 1 : 0;
+  window._heroReveal += ((wantHero ? 1 : 0) - window._heroReveal) * (1 - Math.exp(-13 * prevDt));
+  if (window._heroReveal < 0.008 && !wantHero) window._heroReveal = 0;
+  if (window._heroReveal > 0.995 && wantHero) window._heroReveal = 1;
+  const heroEase = 1 - Math.pow(1 - window._heroReveal, 3);
 
-  if (_lobbyBgImg.complete && _lobbyBgImg.naturalWidth > 0) {
+  if (window._isMenuDemo) {
+    pctx.clearRect(0, 0, tw, th);
+    window.__ssPreviewPainted = true;
+    if (heroEase <= 0.01) {
+      requestAnimationFrame(drawPreview);
+      return;
+    }
+  } else if (_lobbyBgImg.complete && _lobbyBgImg.naturalWidth > 0) {
     const iw = _lobbyBgImg.naturalWidth, ih = _lobbyBgImg.naturalHeight;
     const sc = Math.max(tw / iw, th / ih);
     const dw = iw * sc, dh = ih * sc;
@@ -874,7 +890,7 @@ function drawPreview() {
     pctx.fillRect(0, 0, tw, th);
   }
 
-  const emberLimit = window.SS_EFFECTS === "clean" ? 0 : Math.max(4, Math.round(_lobbyEmbers.length * (typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1)));
+  const emberLimit = (window._isMenuDemo || window.SS_EFFECTS === "clean") ? 0 : Math.max(4, Math.round(_lobbyEmbers.length * (typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1)));
   for (let i = 0; i < emberLimit; i++) {
     const e = _lobbyEmbers[i];
     e.y -= e.vy;
@@ -888,9 +904,22 @@ function drawPreview() {
   }
   pctx.globalAlpha = 1;
 
-  const heroScale = 4.25 * pdpr;
+  const heroScale = 4.25 * pdpr * (0.94 + 0.06 * heroEase);
   const heroX = tw * _heroXFrac;
-  const heroY = th * 0.785 - 29 * heroScale;
+  const heroY = th * 0.785 - 29 * heroScale + (1 - heroEase) * 20 * pdpr;
+  if (window._isMenuDemo) {
+    pctx.save();
+    const spotG = pctx.createRadialGradient(heroX, heroY - 12 * heroScale, 10 * pdpr, heroX, heroY - 12 * heroScale, 175 * pdpr);
+    spotG.addColorStop(0, `rgba(56, 189, 248, ${(0.16 * heroEase).toFixed(3)})`);
+    spotG.addColorStop(1, "rgba(0, 0, 0, 0)");
+    pctx.fillStyle = spotG;
+    pctx.beginPath();
+    pctx.arc(heroX, heroY - 12 * heroScale, 175 * pdpr, 0, Math.PI * 2);
+    pctx.fill();
+    pctx.restore();
+  }
+  pctx.save();
+  pctx.globalAlpha = window._isMenuDemo ? heroEase : 1;
 
   const cd = typeof CHARACTER_DATA !== "undefined" ? (CHARACTER_DATA[selectedPerk] || CHARACTER_DATA.none) : null;
   if (cd) {
@@ -973,10 +1002,15 @@ function drawPreview() {
     Cosmetics.drawAuraFront(pctx, selectedAura, now);
   }
   pctx.restore();
-  if (_lobbyBgImg.complete && _lobbyBgImg.naturalWidth > 0) {
+  pctx.restore();
+  if (window._isMenuDemo || (_lobbyBgImg.complete && _lobbyBgImg.naturalWidth > 0)) {
     window.__ssPreviewPainted = true;
   }
 
+  if (window._isMenuDemo || true) {
+    requestAnimationFrame(drawPreview);
+    return;
+  }
   if (now >= _nextRunnerAt && _lobbyRunners.length < 3) {
     const chasePair = Math.random() < 0.32;
     const d = Math.random() < 0.5 ? 1 : -1;
@@ -1089,6 +1123,38 @@ function drawPreview() {
   requestAnimationFrame(drawPreview);
 }
 startPreviewLoop();
+let _menuDemoTimer = null;
+let _demoCamSwitchAt = 0;
+let _lastDemoKillCamAt = 0;
+window._stopMenuDemo = function () {
+  if (_menuDemoTimer) { clearTimeout(_menuDemoTimer); _menuDemoTimer = null; }
+  if (!window._isMenuDemo) return;
+  window._isMenuDemo = false;
+  document.body.classList.remove("menu-demo-active");
+  _finalKillCam = null;
+  _localDeathCam = null;
+};
+window._scheduleMenuDemo = function (delayMs) {
+  if (typeof window === "undefined") return;
+  if (_menuDemoTimer) clearTimeout(_menuDemoTimer);
+  _menuDemoTimer = setTimeout(() => {
+    _menuDemoTimer = null;
+    if (!lobby || lobby.classList.contains("hidden") || window._isMenuDemo) return;
+    const maps = ["forest_clearing", "snow_fort", "grenade_pit", "laser_lab", "saw_corridor", "desert_canyon", "sword_dojo", "shuriken_rooftops"];
+    const mapId = maps[Math.floor(Math.random() * maps.length)];
+    window._isMenuDemo = true;
+    document.body.classList.add("menu-demo-active");
+    socket.emit("joinRoom", {
+      roomId: "MENUDEMO",
+      asHost: true,
+      playerName: "Spectator",
+      mode: "ffa",
+      mapId,
+      isMenuDemo: true
+    });
+  }, typeof delayMs === "number" ? delayMs : 550);
+};
+window._scheduleMenuDemo(550);
 let ping = 0;
 let lastPingTime = 0;
 let displayPing = 0;
@@ -1519,6 +1585,7 @@ const SOUND_GAIN = {
 const _activeSfxSources = [];
 let _lastAudioSlowState = false;
 function playSound(type, loop = false, sx, sy) {
+  if (typeof window !== "undefined" && window._isMenuDemo && !window._demoAudioEnabled && type !== "menu_ui") return;
   if (audioCtx.state === "suspended") audioCtx.resume();
   if (globalVolume <= 0.01) return;
   const isEmoteSfx = typeof type === "string" && type.startsWith("emote_");
@@ -2183,9 +2250,11 @@ function renderCosmeticThumb(type, id) {
   sc.height = 160;
   const g = sc.getContext("2d");
   if (type === "hats" && typeof Cosmetics !== "undefined" && Cosmetics.drawHat) {
+    const hatY = (id === "halo" || id === "afro") ? 132 : 108;
+    const hatS = (id === "halo" || id === "afro") ? 2.0 : 2.4;
     g.save();
-    g.translate(80, 108);
-    g.scale(2.4, 2.4);
+    g.translate(80, hatY);
+    g.scale(hatS, hatS);
     Cosmetics.drawHat(g, id, "#ed4245", false, 1200);
     g.restore();
   } else if (type === "auras" && typeof Cosmetics !== "undefined") {
@@ -2722,6 +2791,7 @@ function showRoomError(msg) {
   setTimeout(() => roomErrorDiv.classList.add("hidden"), 3e3);
 }
 function doJoinRoom(roomId, password, mode, mapId, asHost, opts) {
+  if (typeof window._stopMenuDemo === "function") window._stopMenuDemo();
   const playerName = getPlayerName();
   socket.emit("joinRoom", {
     roomId,
@@ -2752,6 +2822,18 @@ window.joinSpecificRoom = (roomId) => {
   doJoinRoom(roomId, "", targetRoom ? targetRoom.mode || "ffa" : "ffa", null, false);
 };
 socket.on("joined", (data) => {
+  if (data && data.isMenuDemo) {
+    window._isMenuDemo = true;
+    myId = data.playerId;
+    document.body.classList.add("menu-demo-active");
+    if (lobby) lobby.classList.remove("hidden");
+    if (gameContainer) {
+      gameContainer.classList.remove("hidden");
+      gameContainer.style.display = "block";
+    }
+    resize();
+    return;
+  }
   if (typeof window.__ssResetJoinBtn === "function") window.__ssResetJoinBtn();
   if (typeof window.closeLobbyDrawer === "function") window.closeLobbyDrawer();
   myId = data.playerId;
@@ -2796,7 +2878,7 @@ socket.on("joined", (data) => {
   }
 });
 socket.on("roomInfo", (info) => {
-  if (window._isEditorTest) return;
+  if (window._isEditorTest || window._isMenuDemo) return;
   if (trainingPanel) trainingPanel.style.display = info.mode === "training" ? "block" : "none";
   if (info.mode === "training") {
     const lobbyCard = document.getElementById("lobby-overlay");
@@ -3337,6 +3419,10 @@ socket.on("chatMessage", (data) => {
   setTimeout(() => msgEl.classList.add("faded"), 1e4);
 });
 socket.on("stageUpdate", (data) => {
+  if (window._isMenuDemo) {
+    window._demoFadeOutAt = 0;
+    window._demoFadeInAt = performance.now();
+  }
   if (typeof snapBuffer !== "undefined") {
     snapBuffer.length = 0;
     snapClockOffset = null;
@@ -4251,6 +4337,21 @@ socket.on("s", (s) => {
     const wasDead = t.isDead;
     t.isDead = !!src.d;
     t.spec = !!(src.sp || src.spec);
+    if (wasDead && !t.isDead && !t.spec && t.id === myId) {
+      _localDeathCam = null;
+      t.x = src.x;
+      t.y = src.y;
+      t.targetX = src.x;
+      t.targetY = src.y;
+      for (let bi = 0; bi < snapBuffer.length; bi++) {
+        if (snapBuffer[bi] && snapBuffer[bi].fighters) {
+          snapBuffer[bi].fighters.delete(myId);
+        }
+      }
+      if (snapEntry) {
+        snapEntry.fighters.set(src.id, { x: src.x, y: src.y, a: src.a || 0, fps: nextFps, cr: nextCr });
+      }
+    }
     if (!wasDead && !t.spec && prevHp - src.h >= 2) {
       t._lastHitAt = Date.now();
     }
@@ -4910,8 +5011,8 @@ function draw() {
       window._fpsSamples.length = 0;
       window._fpsWindowStart = now;
       if (avgFps < 45 && typeof window.setGameQuality === "function") {
-        if (window.SS_QUALITY === "high") window.setGameQuality("medium", true);
-        else if (window.SS_QUALITY === "medium") window.setGameQuality("low", true);
+        if (!window._isMenuDemo && window.SS_QUALITY === "high") window.setGameQuality("medium", true);
+        else if (!window._isMenuDemo && window.SS_QUALITY === "medium") window.setGameQuality("low", true);
       }
     }
   }
@@ -4989,7 +5090,31 @@ function draw() {
   let activeSpecFighter = null;
   if (isSpecMode) {
     const specList = getSpectatableList();
-    activeSpecFighter = specList.find((ff) => ff.id === _specTargetId) || specList[0] || null;
+    if (window._isMenuDemo && specList.length > 0) {
+      const curAlive = specList.find((ff) => ff.id === _specTargetId);
+      if (!curAlive || now >= _demoCamSwitchAt) {
+        let best = specList[0];
+        let bestScore = -1e9;
+        for (let si = 0; si < specList.length; si++) {
+          const cand = specList[si];
+          const recentFire = cand.lastFireTime && now - cand.lastFireTime < 1400 ? 300 : 0;
+          let minD = 9999;
+          for (let sj = 0; sj < specList.length; sj++) {
+            if (si === sj) continue;
+            const dd = Math.hypot((specList[sj].x || 0) - (cand.x || 0), (specList[sj].y || 0) - (cand.y || 0));
+            if (dd < minD) minD = dd;
+          }
+          const score = recentFire - minD + (cand.id !== _specTargetId ? 90 : 0);
+          if (score > bestScore) { bestScore = score; best = cand; }
+        }
+        activeSpecFighter = best;
+        _demoCamSwitchAt = now + 7500;
+      } else {
+        activeSpecFighter = curAlive;
+      }
+    } else {
+      activeSpecFighter = specList.find((ff) => ff.id === _specTargetId) || specList[0] || null;
+    }
     if (activeSpecFighter) {
       _specTargetId = activeSpecFighter.id;
       targetCamX = activeSpecFighter.x + (activeSpecFighter.jg ? 24 : 16);
@@ -4998,7 +5123,7 @@ function draw() {
   } else {
     _specTargetId = null;
   }
-  let fkZoom = 1;
+  let fkZoom = window._isMenuDemo ? 1.26 : 1;
   let fkBarP = 0;
   let isSlowMoActive = false;
   if (_finalKillCam) {
@@ -5006,10 +5131,10 @@ function draw() {
     if (fkAge >= _finalKillCam.durMs) {
       _finalKillCam = null;
     } else {
-      isSlowMoActive = fkAge < 1800;
+      isSlowMoActive = fkAge < (_finalKillCam.isDemoKill ? 1050 : 1800);
       const u = fkAge / _finalKillCam.durMs;
       const bell = u < 0.22 ? Math.sin(u / 0.22 * Math.PI * 0.5) : u < 0.72 ? 1 : Math.cos((u - 0.72) / 0.28 * Math.PI * 0.5);
-      fkZoom = 1 + 0.42 * bell;
+      fkZoom = _finalKillCam.isDemoKill ? (1.26 + 0.24 * bell) : (1 + 0.42 * bell);
       fkBarP = bell;
       targetCamX = _finalKillCam.x;
       targetCamY = _finalKillCam.y;
@@ -5022,7 +5147,7 @@ function draw() {
       isSlowMoActive = ldAge < 1150;
       const u = ldAge / _localDeathCam.durMs;
       const bell = u < 0.14 ? Math.sin(u / 0.14 * Math.PI * 0.5) : u < 0.50 ? 1 : Math.cos((u - 0.50) / 0.50 * Math.PI * 0.5);
-      fkZoom = 1 + 0.32 * bell;
+      fkZoom = window._isMenuDemo ? (1.26 + 0.22 * bell) : (1 + 0.52 * bell);
       fkBarP = bell * 0.72;
       targetCamX = _localDeathCam.x;
       targetCamY = _localDeathCam.y;
@@ -7431,7 +7556,7 @@ function draw() {
       ctx.restore();
     }
   }
-  const showSpecAim = !!(isSpecMode && activeSpecFighter && !fkBarP && (!gameState.mode || gameState.mode.type === "ffa" || gameState.mode.type === "team"));
+  const showSpecAim = !!(isSpecMode && !window._isMenuDemo && activeSpecFighter && !fkBarP && (!gameState.mode || gameState.mode.type === "ffa" || gameState.mode.type === "team"));
   if (showSpecAim) {
     const sfW = activeSpecFighter.jg ? 48 : 32;
     const sfH = activeSpecFighter.jg ? 84 : 50;
@@ -7649,6 +7774,27 @@ function draw() {
     for (const seenId in _offIndSeen) {
       if (!_offIndActive.has(seenId)) delete _offIndSeen[seenId];
     }
+  }
+  if (window._isMenuDemo) {
+    let demoFadeAlpha = 0;
+    if (window._demoFadeOutAt && now >= window._demoFadeOutAt) {
+      const k = Math.min(1, (now - window._demoFadeOutAt) / 550);
+      demoFadeAlpha = 0.5 * (1 - Math.cos(Math.PI * k));
+    } else if (window._demoFadeInAt) {
+      const k = (now - window._demoFadeInAt) / 650;
+      if (k >= 1) {
+        window._demoFadeInAt = 0;
+      } else {
+        demoFadeAlpha = 0.5 * (1 + Math.cos(Math.PI * Math.max(0, k)));
+      }
+    }
+    if (demoFadeAlpha > 0.005) {
+      ctx.fillStyle = `rgba(5, 7, 14, ${demoFadeAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, uiW, uiH);
+    }
+    ctx.restore();
+    requestAnimationFrame(draw);
+    return;
   }
   if (fkBarP > 0.01) {
     const barH = Math.round(42 * fkBarP * hudScale);
@@ -8377,7 +8523,19 @@ document.addEventListener("pointerdown", (e) => {
   }
 }, true);
 draw();
+socket.on("demoKillCam", (pos) => {
+  if (!window._isMenuDemo || !pos || _finalKillCam) return;
+  _finalKillCam = { x: pos.x, y: pos.y, startMs: performance.now(), durMs: 1350, isDemoKill: true };
+});
 socket.on("gameOver", (data) => {
+  if (window._isMenuDemo) {
+    const nowOver = performance.now();
+    window._demoFadeOutAt = nowOver + 1250;
+    if (data && data.fk) {
+      _finalKillCam = { x: data.fk.x, y: data.fk.y, startMs: nowOver, durMs: 2150 };
+    }
+    return;
+  }
   playSound("round_end");
   if (data && data.fk) {
     _finalKillCam = { x: data.fk.x, y: data.fk.y, startMs: performance.now(), durMs: 2150 };

@@ -153,8 +153,10 @@ export class NetSocket {
       joinedSent = true;
       worker.postMessage({ t: "connect", id: this.id, meta: { isHost: true } });
       worker.postMessage({ t: "in", from: this.id, ev: "joinRoom", data: joinPayload });
-      this._advertiseLocalLobby(roomCode, joinPayload);
-      this._startPeerJsHost(roomCode);
+      if (!joinPayload.isMenuDemo) {
+        this._advertiseLocalLobby(roomCode, joinPayload);
+        this._startPeerJsHost(roomCode);
+      }
     };
     worker.onmessage = (e) => {
       const msg = e.data;

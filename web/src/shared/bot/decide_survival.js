@@ -1,5 +1,5 @@
 // Phase 2A (Decide - Survival): bounce flight, diagClimb, wall/ledge rescue, and hazard dodging.
-import { isPointOverPlatform, hasSpikeNear, findNearestLethalHazard, findNearestSafePlatform, findHighestSafePlatform, getGravReachMult, isThinPlat, findBounceAt, hasBounceAt } from "./geometry.js";
+import { isPointOverPlatform, hasSpikeNear, hasLowCeilingAbove, findNearestLethalHazard, findNearestSafePlatform, findHighestSafePlatform, getGravReachMult, isThinPlat, findBounceAt, hasBounceAt } from "./geometry.js";
 import { DIAG_STOP_DIST, DIAG_LAND_INSET, DIAG_BONK_TOL, DIAG_BONK_WAIT_MS, pickBounceLanding, simAirLanding, simAirDashOk, findFirstPathEdge } from "./nav.js";
 
 export function decideSurvival(ctx) {
@@ -7,7 +7,7 @@ export function decideSurvival(ctx) {
     bot, room, now, stage, botDiff, effDodge, ai,
     bw, bh, cx, cy, feetY, worldW, worldH, isDontJump, hasAirJump,
     plats, botJumpMult, botExtraJumps, botReachMult, bounceCap,
-    navPlats, navGraph, followNavTo, sdMargin, safeMinX, safeMaxX,
+    navPlats, navGraph, followNavTo, sdMargin, hasSawWalls, sawWallL, sawWallR, safeMinX, safeMaxX,
     hazardY, moveTowardX, underPlat
   } = ctx;
   if (bot.grounded && ai.bounceFlight) {
@@ -447,37 +447,56 @@ export function decideSurvival(ctx) {
   if (!ctx.urgentMove && lethal) {
     if (cx < lethal.x) ctx.left = true;
     else ctx.right = true;
-    if (lethal.y >= cy - 12 && bot.grounded && now > ai.nextJumpAt) {
+    if (lethal.y >= cy - 12 && bot.grounded && !hasLowCeilingAbove(cx, feetY, plats) && now > ai.nextJumpAt) {
       ctx.jump = true;
       ai.nextJumpAt = now + 850;
     }
-    if (lethal.d < 44 && now > ai.dashCdUntil) {
+    if (lethal.d < 20 && now > ai.dashCdUntil) {
       ctx.dash = true;
       ai.dashCdUntil = now + 850;
     }
     ctx.urgentMove = true;
   }
+  if (!ctx.urgentMove && !bot.grounded && (bot.dy || 0) > 2.5 && underPlat && underPlat.y - feetY < 150 && stage && Array.isArray(stage.spikes) && stage.spikes.length > 0) {
+    // Only steer away if our predicted landing spot actually lands on a spike (never repel a bot leaping cleanly past it!).
+    const ticksToLand = Math.max(2, Math.min(12, Math.round((underPlat.y - feetY) / Math.max(3, bot.dy || 3))));
+    const predX = cx + (bot.dx || 0) * ticksToLand;
+    if (hasSpikeNear(predX, underPlat.y, stage, 20)) {
+      const leftSafe = predX - 68 > underPlat.x + 12 && !hasSpikeNear(predX - 68, underPlat.y, stage, 24);
+      const rightSafe = predX + 68 < underPlat.x + underPlat.w - 12 && !hasSpikeNear(predX + 68, underPlat.y, stage, 24);
+      if (leftSafe && !rightSafe) ctx.left = true;
+      else if (rightSafe && !leftSafe) ctx.right = true;
+      else if (cx < underPlat.x + underPlat.w * 0.5) ctx.right = true;
+      else ctx.left = true;
+      if (hasAirJump && !isDontJump && underPlat.y - feetY < 90) {
+        ctx.jump = true;
+      }
+      ctx.urgentMove = true;
+    }
+  }
 
-  if (!ctx.urgentMove && room._suddenDeath) {
+  if (!ctx.urgentMove && (room._suddenDeath || hasSawWalls)) {
+    const dashL = Math.max(room._suddenDeath ? sdMargin + 50 : -999, hasSawWalls ? sawWallL + 75 : -999);
+    const dashR = Math.min(room._suddenDeath ? worldW - sdMargin - 50 : 99999, hasSawWalls ? sawWallR - 75 : 99999);
     if (cx < safeMinX) {
       ctx.right = true;
       ctx.urgentMove = true;
-      if (cx < sdMargin + 50 && now > ai.dashCdUntil) {
+      if (cx < dashL && now > ai.dashCdUntil) {
         ctx.dash = true;
         ai.dashCdUntil = now + 950;
       }
     } else if (cx > safeMaxX) {
       ctx.left = true;
       ctx.urgentMove = true;
-      if (cx > worldW - sdMargin - 50 && now > ai.dashCdUntil) {
+      if (cx > dashR && now > ai.dashCdUntil) {
         ctx.dash = true;
         ai.dashCdUntil = now + 950;
       }
     }
   }
 
-  if (!ctx.urgentMove && hazardY !== null && feetY > hazardY - 115) {
-    const highP = findHighestSafePlatform(cx, plats, safeMinX, safeMaxX);
+  if (!ctx.urgentMove && hazardY !== null && feetY > hazardY - 235) {
+    const highP = findHighestSafePlatform(cx, plats, safeMinX, safeMaxX, hazardY);
     if (highP) {
       const hx = highP.x + highP.w * 0.5;
       if (!followNavTo(hx, highP.y)) {

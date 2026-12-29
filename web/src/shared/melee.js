@@ -292,7 +292,7 @@ function raycastFirstSurface(ox, oy, angle, maxDist, stage, worldW, worldH) {
     }
     for (let i = 0; i < plats.length; i++) {
       const p = plats[i];
-      if (!p || p._broken || p._hidden) continue;
+      if (!p || p._broken || p._hidden || p.type === "cloud") continue;
       if (ice && (p.type === "glass" || p.breakable)) continue;
       if (px >= p.x && px <= p.x + (p.w || 50) && py >= p.y && py <= p.y + (p.h || 10)) {
         return { x: px, y: py };
@@ -340,7 +340,7 @@ function computeIceBlockPlacement(fighter, tx, ty, range, stage, fighters, world
     if (valid) {
       for (let i = 0; i < stage.platforms.length; i++) {
         const p = stage.platforms[i];
-        if (!p || p._broken || p._hidden) continue;
+        if (!p || p._broken || p._hidden || p.type === "cloud") continue;
         if (ice && (p.type === "glass" || p.breakable)) continue;
         const pw = p.w || 50;
         const ph = p.h || 10;

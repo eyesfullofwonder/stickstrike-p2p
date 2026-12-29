@@ -1233,6 +1233,68 @@
         filter: blur(26px) brightness(0.56) saturate(1.12);
         pointer-events: none;
     }
+    body.menu-demo-active #lobby::before {
+        display: none !important;
+    }
+    body.menu-demo-active #lobby {
+        display: block !important;
+        z-index: 20 !important;
+        background: rgba(6, 9, 18, 0.36) !important;
+        transition: background 0.25s ease, backdrop-filter 0.25s ease;
+    }
+    body.menu-demo-active #lobby.hero-focus {
+        background: rgba(6, 9, 18, 0.62) !important;
+        backdrop-filter: blur(4px);
+    }
+    #ss-demo-audio-btn {
+        position: fixed;
+        top: 18px;
+        right: 20px;
+        z-index: 30;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        background: rgba(15, 23, 42, 0.72);
+        color: #cbd5e1;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    #ss-demo-audio-btn:hover {
+        background: rgba(30, 41, 59, 0.9);
+        color: #f8fafc;
+        border-color: rgba(56, 189, 248, 0.55);
+        transform: translateY(-1px);
+    }
+    #ss-demo-audio-btn.unmuted {
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, 0.55);
+    }
+    #ss-demo-audio-btn svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+    }
+    body.menu-demo-active:not(.in-game) #ss-demo-audio-btn {
+        display: inline-flex;
+    }
+    body.menu-demo-active #game-container {
+        z-index: 1 !important;
+        pointer-events: none !important;
+        cursor: default !important;
+    }
+    body.menu-demo-active #game-container > *:not(#bgCanvas):not(#gameCanvas),
+    body.menu-demo-active #room-lobby-overlay,
+    body.menu-demo-active #matchOverModal {
+        display: none !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
     .lobby-stage-16x9 {
         position: absolute; left: 50%; top: 50%; z-index: 1;
         width: 1600px; height: 900px;
@@ -2882,12 +2944,26 @@
         #ss-update-btn:hover { opacity: 0.92; transform: translateY(-1px); }
         #ss-update-btn:disabled { opacity: 0.6; cursor: default; transform: none; }
     </style>
+    <button id="ss-demo-audio-btn" type="button" title="Toggle Demo Audio" aria-label="Toggle Demo Audio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+    </button>
     <div id="ss-update-banner">
         <span id="ss-update-text">Yeni güncelleme var</span>
         <button id="ss-update-btn" type="button">Güncelle</button>
     </div>
     <script>
         (function () {
+            const audioBtn = document.getElementById("ss-demo-audio-btn");
+            if (audioBtn) {
+                const svgMuted = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+                const svgUnmuted = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+                window._demoAudioEnabled = false;
+                audioBtn.addEventListener("click", () => {
+                    window._demoAudioEnabled = !window._demoAudioEnabled;
+                    audioBtn.classList.toggle("unmuted", window._demoAudioEnabled);
+                    audioBtn.innerHTML = window._demoAudioEnabled ? svgUnmuted : svgMuted;
+                });
+            }
             const tauriCore = window.__TAURI__ && window.__TAURI__.core;
             if (!tauriCore || typeof tauriCore.invoke !== "function") return;
             const banner = document.getElementById("ss-update-banner");

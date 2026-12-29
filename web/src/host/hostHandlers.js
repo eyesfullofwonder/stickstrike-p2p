@@ -62,6 +62,31 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
         charPerk || perk || "none"
       );
       if (player) {
+        if (payload.isMenuDemo) {
+          room.isMenuDemo = true;
+          room.fighters = room.fighters.filter((f) => f.id !== "warmup_dummy");
+          player.isSpectator = true;
+          player.spec = true;
+          player.isDead = true;
+          player.health = 0;
+          player.maxHealth = 100;
+          if (typeof room.addBot === "function") {
+            for (let bi = 0; bi < 4; bi++) room.addBot(null);
+          }
+          room.state = "PLAYING";
+          room.countdown = 0;
+          if (typeof room.prepareNewRound === "function") room.prepareNewRound();
+          socket.emit("joined", {
+            roomId,
+            playerId: socket.id,
+            fighters: room.getFighters(),
+            isHost: true,
+            mode: "ffa",
+            isMenuDemo: true
+          });
+          if (room.currentStage) room.emitStageUpdate(socket);
+          return;
+        }
         socket.emit("joined", {
           roomId,
           playerId: socket.id,

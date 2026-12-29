@@ -13,10 +13,15 @@ const BOT_PERKS = [
   "sprinter", "vampire", "martial_artist", "demolition", "ninja"
 ];
 const BOT_HATS = [
-  "none", "cap", "tophat", "crown", "viking", "headband",
-  "halo", "horns", "visor", "beanie", "pirate", "ninja", "crusader", "pumpkin"
+  "none", "cap", "cowboy", "halo", "mohawk", "afro", "crown", "wizard",
+  "ninja", "rgb", "tophat", "demon", "cat", "kabuto", "astronaut",
+  "duck", "propeller", "pumpkin", "knight"
 ];
-const BOT_AURAS = ["none", "none", "none", "fire", "frost", "neon", "lightning", "shadow"];
+const BOT_AURAS = [
+  "none", "none", "none", "none",
+  "smoke", "fire", "frost", "nature", "sparkle", "hearts",
+  "money", "shadow", "void", "glitch", "matrix", "rainbow", "electric"
+];
 
 const DIFF_CFG = {
   easy: {
@@ -55,16 +60,16 @@ const DIFF_CFG = {
 };
 
 const PERK_PROFILES = {
-  none: { rangeMult: 1.0, dashMult: 1.0, dodgeMult: 1.0, pickupMult: 1.0, jumpChance: 0.0007, strafeMs: 1100, retreatHp: 0.55, favBuff: ["buff_medkit"] },
-  tank: { rangeMult: 0.72, dashMult: 0.75, dodgeMult: 0.6, pickupMult: 1.0, jumpChance: 0.0003, strafeMs: 1450, retreatHp: 0.25, favBuff: ["buff_aegis", "buff_medkit"] },
-  assassin: { rangeMult: 0.65, dashMult: 1.45, dodgeMult: 1.25, pickupMult: 1.15, jumpChance: 0.001, strafeMs: 780, retreatHp: 0.35, favBuff: ["buff_phantom", "buff_adrenaline"] },
-  acrobat: { rangeMult: 0.92, dashMult: 1.2, dodgeMult: 1.3, pickupMult: 1.1, jumpChance: 0.0010, strafeMs: 850, retreatHp: 0.45, favBuff: ["buff_overdrive", "buff_adrenaline"] },
-  scavenger: { rangeMult: 1.05, dashMult: 1.1, dodgeMult: 1.0, pickupMult: 1.55, jumpChance: 0.0007, strafeMs: 1000, retreatHp: 0.5, favBuff: ["buff_medkit", "buff_aegis", "buff_overdrive", "buff_adrenaline", "buff_phantom"] },
-  sprinter: { rangeMult: 0.85, dashMult: 1.65, dodgeMult: 1.3, pickupMult: 1.2, jumpChance: 0.0014, strafeMs: 560, retreatHp: 0.45, favBuff: ["buff_adrenaline", "buff_overdrive"] },
-  vampire: { rangeMult: 0.76, dashMult: 1.25, dodgeMult: 1.05, pickupMult: 1.3, jumpChance: 0.0009, strafeMs: 900, retreatHp: 0.3, favBuff: ["buff_medkit", "buff_aegis"] },
-  martial_artist: { rangeMult: 0.65, dashMult: 1.5, dodgeMult: 1.35, pickupMult: 1.0, jumpChance: 0.0012, strafeMs: 720, retreatHp: 0.3, favBuff: ["buff_adrenaline", "buff_overdrive", "buff_aegis"] },
-  demolition: { rangeMult: 1.1, dashMult: 0.95, dodgeMult: 0.95, pickupMult: 1.25, jumpChance: 0.0006, strafeMs: 1050, retreatHp: 0.4, favBuff: ["buff_aegis", "buff_overdrive"] },
-  ninja: { rangeMult: 0.8, dashMult: 1.4, dodgeMult: 1.5, pickupMult: 1.15, jumpChance: 0.0016, strafeMs: 660, retreatHp: 0.4, favBuff: ["buff_phantom", "buff_overdrive"] }
+  none: { rangeMult: 1.0, dashMult: 1.0, dodgeMult: 1.0, pickupMult: 1.0, jumpChance: 0.0007, strafeMs: 1100, retreatHp: 0.55 },
+  tank: { rangeMult: 0.72, dashMult: 0.75, dodgeMult: 0.6, pickupMult: 1.0, jumpChance: 0.0003, strafeMs: 1450, retreatHp: 0.25 },
+  assassin: { rangeMult: 0.65, dashMult: 1.45, dodgeMult: 1.25, pickupMult: 1.15, jumpChance: 0.001, strafeMs: 780, retreatHp: 0.35 },
+  acrobat: { rangeMult: 0.92, dashMult: 1.2, dodgeMult: 1.3, pickupMult: 1.1, jumpChance: 0.0010, strafeMs: 850, retreatHp: 0.45 },
+  scavenger: { rangeMult: 1.05, dashMult: 1.1, dodgeMult: 1.0, pickupMult: 1.55, jumpChance: 0.0007, strafeMs: 1000, retreatHp: 0.5 },
+  sprinter: { rangeMult: 0.85, dashMult: 1.65, dodgeMult: 1.3, pickupMult: 1.2, jumpChance: 0.0014, strafeMs: 560, retreatHp: 0.45 },
+  vampire: { rangeMult: 0.76, dashMult: 1.25, dodgeMult: 1.05, pickupMult: 1.3, jumpChance: 0.0009, strafeMs: 900, retreatHp: 0.3 },
+  martial_artist: { rangeMult: 0.65, dashMult: 1.5, dodgeMult: 1.35, pickupMult: 1.0, jumpChance: 0.0012, strafeMs: 720, retreatHp: 0.3 },
+  demolition: { rangeMult: 1.1, dashMult: 0.95, dodgeMult: 0.95, pickupMult: 1.25, jumpChance: 0.0006, strafeMs: 1050, retreatHp: 0.4 },
+  ninja: { rangeMult: 0.8, dashMult: 1.4, dodgeMult: 1.5, pickupMult: 1.15, jumpChance: 0.0016, strafeMs: 660, retreatHp: 0.4 }
 };
 
 function createBotIdentity(existingNames) {

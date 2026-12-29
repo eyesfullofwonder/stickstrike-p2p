@@ -97,6 +97,8 @@ window.openLobbyDrawer = function(panel) {
   if (titleEl) titleEl.textContent = titles[panel] || "MENU";
   lobbyEl.classList.add("drawer-open");
   window._lobbyDrawerOpen = true;
+  window._lobbyDrawerPanel = panel;
+  lobbyEl.classList.toggle("hero-focus", panel === "fighters" || panel === "customize");
   if (panel === "join") {
     const jn = document.getElementById("joinNameInput");
     const pn = document.getElementById("playerNameInput");
@@ -113,12 +115,22 @@ window.closeLobbyDrawer = function() {
   const lobbyEl = document.getElementById("lobby");
   if (lobbyEl) lobbyEl.classList.remove("drawer-open");
   window._lobbyDrawerOpen = false;
+  window._lobbyDrawerPanel = null;
+  const lobbyElClose = document.getElementById("lobby");
+  if (lobbyElClose) lobbyElClose.classList.remove("hero-focus");
 };
 window.setPlayTab = function(target) {
   window.openLobbyDrawer(target === "join" ? "join" : "play");
 };
 document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      const lobbyEl = document.getElementById("lobby");
+      if (lobbyEl && !lobbyEl.classList.contains("hidden")) {
+        e.preventDefault();
+        return;
+      }
+    }
     if (e.key === "Escape" && window._lobbyDrawerOpen) {
       window.closeLobbyDrawer();
     }

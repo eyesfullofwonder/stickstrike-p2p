@@ -156,18 +156,26 @@ function findIceWallAhead(bot, bw, bh, moveDir, stage) {
 function findNearestLethalHazard(cx, cy, grounded, stage, boxes) {
   let best = null;
   let bestD = Infinity;
+  const feetY = cy + 25;
   if (stage && Array.isArray(stage.spikes)) {
     for (let i = 0; i < stage.spikes.length; i++) {
       const s = stage.spikes[i];
       const isCeiling = s.dir === 180 || s.dir === -180;
-      if (isCeiling && grounded && s.y < cy - 28) continue;
-      if (!s.dir && !grounded && cy < s.y - 24) continue; // Airborne jumping over a floor spike: don't push backward mid-air.
-      const sw = (s.w || 40) * 0.5;
-      const dx = Math.max(0, Math.abs(cx - s.x) - sw);
-      const dy = Math.abs(cy - s.y);
+      const isWallSpike = s.dir === 90 || s.dir === -90 || s.dir === 270;
       const isFloorSpike = !s.dir;
+      if (isCeiling && grounded && s.y < cy - 28) continue;
+      if (isFloorSpike && !grounded && feetY < s.y - 68) continue;
+      const halfSpan = (s.w || 40) * 0.5;
+      if (isWallSpike && grounded && (cy - 25) > s.y + halfSpan + 8) continue;
+      const dx = isWallSpike ? Math.abs(cx - s.x) : Math.max(0, Math.abs(cx - s.x) - halfSpan);
+      const dy = isFloorSpike
+        ? Math.abs(feetY - s.y)
+        : isWallSpike
+          ? Math.max(0, Math.abs(cy - s.y) - halfSpan)
+          : Math.abs(cy - s.y);
       const d = Math.hypot(dx, dy);
-      const triggerD = isFloorSpike ? 32 : 56;
+      // For grounded floor spikes, keep emergency repel tight (24px) so locomotion.js can jump OVER them at 34-62px instead of ping-ponging back into walls/pillars.
+      const triggerD = isFloorSpike ? (grounded ? 24 : 48) : 44;
       if (d < triggerD && d < bestD) {
         bestD = d;
         best = { x: s.x, y: s.y, kind: "spike", dir: s.dir || 0, d };
@@ -242,14 +250,18 @@ function findNearestSafePlatform(cx, feetY, plats, minX, maxX, hazardY, stage, m
   return chosen ? { x: chosen.x, y: chosen.y, w: chosen.w, landX: chosenX } : null;
 }
 
-function findHighestSafePlatform(cx, plats, minX, maxX) {
+function findHighestSafePlatform(cx, plats, minX, maxX, hazardY = null) {
   let best = null;
   let bestScore = Infinity;
   for (let i = 0; i < plats.length; i++) {
     const p = plats[i];
+    if (!p || p.type === "bounce") continue;
+    if (hazardY !== null && p.y > hazardY - 55) continue;
     const px = p.x + p.w * 0.5;
     if (px < minX + 20 || px > maxX - 20) continue;
-    const score = p.y * 2.2 + Math.abs(px - cx) * 0.35;
+    // Prefer stable upper platforms over rotating bridges unless lava forces going higher.
+    const rotPenalty = p.type === "rotating" ? 150 : 0;
+    const score = p.y * 2.2 + Math.abs(px - cx) * 0.35 + rotPenalty;
     if (score < bestScore) {
       bestScore = score;
       best = p;
@@ -381,7 +393,7 @@ function getLineOfSightKind(ax, ay, bx, by, plats, boxes = null, stage = null) {
   const dx = bx - ax;
   const dy = by - ay;
   const dist = Math.hypot(dx, dy);
-  if (dist < 28) return "clear";
+  if (dist < 4) return "clear";
   const ice = stage && stage._iceTerrain && stage._iceTerrain.hasIce ? stage._iceTerrain : null;
   const allPlats = (stage && Array.isArray(stage.platforms)) ? stage.platforms : plats;
   let hitThin = false;
@@ -401,6 +413,7 @@ function getLineOfSightKind(ax, ay, bx, by, plats, boxes = null, stage = null) {
       if (segmentHitsRotatingPlat(ax, ay, bx, by, p)) return "solid";
       continue;
     }
+    if (p.type === "cloud") continue;
     const ph = p._isRock ? (p.h || 6) : (p.h || 20);
     if (segmentHitsRect(ax, ay, bx, by, p.x, p.y, p.w || 0, ph)) {
       if (p.type === "thin") hitThin = true;
@@ -435,29 +448,10 @@ function hasLineOfSight(ax, ay, bx, by, plats, boxes = null, stage = null) {
 }
 
 function hasCloseWallAhead(ax, ay, angle, dist, plats, boxes, stage = null) {
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const ice = stage && stage._iceTerrain && stage._iceTerrain.hasIce ? stage._iceTerrain : null;
-  const allPlats = (stage && Array.isArray(stage.platforms)) ? stage.platforms : plats;
-  for (let d = 24; d <= dist; d += 22) {
-    const px = ax + cos * d;
-    const py = ay + sin * d;
-    for (let i = 0; i < allPlats.length; i++) {
-      const p = allPlats[i];
-      if (!p || p._broken || p._hidden) continue;
-      if (ice && (p.type === "glass" || p.breakable)) continue;
-      if (pointHitsPlat(px, py, p)) return true;
-    }
-    if (Array.isArray(boxes)) {
-      for (let i = 0; i < boxes.length; i++) {
-        const b = boxes[i];
-        if (!b || b.broken || b.hp <= 0) continue;
-        if (px >= b.x && px <= b.x + (b.w || 40) && py >= b.y && py <= b.y + (b.h || 40)) return true;
-      }
-    }
-    if (ice && ice.isSolid(px, py)) return true;
-  }
-  return false;
+  if (dist <= 4) return false;
+  const ex = ax + Math.cos(angle) * dist;
+  const ey = ay + Math.sin(angle) * dist;
+  return getLineOfSightKind(ax, ay, ex, ey, plats, boxes, stage) !== "clear";
 }
 
 function getGravReachMult(stage) {
@@ -515,4 +509,17 @@ function hasBounceAt(x, y, plats, pad = 18) {
   return !!findBounceAt(x, y, plats, pad);
 }
 
-export { getSolidPlatforms, hasSolidPlatformAt, isPointOverPlatform, hasSpikeNear, hasCeilingSpikeAbove, getBoxAhead, getPickupCenter, hasLowCeilingAbove, getWallAhead, getBlockingPlatCornerAhead, findIceWallAhead, findNearestLethalHazard, findNearestSafePlatform, findHighestSafePlatform, findForwardHighPlatform, isInOwnBase, segmentHitsRect, getLineOfSightKind, hasLineOfSight, hasCloseWallAhead, getGravReachMult, hasLandingAhead, isThinPlat, findBounceAt, hasBounceAt };
+function hasPickupBlockingLine(ax, ay, bx, by, pickups, nowMs = 0) {
+  if (!Array.isArray(pickups) || pickups.length === 0) return false;
+  for (let i = 0; i < pickups.length; i++) {
+    const p = pickups[i];
+    if (!p || p.collected || p.type === "blood_orb") continue;
+    if (nowMs && p._spawnSafeUntil && nowMs < p._spawnSafeUntil) continue;
+    const pw = p.w || 30;
+    const ph = p.h || 18;
+    if (segmentHitsRect(ax, ay, bx, by, p.x - 3, p.y - 3, pw + 6, ph + 6)) return true;
+  }
+  return false;
+}
+
+export { getSolidPlatforms, hasSolidPlatformAt, isPointOverPlatform, hasSpikeNear, hasCeilingSpikeAbove, getBoxAhead, getPickupCenter, hasLowCeilingAbove, getWallAhead, getBlockingPlatCornerAhead, findIceWallAhead, findNearestLethalHazard, findNearestSafePlatform, findHighestSafePlatform, findForwardHighPlatform, isInOwnBase, segmentHitsRect, getLineOfSightKind, hasLineOfSight, hasCloseWallAhead, getGravReachMult, hasLandingAhead, isThinPlat, findBounceAt, hasBounceAt, hasPickupBlockingLine };

@@ -128,7 +128,7 @@ export function decideTargetsAndLoot(ctx) {
   const isLowBloodStaff = wType === "blood_staff" && (bot.health || 100) <= 34;
   const hasLoadedGun = !!(bot.weapon && bot.weapon.ammo > 0 && wType !== "sword" && wType !== "hammer" && !isUtilityWep && !isLowBloodStaff);
   const mapHasBoxes = Array.isArray(room.boxes) && room.boxes.some((b) => b && !b.broken && b.hp > 0 && !b.tnt && !b.isTNT && b.type !== "tnt");
-  const mapHasWeapons = !stage.noDrops || mapHasBoxes || (Array.isArray(room.pickups) && room.pickups.some((p) => p && !p.collected && !(p.type || "").startsWith("buff_") && p.type !== "blood_orb" && p.type !== "ice_staff"));
+  const mapHasWeapons = !stage.noDrops || mapHasBoxes || (Array.isArray(room.pickups) && room.pickups.some((p) => p && !p.collected && p.type !== "__capsule__" && !p.capsuleType && !(p.type || "").startsWith("buff_") && p.type !== "blood_orb" && p.type !== "ice_staff"));
   const myWepPower = hasAmmo && !isUtilityWep && !isLowBloodStaff ? getWeaponPower(wType) : 0;
   const enemyWepPower = enemy && enemy.weapon && (enemy.weapon.ammo > 0 || enemy.weapon.type === "sword" || enemy.weapon.type === "hammer") ? (WEAPON_POWER[enemy.weapon.type] || 0) : 0;
   const iAmUnarmed = !hasAmmo || isUtilityWep || isLowBloodStaff;
@@ -152,13 +152,14 @@ export function decideTargetsAndLoot(ctx) {
     isTeamMode,
     enemyInView
   });
-  const unarmedVsArmed = !bot.isJuggernaut && iAmUnarmed && enemy && enemyIsArmed && (bot.perk !== "martial_artist" || enemyDist > 220);
-  const enterOutgunned = !bot.isJuggernaut && mapHasWeapons && enemy && (
+  const enemyIsFrozen = !!(enemy && (enemy.iceTimer || 0) > 8);
+  const unarmedVsArmed = !bot.isJuggernaut && !enemyIsFrozen && iAmUnarmed && enemy && enemyIsArmed && (bot.perk !== "martial_artist" || enemyDist > 220);
+  const enterOutgunned = !bot.isJuggernaut && !enemyIsFrozen && mapHasWeapons && enemy && (
     (unarmedVsArmed && enemyDist >= 210) ||
     matchup.meleeVsRangedFar ||
     (myWepPower <= 5.5 && enemyWepPower >= 7.5 && enemyDist > 260)
   );
-  const keepOutgunned = !bot.isJuggernaut && mapHasWeapons && enemy && (
+  const keepOutgunned = !bot.isJuggernaut && !enemyIsFrozen && mapHasWeapons && enemy && (
     (unarmedVsArmed && enemyDist >= 130) ||
     (matchup.meleeVsRangedFar && enemyDist >= 180) ||
     (myWepPower <= 5.5 && enemyWepPower >= 7.5 && enemyDist > 190)
@@ -186,10 +187,36 @@ export function decideTargetsAndLoot(ctx) {
     return !c.melee && !c.utility && !c.selfBomb && getWeaponPower(t) >= 4;
   };
   const isMeleeOrWeakStarter = matchup.isMelee || wType === "javelin" || wType === "ninjaStar" || hasSelfHazardBomb;
-  const wantsWeapon = mapHasWeapons && !bot.isJuggernaut && iAmUnarmed;
-  const wantsRangedOverMeleeOrBomb = mapHasWeapons && !bot.isJuggernaut && isMeleeOrWeakStarter;
-  const wantsUpgrade = mapHasWeapons && !bot.isJuggernaut && (wantsWeapon || wantsRangedOverMeleeOrBomb || outgunned || (myWepPower < 8.5 && now > ai.swapCdUntil));
-  const wantsMedkit = (bot.health || 100) < (bot.maxHealth || 100) * Math.max(0.55, prof.retreatHp + 0.12);
+  const isDisarmed = (bot.trapDisarm || 0) > 0;
+  const wantsWeapon = mapHasWeapons && !bot.isJuggernaut && !isDisarmed && iAmUnarmed;
+  const wantsRangedOverMeleeOrBomb = mapHasWeapons && !bot.isJuggernaut && !isDisarmed && isMeleeOrWeakStarter;
+  const wantsUpgrade = mapHasWeapons && !bot.isJuggernaut && !isDisarmed && (wantsWeapon || wantsRangedOverMeleeOrBomb || outgunned || (myWepPower < 8.5 && now > ai.swapCdUntil));
+  const hpFrac = (bot.health || 100) / (bot.maxHealth || 100);
+  const wantsMedkit = hpFrac < 0.72;
+  const urgentMedkit = hpFrac < 0.50;
+  const TRAP_DISGUISE = {
+    poison: "medkit",
+    frostbite: "adrenaline",
+    confusion: "overdrive",
+    disarm: "phantom",
+    jackinthebox: "aegis"
+  };
+  const GOOD_BUFFS = { medkit: true, aegis: true, overdrive: true, adrenaline: true, phantom: true };
+  const readCapsuleBuff = (p) => {
+    if (!p || (p.type !== "__capsule__" && !p.capsuleType)) return null;
+    const raw = p.capsuleType || "";
+    if (GOOD_BUFFS[raw]) return raw;
+    if (TRAP_DISGUISE[raw]) {
+      let perceived = ai.capsuleReads ? ai.capsuleReads.get(p) : undefined;
+      if (perceived === undefined) {
+        const avoidChance = cfg.avoidTraps ? 0.78 : 0.35;
+        perceived = Math.random() < avoidChance ? "__trap__" : TRAP_DISGUISE[raw];
+        if (ai.capsuleReads) ai.capsuleReads.set(p, perceived);
+      }
+      return perceived;
+    }
+    return null;
+  };
 
   let pickupTarget = null;
   if (!ctx.urgentMove && Array.isArray(room.pickups) && room.pickups.length > 0) {
@@ -199,13 +226,16 @@ export function decideTargetsAndLoot(ctx) {
     if (!needPickupRecalc && ai.cachedPickup) {
       const cp = ai.cachedPickup;
       const cpc = getPickupCenter(cp);
-      const cpKey = `${cp.type}_${Math.round(cp.x / 30)}_${Math.round(cp.y / 30)}`;
-      const cpTooFarAfterEarly = !hungry && (Math.abs(cpc.y - (feetY - 25)) > 65 || Math.hypot(cpc.x - cx, cpc.y - cy) > 240);
+      const cpKey = `${cp.type}_${cp.capsuleType || ""}_${Math.round(cp.x / 30)}_${Math.round(cp.y / 30)}`;
+      const cpCap = readCapsuleBuff(cp);
+      const cpIsBuff = !!(cpCap && cpCap !== "__trap__");
+      const cpStaleBuff = (cpCap === "medkit" && !wantsMedkit) || (cpCap === "aegis" && bot.buffAegis) || (cpCap === "overdrive" && (bot.buffOverdriveDashes || 0) >= 2);
+      const cpTooFarAfterEarly = !hungry && !cpIsBuff && (Math.abs(cpc.y - (feetY - 25)) > 65 || Math.hypot(cpc.x - cx, cpc.y - cy) > 240);
       const cpIsDiscarded = !!(ai.discardedType && now < ai.discardedUntil && cp.type === ai.discardedType && cp.ownerId === bot.id);
       const cpType = cp.type || "";
-      const cpCfg = cpType ? getWeaponCfg(cpType) : null;
+      const cpCfg = !cpIsBuff && cpType ? getWeaponCfg(cpType) : null;
       const cpEmpty = !!(cpCfg && !cpCfg.melee && !cpCfg.utility && typeof cp.ammo === "number" && cp.ammo <= 0);
-      if (cp.collected || cp.grace === -999 || cpEmpty || cpTooFarAfterEarly || cpIsDiscarded || (now < ai.ignorePickupUntil && ai.ignorePickupKey === cpKey)) {
+      if (cp.collected || cp.grace === -999 || cpEmpty || cpStaleBuff || cpTooFarAfterEarly || cpIsDiscarded || (now < ai.ignorePickupUntil && ai.ignorePickupKey === cpKey)) {
         needPickupRecalc = true;
       } else {
         pickupTarget = cp;
@@ -219,42 +249,46 @@ export function decideTargetsAndLoot(ctx) {
         if (!p || p.collected) continue;
         const pc = getPickupCenter(p);
         if (pc.x < safeMinX || pc.x > safeMaxX) continue;
-        if (hazardY !== null && pc.y > hazardY - 40) continue;
+        if (hazardY !== null && pc.y > hazardY - 120) continue;
         // Skip loot sitting on / right above a bounce pad: grabbing it means bouncing on the pad.
         if (hasBounceAt(pc.x, pc.y + 12, plats, 26)) continue;
+        const isCapsule = p.type === "__capsule__" || !!p.capsuleType;
+        const capBuff = isCapsule ? readCapsuleBuff(p) : null;
+        if (capBuff === "__trap__") continue;
+        if (capBuff === "medkit" && !wantsMedkit) continue;
+        if (capBuff === "aegis" && bot.buffAegis) continue;
+        if (capBuff === "overdrive" && (bot.buffOverdriveDashes || 0) >= 2) continue;
+        const isGoodBuff = !!capBuff;
+        const isMedkitCap = capBuff === "medkit";
         const sameFloor = Math.abs(pc.y - (feetY - 25)) < 65;
-        if (!hungry && !sameFloor) continue;
+        if (!hungry && !sameFloor && !isGoodBuff) continue;
         if (isDontJump && p.y + 30 < (bot.y || 0)) continue;
         const isOwnBaseHighBalcony = isTeamMode && p.y < feetY - 110 && isInOwnBase(pc.x, bot, stage, room) && ((pc.x - cx) * (bot.team === "red" ? 1 : -1) < 80);
         if (isOwnBaseHighBalcony) continue;
         if (p.y < feetY - 65) {
           const pPlat = isPointOverPlatform(pc.x, pc.y, plats, 80, stage);
-          const allowSolidClimb = wantsWeapon || wantsRangedOverMeleeOrBomb;
+          const allowSolidClimb = wantsWeapon || wantsRangedOverMeleeOrBomb || (urgentMedkit && isMedkitCap) || (isGoodBuff && !enemy);
           if (!pPlat || (!allowSolidClimb && !isThinPlat(pPlat)) || p.y < feetY - (allowSolidClimb ? Math.max(240, botMaxClimb) : 200)) continue;
           if (!allowSolidClimb && !hasLineOfSight(cx, cy, pc.x, pc.y, plats)) continue;
-        } else if (getLineOfSightKind(cx, cy, pc.x, pc.y, plats) === "solid" && !wantsWeapon && !wantsRangedOverMeleeOrBomb) {
+        } else if (getLineOfSightKind(cx, cy, pc.x, pc.y, plats) === "solid" && !wantsWeapon && !wantsRangedOverMeleeOrBomb && !(urgentMedkit && isMedkitCap)) {
           // Ignore pickups tucked behind solid walls/pillars so bots don't stare at the wall.
           continue;
         }
-        const pKey = `${p.type}_${Math.round(p.x / 30)}_${Math.round(p.y / 30)}`;
+        const pKey = `${p.type}_${p.capsuleType || ""}_${Math.round(p.x / 30)}_${Math.round(p.y / 30)}`;
         if (now < ai.ignorePickupUntil && ai.ignorePickupKey === pKey) continue;
         if (p.y < feetY - 52 && !findClimbWaypoint(cx, feetY, pc.x, pc.y, plats, safeMinX, safeMaxX, stage, null, now, botMaxClimb, ai.floorPlat, { bw, bh, jm: botJumpMult })) continue;
         const pt = p.type || "";
         if (ai.discardedType && now < ai.discardedUntil && pt === ai.discardedType && p.ownerId === bot.id) continue;
         if (pt === "blood_orb" && (bot.perk !== "vampire" || (p.orbTeam && p.orbTeam === bot.team) || (bot.health || 0) >= (bot.maxHealth || 100))) continue;
-        const isTrap = pt === "buff_poison" || pt === "buff_confusion" || pt === "buff_frostbite" || pt === "buff_disarm" || pt === "buff_jackinthebox";
-        if (isTrap && cfg.avoidTraps) continue;
-        const isGoodBuff = pt === "buff_medkit" || pt === "buff_aegis" || pt === "buff_overdrive" || pt === "buff_adrenaline" || pt === "buff_phantom";
-        const isWep = !pt.startsWith("buff_") && pt !== "blood_orb" && pt !== "portal_blue" && pt !== "portal_orange" && pt !== "ice_staff";
+        const isWep = !isCapsule && !pt.startsWith("buff_") && pt !== "blood_orb" && pt !== "portal_blue" && pt !== "portal_orange" && pt !== "ice_staff";
         const pCfg = isWep ? getWeaponCfg(pt) : null;
         if (pCfg && !pCfg.melee && !pCfg.utility && typeof p.ammo === "number" && p.ammo <= 0) continue;
         const pPower = isWep ? getWeaponPower(pt) : 0;
-        const isFavBuff = isGoodBuff && prof.favBuff.includes(pt);
         const d = Math.hypot(pc.x - cx, pc.y - cy);
         const lootMult = pMult * (archName === "looter" ? 1.45 : archCfg.lootPriority < 0.6 ? 0.75 : 1);
         const wepRange = hungry ? 480 * lootMult : 240;
-        const medRange = isEarlyLoot ? 420 * lootMult : 180;
-        const buffRange = isEarlyLoot ? (isFavBuff ? 320 : 220) * lootMult : 140;
+        const medRange = (urgentMedkit ? 780 : 520) * lootMult;
+        const buffRange = (isEarlyLoot ? 420 : 320) * lootMult;
         let score = Infinity;
         const isRangedUpgrade = wantsRangedOverMeleeOrBomb && isRangedGunType(pt);
         if (wantsWeapon && isWep && d < wepRange) {
@@ -262,9 +296,11 @@ export function decideTargetsAndLoot(ctx) {
         } else if (wantsUpgrade && isWep && (isRangedUpgrade || pPower >= myWepPower + 1.5) && (sameFloor || hungry || isRangedUpgrade) && d < (outgunned || isRangedUpgrade ? 820 : 340) * pMult) {
           score = d * (1.15 - Math.min(0.6, pPower * 0.055));
           if (isRangedUpgrade) score *= 0.72;
-        } else if (wantsMedkit && pt === "buff_medkit" && d < medRange) score = d * 0.6;
-        else if (isGoodBuff && d < buffRange) score = d * (isFavBuff ? 0.7 : 0.9);
-        else if (pt === "blood_orb" && bot.perk === "vampire" && d < (isEarlyLoot ? 400 : 200)) score = d * 0.55;
+        } else if (wantsMedkit && isMedkitCap && d < medRange) {
+          score = d * (urgentMedkit ? 0.32 : 0.48);
+        } else if (isGoodBuff && !isMedkitCap && d < buffRange) {
+          score = d * 0.72;
+        } else if (pt === "blood_orb" && bot.perk === "vampire" && d < (isEarlyLoot ? 400 : 200)) score = d * 0.55;
         if (score < Infinity && ai.routeSeed) {
           score *= 1 + hashRouteJitter(ai.routeSeed, Math.round(p.x / 40), Math.round(p.y / 40), 7) * 0.18;
         }
@@ -298,7 +334,7 @@ export function decideTargetsAndLoot(ctx) {
     const roll = (hashRouteJitter(ai.routeSeed || 1, Math.round(myWepPower * 10), wType ? wType.length : 0, 19) + 1) * 0.5;
     earlyCrateGamble = roll < gambleChance;
   }
-  const wantCrate = canSwapDiscard && (wantsWeapon || isTeamMeleeNeedGun || (outgunned && myWepPower <= 5.5) || earlyCrateGamble);
+  const wantCrate = !isDisarmed && canSwapDiscard && (wantsWeapon || isTeamMeleeNeedGun || (outgunned && myWepPower <= 5.5) || earlyCrateGamble);
   const enterCrateMinDist = wantsWeapon ? 110 : isTeamMeleeNeedGun ? (canSeeEnemyApprox ? 360 : 170) : earlyCrateGamble && !outgunned ? 280 : 155;
   // Dual-threshold hysteresis: once committed to a crate, don't drop it right at the enter boundary (prevents left-right flicker).
   const crateMinEnemyDist = (ai.intent === "loot_crate" && now < (ai.intentUntil || 0)) ? Math.max(120, enterCrateMinDist - 130) : enterCrateMinDist;
@@ -314,7 +350,7 @@ export function decideTargetsAndLoot(ctx) {
       const bx = b.x + (b.w || 50) * 0.5;
       const by = b.y + (b.h || 50) * 0.5;
       if (bx < safeMinX || bx > safeMaxX) continue;
-      if (hazardY !== null && by > hazardY - 40) continue;
+      if (hazardY !== null && by > hazardY - 120) continue;
       if (hasSpikeNear(bx, by + 24, stage, 38)) continue;
       if (Math.abs(by - (feetY - 25)) > maxVert) continue;
       if (by < feetY - 56) {
@@ -344,9 +380,12 @@ export function decideTargetsAndLoot(ctx) {
   if (!ctx.urgentMove) {
     const intentLocked = now < (ai.intentUntil || 0);
     const pickupType = pickupTarget ? (pickupTarget.type || "") : "";
-    const pickupIsWep = !!pickupType && !pickupType.startsWith("buff_") && pickupType !== "blood_orb" && pickupType !== "portal_blue" && pickupType !== "portal_orange" && pickupType !== "ice_staff";
+    const pickupIsWep = !!pickupType && pickupType !== "__capsule__" && !(pickupTarget && pickupTarget.capsuleType) && !pickupType.startsWith("buff_") && pickupType !== "blood_orb" && pickupType !== "portal_blue" && pickupType !== "portal_orange" && pickupType !== "ice_staff";
     const pickupPower = pickupIsWep ? getWeaponPower(pickupType) : 0;
     const pickupIsRangedGun = pickupIsWep && isRangedGunType(pickupType);
+    const targetCapBuff = pickupTarget ? readCapsuleBuff(pickupTarget) : null;
+    const pickupIsMedkit = targetCapBuff === "medkit";
+    const pickupIsGoodBuff = !!(targetCapBuff && targetCapBuff !== "__trap__" && !pickupIsMedkit);
     const nextIntent = selectUtilityIntent({
       prevIntent: ai.intent,
       intentLocked,
@@ -357,14 +396,18 @@ export function decideTargetsAndLoot(ctx) {
       crateTarget,
       wantsWeapon,
       wantsMedkit,
+      urgentMedkit,
+      pickupIsMedkit,
+      pickupIsGoodBuff,
       isTeamMode,
       isEarlyLoot,
       pickupIsRangedGun,
       pickupPower,
       enemyInView,
-      hasLoadedGun
+      hasLoadedGun,
+      enemyFrozen: enemyIsFrozen
     });
-    if (nextIntent === "fight" && !wantsWeapon && !wantsMedkit) {
+    if (nextIntent === "fight" && ((!wantsWeapon && !wantsMedkit) || (enemyIsFrozen && enemyDist < 420 && !urgentMedkit))) {
       pickupTarget = null;
       crateTarget = null;
     } else if (nextIntent === "loot_crate" && crateTarget) {
@@ -561,7 +604,8 @@ export function decideTargetsAndLoot(ctx) {
           } else {
             moveTowardX(crateTarget.x, isMeleeCrate ? 34 : 48);
           }
-          if (crateTarget.d < (isMeleeCrate ? 78 : 135) && (sameLevelAsCrate || !isMeleeCrate)) {
+          const crateHitReach = !bot.weapon && !bot.isJuggernaut ? 86 : isMeleeCrate ? 78 : 135;
+          if (crateTarget.d < crateHitReach && (sameLevelAsCrate || !isMeleeCrate)) {
             if (!bot.weapon && !bot.isJuggernaut) {
               // Unarmed right-click heavy strike one-shots crates cleanly without pushing them off ledges.
               ctx.throwWep = true;

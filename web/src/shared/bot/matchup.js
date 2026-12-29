@@ -83,8 +83,10 @@ export function evaluateMatchup({
  */
 export function selectUtilityIntent({
   prevIntent, intentLocked, enemy, enemyDist, matchup,
-  pickupTarget, crateTarget, wantsWeapon, wantsMedkit, isTeamMode, isEarlyLoot,
-  pickupIsRangedGun = false, pickupPower = 0, enemyInView = true, hasLoadedGun = false
+  pickupTarget, crateTarget, wantsWeapon, wantsMedkit, urgentMedkit = false,
+  pickupIsMedkit = false, pickupIsGoodBuff = false, isTeamMode, isEarlyLoot,
+  pickupIsRangedGun = false, pickupPower = 0, enemyInView = true, hasLoadedGun = false,
+  enemyFrozen = false
 }) {
   const scores = {
     loot_pickup: 0,
@@ -97,6 +99,8 @@ export function selectUtilityIntent({
   if (pickupTarget) {
     const isStrongPickup = pickupIsRangedGun || pickupPower >= 6;
     if (wantsWeapon) scores.loot_pickup = isStrongPickup ? 0.99 : 0.94;
+    else if (pickupIsMedkit && wantsMedkit) scores.loot_pickup = urgentMedkit ? 0.97 : 0.90;
+    else if (pickupIsGoodBuff) scores.loot_pickup = !(enemyInView && hasLoadedGun && enemyDist < 340) ? 0.88 : 0.62;
     else if (wantsMedkit) scores.loot_pickup = 0.85;
     else if (isStrongPickup && matchup && (matchup.outgunned || matchup.isMelee)) scores.loot_pickup = Math.min(0.99, 0.93 + pickupPower * 0.006);
     else if (isStrongPickup && pickupPower >= 7.0 && !(enemyInView && hasLoadedGun && enemyDist < 420)) scores.loot_pickup = Math.min(0.97, 0.89 + pickupPower * 0.006);
@@ -116,7 +120,9 @@ export function selectUtilityIntent({
   }
 
   if (enemy) {
-    if (enemyInView && hasLoadedGun) {
+    if (enemyFrozen && enemyDist < 440) {
+      scores.fight = 0.995;
+    } else if (enemyInView && hasLoadedGun) {
       scores.fight = 0.94;
     } else if (matchup && matchup.canCloseMelee && enemyDist < 220) {
       scores.fight = 0.90;

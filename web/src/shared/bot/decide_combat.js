@@ -1,5 +1,5 @@
 // Phase 2C (Decide - Combat & Wander): perception, ballistic aiming, archetype movement, firing, and wander.
-import { isPointOverPlatform, hasSpikeNear, findForwardHighPlatform, isInOwnBase, getLineOfSightKind, hasCloseWallAhead, hasBounceAt } from "./geometry.js";
+import { isPointOverPlatform, hasSpikeNear, findForwardHighPlatform, isInOwnBase, getLineOfSightKind, hasCloseWallAhead, hasBounceAt, hasPickupBlockingLine } from "./geometry.js";
 import { getBowBallistics, getBowDrawTarget, solveBowAim, isArcClear, lerpAngle } from "./ballistics.js";
 import { getPlatformIndexAt, findClimbWaypoint } from "./nav.js";
 import { getWeaponCfg, getWeaponRangeBand, getPerceivedPos } from "./config.js";
@@ -29,6 +29,7 @@ export function decideCombatAndWander(ctx) {
     let leadFrames = Math.min(20, enemyDist / 26) * cfg.lead * leadMult;
     const wepCfg = getWeaponCfg(wType);
     const isMelee = bot.isJuggernaut || !hasAmmo || !!wepCfg.melee;
+    const enemyFrozen = (enemy.iceTimer || 0) > 8;
     const isExplosive = !!wepCfg.explosive;
     const isDemo = bot.perk === "demolition";
     const rangeBand = !isMelee ? getWeaponRangeBand(wType, effRangeMult, isDemo) : null;
@@ -99,6 +100,22 @@ export function decideCombatAndWander(ctx) {
         losKind = "clear";
       }
     }
+    let pickupBlockedShot = false;
+    if (!isMelee && hasLoadedGun && wType !== "laser" && wType !== "lightning_staff" && wType !== "harpoon" && losKind === "clear" && Array.isArray(room.pickups) && room.pickups.length > 0) {
+      const checkX = bowSolvedAngle !== null ? cx + Math.cos(bowSolvedAngle) * Math.min(180, enemyDist) : aimX;
+      const checkY = bowSolvedAngle !== null ? muzzleY + Math.sin(bowSolvedAngle) * Math.min(180, enemyDist) : aimY;
+      if (hasPickupBlockingLine(cx, muzzleY, checkX, checkY, room.pickups, now)) {
+        const highY = ey - eh * 0.34;
+        if (bowSolvedAngle === null && !hasPickupBlockingLine(cx, muzzleY, aimX, highY, room.pickups, now)) {
+          aimY = highY;
+        } else {
+          // Floor weapon directly blocks the shot plane: hop to shoot cleanly over it!
+          pickupBlockedShot = true;
+          const isDontJumpMap = stage.mutator === "dont_jump" || stage.id === "dont_jump";
+          if (bot.grounded && !isDontJumpMap) ctx.jump = true;
+        }
+      }
+    }
     const isFullScreenArena = (stage.width || 1600) <= 1850;
     const inHumanView = isFullScreenArena || (Math.abs(ex - cx) <= 770 && Math.abs(ey - cy) <= 415);
     enemyOnScreen = inHumanView;
@@ -116,7 +133,8 @@ export function decideCombatAndWander(ctx) {
         ai.aimAngle = lerpAngle(ai.aimAngle, lookAng, 0.1);
       }
     }
-    const realWallBlocked = !isLaserPierce && !isSpleef && getLineOfSightKind(cx, muzzleY, realEx, realEy, plats, null, stage) === "solid";
+    const realLos = !isLaserPierce && !isSpleef ? getLineOfSightKind(cx, muzzleY, realEx, realEy, plats, null, stage) : "clear";
+    const realWallBlocked = realLos === "solid" || realLos === "thin";
     const aimRayBlocked = !isLaserPierce && !isMelee && !isSpleef && hasCloseWallAhead(cx, muzzleY, ai.aimAngle, Math.min(140, Math.max(30, enemyDist - 24)), plats, null, stage);
     const arcClear = ballisticSol
       ? (ballisticSol.sol.reachable && isArcClear(cx, muzzleY, ballisticSol.sol.angle, ballisticSol.speed, ballisticSol.grav, ballisticSol.sol.flightTicks, plats, room.boxes, isSpleef ? null : stage))
@@ -128,13 +146,15 @@ export function decideCombatAndWander(ctx) {
     const awpTowerCrateShot = wType === "awp" && hasAmmo && (losKind === "box" || losKind === "box1") && !!(ai.floorPlat && ai.floorPlat.w <= 340) && !realWallBlocked && !aimRayBlocked;
     const canSee = isMelee
       ? (losKind === "clear" && !realWallBlocked)
-      : (isLaserPierce || awpTowerCrateShot || canShootThruSingleBox || canShootThruIceWall)
-        ? true
-        : (wType === "grenade" || wType === "freeze")
-          ? canLob
-          : ballisticSol
-            ? (arcClear && !aimRayBlocked)
-            : (losKind === "clear" && !realWallBlocked && !aimRayBlocked);
+      : pickupBlockedShot
+        ? false
+        : (isLaserPierce || awpTowerCrateShot || canShootThruSingleBox || canShootThruIceWall)
+          ? true
+          : (wType === "grenade" || wType === "freeze")
+            ? canLob
+            : ballisticSol
+              ? (arcClear && !aimRayBlocked)
+              : (losKind === "clear" && !realWallBlocked && !aimRayBlocked);
     enemyVisible = canSee;
     if (canSee) ai.seenMoveUntil = now + 350;
     const canSeeMove = canSee || now < (ai.seenMoveUntil || 0);
@@ -322,8 +342,8 @@ export function decideCombatAndWander(ctx) {
       canHoldRangedShot = !isMelee && hasLoadedGun && canSee && inHumanView && enemyDist <= holdMaxDist;
       ai._holdRangedPlat = canHoldRangedShot;
       const enemyOnOtherPlat = !canHoldRangedShot && enemyPlatIdx >= 0 && myPlatIdx >= 0 && enemyPlatIdx !== myPlatIdx && Math.abs(verticalGap) <= 110;
-      const avoidOpenMeleeRush = !!(ctx.matchup && ctx.matchup.meleeVsRangedFar && canSeeMove);
-      const needNav = !((unarmedVsArmed || avoidOpenMeleeRush) && canSeeMove) && (!canSeeMove || !inHumanView || (!canHoldRangedShot && Math.abs(verticalGap) > (isMelee ? 75 : 210)) || (isMelee && !avoidOpenMeleeRush && enemyDist > 130) || enemyOnOtherPlat);
+      const avoidOpenMeleeRush = !enemyFrozen && !!(ctx.matchup && ctx.matchup.meleeVsRangedFar && canSeeMove);
+      const needNav = !((unarmedVsArmed || avoidOpenMeleeRush) && canSeeMove) && (!canSeeMove || !inHumanView || (!canHoldRangedShot && Math.abs(verticalGap) > (isMelee ? 75 : 210)) || (isMelee && !avoidOpenMeleeRush && !enemyFrozen && enemyDist > 130) || enemyOnOtherPlat);
       const usedNav = needNav ? followNavTo(ex, ey + eh * 0.5) : false;
 
       if (usedNav) {
@@ -410,7 +430,18 @@ export function decideCombatAndWander(ctx) {
           else dropX = Math.abs(cx - leftDrop) < Math.abs(cx - rightDrop) ? leftDrop : rightDrop;
           moveTowardX(dropX, 10);
         }
-      } else if (isLongGunRole && canSee && enemyIsClose && enemyDist < Math.max(340, rangeBand ? rangeBand.min : 340)) {
+      } else if (enemyFrozen && canSee && enemyDist < 480 && (isMelee || wType === "freeze")) {
+        // Enemy is frozen solid: safely rush in (and dash if mid-range) to punish with melee!
+        const fDir = ex > cx ? 1 : -1;
+        if (Math.abs(ex - cx) > 32 && ai.blockedDir !== fDir) {
+          if (fDir < 0) ctx.left = true;
+          else ctx.right = true;
+        }
+        if (enemyDist > 110 && enemyDist < 360 && now > ai.dashCdUntil) {
+          ctx.dash = true;
+          ai.dashCdUntil = now + 2200;
+        }
+      } else if (isLongGunRole && !enemyFrozen && canSee && enemyIsClose && enemyDist < Math.max(340, rangeBand ? rangeBand.min : 340)) {
         const backDir = cx < ex ? -1 : 1;
         if (ai.blockedDir !== backDir) {
           if (backDir < 0) ctx.left = true;
@@ -421,23 +452,39 @@ export function decideCombatAndWander(ctx) {
           }
         }
       } else if (isMelee) {
-        // Dual-threshold horizontal deadzone hysteresis (enter=36px, exit=14px) prevents 8px melee oscillation.
+        // Fluid melee combat rhythm: commit decisively when attack is ready,
+        // micro-disengage while on attack cooldown vs another melee fighter (no jittery back-and-forth!).
+        const isLongMelee = wType === "sword" || wType === "hammer";
+        const meleeCdMs = wType === "sword" ? 680 : wType === "hammer" ? 900 : (bot._punchCd || 500);
+        const onMeleeCd = ((bot.lastFireTime || 0) + meleeCdMs - now) > 90;
+        const enemyIsMelee = !enemy.weapon || enemy.weapon.ammo <= 0 || enemy.weapon.type === "sword" || enemy.weapon.type === "hammer";
         const adx = Math.abs(ex - cx);
-        if (ai.meleeMoving) {
-          if (adx < 14) ai.meleeMoving = false;
-        } else {
-          if (adx > 36) ai.meleeMoving = true;
-        }
         const mDir = ex > cx ? 1 : -1;
-        if (ai.meleeMoving && ai.blockedDir !== mDir) {
-          if (mDir < 0) ctx.left = true;
-          else ctx.right = true;
+        if (onMeleeCd && enemyIsMelee && !enemyFrozen && adx < 105 && Math.abs(ey - cy) < 65) {
+          // Recovering from a swing vs melee opponent: brief spacing step back until cooldown is nearly ready.
+          const backDir = -mDir;
+          const hasSafeBack = ai.blockedDir !== backDir && !!isPointOverPlatform(cx + backDir * 44, feetY, plats, 80, stage) && !hasSpikeNear(cx + backDir * 44, feetY, stage, 20);
+          if (hasSafeBack) {
+            if (backDir < 0) ctx.left = true;
+            else ctx.right = true;
+          } else if (bot.grounded && !(stage.mutator === "dont_jump" || stage.id === "dont_jump") && now > ai.nextJumpAt) {
+            ctx.jump = true;
+            ai.nextJumpAt = now + 520;
+          }
+          ai.meleeMoving = true;
+        } else {
+          const strikeHoldDist = isLongMelee ? 46 : 34;
+          if (adx > strikeHoldDist && ai.blockedDir !== mDir) {
+            if (mDir < 0) ctx.left = true;
+            else ctx.right = true;
+          }
         }
-        if (enemyDist > 110 && enemyDist < 240 && Math.random() < effDash * 0.008 && now > ai.dashCdUntil) {
+        const hasOverdrive = (bot.buffOverdriveDashes || 0) > 0;
+        if (!onMeleeCd && enemyDist > 110 && enemyDist < (hasOverdrive ? 310 : 240) && Math.random() < effDash * (hasOverdrive ? 0.06 : 0.012) && now > ai.dashCdUntil) {
           ctx.dash = true;
-          ai.dashCdUntil = now + 3200;
+          ai.dashCdUntil = now + (hasOverdrive ? 260 : 2800);
         }
-      } else if (!canSeeMove) {
+      } else if (!canSeeMove && !(isExplosive && enemyDist < 200)) {
         const cDir = ex > cx ? 1 : -1;
         if (ai.blockedDir !== cDir) moveTowardX(ex, 26);
       } else if ((bot.health || 100) < (bot.maxHealth || 100) * prof.retreatHp && enemyDist < 240) {
@@ -484,9 +531,21 @@ export function decideCombatAndWander(ctx) {
               ai.dashCdUntil = now + 2600;
             }
           } else {
-            // Backed against a dead-end edge: hold ground instead of ping-ponging into the ledge.
-            ai.combatMode = "hold";
-            ai.strafeDir = 0;
+            // Backed against a dead-end edge/spike: if holding an explosive too close, jump/dash past or up to escape!
+            if (isExplosive && enemyDist < 200) {
+              const escapeDir = -rawAway;
+              if (escapeDir < 0) ctx.left = true;
+              else ctx.right = true;
+              if (bot.grounded) ctx.jump = true;
+              if (enemyDist < 130 && now > ai.dashCdUntil) {
+                ctx.dash = true;
+                ai.dashCdUntil = now + 2400;
+              }
+              ai.strafeDir = escapeDir;
+            } else {
+              ai.combatMode = "hold";
+              ai.strafeDir = 0;
+            }
           }
         } else {
           const holdPlat = standingPlat || underPlat;
@@ -501,6 +560,10 @@ export function decideCombatAndWander(ctx) {
               } else if (ai.blockedDir !== activeStrafe) {
                 if (activeStrafe < 0) ctx.left = true;
                 else if (activeStrafe > 0) ctx.right = true;
+                if ((bot.buffOverdriveDashes || 0) > 0 && canSee && enemyDist < 420 && now > ai.dashCdUntil && (ctx.incomingThreat || Math.random() < 0.035)) {
+                  ctx.dash = true;
+                  ai.dashCdUntil = now + 260;
+                }
               }
             }
           } else if (activeStrafe !== 0 && ai.blockedDir !== activeStrafe) {
@@ -585,15 +648,27 @@ export function decideCombatAndWander(ctx) {
       } else if (now > ai.chargeReleaseUntil || charge > 0) {
         ctx.shoot = true;
       }
-    } else if (isEmptyGun || wType === "ice_staff") {
+    } else if (isEmptyGun || wType === "ice_staff" || (wType === "freeze" && enemyFrozen && enemyDist < 240 && inHumanView)) {
       ctx.throwWep = true;
-      ctx.isDiscardThrow = true;
+      if ((isEmptyGun || wType === "freeze") && canSee && enemy && !!enemy.weapon && enemyDist < 460 && inHumanView) {
+        ai.aimAngle = Math.atan2(ey - cy, ex - cx);
+        ctx.isDiscardThrow = false;
+      } else {
+        ctx.isDiscardThrow = true;
+      }
+    } else if (ctx.incomingThreat && (wType === "sword" || !bot.weapon) && !bot.isJuggernaut && Math.hypot(ctx.incomingThreat.x - cx, ctx.incomingThreat.y - cy) < 150 && Math.random() < Math.max(0.32, cfg.dodgeChance * 0.85)) {
+      // Deflect/parry incoming projectile back with sword or knife!
+      ai.aimAngle = Math.atan2(ctx.incomingThreat.y - cy, ctx.incomingThreat.x - cx);
+      ctx.shoot = true;
+      ctx.throwWep = false;
     } else if (cfg.blockBulletsWithThrow && ctx.incomingThreat && bot.weapon && wType !== "sword" && wType !== "hammer" && wType !== "ninjaStar" && wType !== "javelin" && wType !== "grenade" && wType !== "freeze" && Math.hypot(ctx.incomingThreat.x - cx, ctx.incomingThreat.y - cy) < 155 && Math.random() < cfg.dodgeChance * 0.55) {
       ai.aimAngle = Math.atan2(ctx.incomingThreat.y - cy, ctx.incomingThreat.x - cx);
       ctx.throwWep = true;
+    } else if (crateTarget && !bot.weapon && !bot.isJuggernaut && crateTarget.d < 92 && (!enemy || enemyDist > 85)) {
+      // Unarmed bot breaking a crate: keep right-click heavy stab (ctx.throwWep) intact instead of overwriting with left-click!
     } else if (canSee && goodAngle && enemyReacted && inHumanView && !iHaveBomb && !isWatchingFight) {
       if (wType === "javelin") {
-        if (enemyDist < 135) {
+        if (enemyDist < 88) {
           if (Math.random() < cfg.fireRateGate) ctx.shoot = true;
         } else if (enemyDist <= 780 && Math.random() < cfg.fireRateGate * 0.7) {
           ctx.throwWep = true;
@@ -604,18 +679,26 @@ export function decideCombatAndWander(ctx) {
           ctx.isDiscardThrow = true;
         }
       } else if (isMelee) {
-        const meleeReach = bot.isJuggernaut ? 148 : wType === "hammer" ? 185 : wType === "sword" ? 142 : 112;
-        if (enemyDist < meleeReach) {
+        const meleeReach = bot.isJuggernaut ? 128 : wType === "hammer" ? 185 : wType === "sword" ? 88 : 68;
+        const knifeHeavyReach = 84;
+        if ((wType === "sword" || wType === "hammer") && !!enemy.weapon && (enemy.health || 100) <= 20 && enemyDist > meleeReach && enemyDist < 420 && Math.random() < cfg.fireRateGate * 0.85) {
+          ai.aimAngle = Math.atan2(ey - cy, ex - cx);
+          ctx.throwWep = true;
+          ctx.shoot = false;
+        } else if (!bot.weapon && !bot.isJuggernaut && enemyDist >= 56 && enemyDist < knifeHeavyReach && Math.random() < (enemyFrozen ? 0.90 : 0.72)) {
+          // Knife heavy lunge (dx += 6) bridges the 56..84px gap cleanly for 2x damage!
+          ctx.throwWep = true;
+        } else if (enemyDist < meleeReach) {
           if (wType === "hammer") {
             ctx.shoot = true;
-          } else if (!bot.weapon && !bot.isJuggernaut && enemyDist < 105 && Math.random() < 0.25) {
+          } else if (!bot.weapon && !bot.isJuggernaut && Math.random() < (enemyFrozen ? 0.85 : 0.30)) {
             ctx.throwWep = true;
           } else if (Math.random() < cfg.fireRateGate) {
             ctx.shoot = true;
           }
         }
       } else if (isExplosive) {
-        const expMin = wType === "freeze" ? (isDemo ? 235 : 210) : wType === "rocket" ? (isDemo ? 120 : 175) : (isDemo ? 125 : 185);
+        const expMin = wType === "freeze" ? (isDemo ? 165 : 145) : wType === "rocket" ? (isDemo ? 120 : 175) : (isDemo ? 125 : 185);
         const expMax = rangeBand ? rangeBand.fireMax : (wType === "rocket" ? 1450 : 820);
         const muzzleDist = wType === "freeze" ? (isDemo ? 155 : 140) : wType === "rocket" ? (isDemo ? 105 : 140) : (isDemo ? 120 : 155);
         const muzzleBlocked = hasCloseWallAhead(cx, cy, ai.aimAngle, muzzleDist, plats, room.boxes, stage);
@@ -625,12 +708,19 @@ export function decideCombatAndWander(ctx) {
           ctx.shoot = true;
           ai.closeBombTicks = 0;
         } else if ((wType === "grenade" || wType === "freeze") && enemyDist < expMin) {
-          ai.closeBombTicks = (ai.closeBombTicks || 0) + 1;
-          if (ai.closeBombTicks >= 50) {
-            // Trapped too close to use bomb safely: drop it like a normal weapon so we can switch to melee immediately.
+          if (wType === "freeze" && enemyFrozen && enemyDist < 120) {
+            // Enemy is already frozen right next to us: drop freeze bomb immediately to knife-punish!
             ctx.throwWep = true;
             ctx.isDiscardThrow = true;
             ai.closeBombTicks = 0;
+          } else {
+            ai.closeBombTicks = (ai.closeBombTicks || 0) + 1;
+            if (ai.closeBombTicks >= 50) {
+              // Trapped too close to use bomb safely: drop it like a normal weapon so we can switch to melee immediately.
+              ctx.throwWep = true;
+              ctx.isDiscardThrow = true;
+              ai.closeBombTicks = 0;
+            }
           }
         } else {
           ai.closeBombTicks = 0;
@@ -646,6 +736,38 @@ export function decideCombatAndWander(ctx) {
         if (enemyDist <= maxRange && Math.random() < cfg.fireRateGate) {
           ctx.shoot = true;
         }
+      }
+    }
+    // Tactical TNT detonation: if an enemy is standing near a TNT box while we're safely away with a loaded gun, shoot the TNT!
+    if (!ctx.shoot && hasLoadedGun && !isExplosive && wType !== "bow" && wType !== "harpoon" && !iHaveBomb && !isWatchingFight && inHumanView && Array.isArray(room.boxes) && room.boxes.length > 0) {
+      for (let ti = 0; ti < room.boxes.length; ti++) {
+        const tb = room.boxes[ti];
+        if (!tb || tb.broken || tb.hp <= 0 || (!tb.isTNT && !tb.tnt && tb.type !== "tnt")) continue;
+        const tbx = tb.x + (tb.w || 40) * 0.5;
+        const tby = tb.y + (tb.h || 40) * 0.5;
+        const myTntD = Math.hypot(tbx - cx, tby - cy);
+        const enTntD = Math.hypot(tbx - ex, tby - ey);
+        if (myTntD > 180 && myTntD < 920 && enTntD < 145) {
+          const tntAng = Math.atan2(tby - cy, tbx - cx);
+          const tntLos = getLineOfSightKind(cx, cy, tbx, tby, plats, room.boxes, stage);
+          if (tntLos !== "solid" && !hasCloseWallAhead(cx, cy, tntAng, 55, plats, room.boxes, stage)) {
+            ai.aimAngle = lerpAngle(ai.aimAngle, tntAng, Math.max(0.4, cfg.aimLerp));
+            if (Math.abs(Math.atan2(Math.sin(ai.aimAngle - tntAng), Math.cos(ai.aimAngle - tntAng))) < 0.22) {
+              ctx.shoot = true;
+            }
+            break;
+          }
+        }
+      }
+    }
+    // Heavy recoil safety (AWP / shotgun / rocket): don't recoil yourself off a cliff or into spikes!
+    if (ctx.shoot && (wType === "awp" || wType === "shotgun" || wType === "rocket")) {
+      const kickDir = Math.cos(ai.aimAngle) >= 0 ? -1 : 1;
+      const safeBack = !!isPointOverPlatform(cx + kickDir * 75, feetY, plats, 95, stage) && !hasSpikeNear(cx + kickDir * 75, feetY, stage, 24);
+      if (!safeBack) {
+        ctx.shoot = false;
+        if (kickDir < 0) { ctx.right = true; ctx.left = false; }
+        else { ctx.left = true; ctx.right = false; }
       }
     }
   } else if (!ctx.urgentMove) {

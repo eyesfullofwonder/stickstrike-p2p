@@ -1001,7 +1001,7 @@ function getWeaponPickupDelayMs(wType) {
         if (!landed) {
           for (let i = 0; i < plats.length; i++) {
             const p = plats[i];
-            if (!p || p._broken || p._hidden) continue;
+            if (!p || p._broken || p._hidden || p.type === "cloud") continue;
             if (ice && !p._iceStaffBlock && (p.type === "glass" || p.breakable)) continue;
             if (h.x >= p.x && h.x <= p.x + (p.w || 50) && ny >= p.y && ny <= p.y + (p.h || 10)) {
               h.y = p.y - 3;
@@ -1523,6 +1523,47 @@ function getWeaponPickupDelayMs(wType) {
             }
           }
         }
+        if (room && room.currentStage && ls.elapsed % tickEvery === 0) {
+          const stg = room.currentStage;
+          const swW = room.worldW || stg.width || WORLD_W;
+          const swH = room.worldH || stg.height || 900;
+          if (stg._iceTerrain && stg._iceTerrain.hasIce) {
+            const ice = stg._iceTerrain;
+            const carveR = Math.max(20, Math.round(halfW * 1.2));
+            let carvedAny = false;
+            for (let d = 24; d <= range; d += 30) {
+              const px = ox + lCos * d;
+              const py = oy + lSin * d;
+              if (px < -40 || px > swW + 40 || py < -40 || py > swH + 40) break;
+              if (!ice.overlapsRect(px - carveR, py - carveR, carveR * 2, carveR * 2)) continue;
+              const seed = Math.round((px * 11 + py * 17) % 997 + 1);
+              if (ice.carveCircle(px, py, carveR, seed)) {
+                carvedAny = true;
+                if (room.io) room.io.to(room.id).emit("vfx", { type: "ice_carve", x: Math.round(px), y: Math.round(py), r: carveR, s: seed });
+              }
+            }
+            if (carvedAny && room.io) {
+              room.io.to(room.id).emit("sfx", { type: "ice_shatter", x: Math.round(ox), y: Math.round(oy) });
+            }
+          }
+          if (Array.isArray(stg.platforms)) {
+            const snapPlats = stg.platforms.slice();
+            for (const gp of snapPlats) {
+              if (!gp || gp._broken || gp._hidden) continue;
+              if (gp.type !== "glass" && !gp.breakable && !gp._iceStaffBlock) continue;
+              const gcx = gp.x + (gp.w || 0) * 0.5;
+              const gcy = gp.y + (gp.h || 20) * 0.5;
+              const t = Math.max(0, Math.min(1, ((gcx - ox) * dx + (gcy - oy) * dy) / lenSq));
+              const hx = ox + t * dx;
+              const hy = oy + t * dy;
+              const clX = Math.max(gp.x, Math.min(gp.x + (gp.w || 0), hx));
+              const clY = Math.max(gp.y, Math.min(gp.y + (gp.h || 20), hy));
+              if (Math.hypot(hx - clX, hy - clY) <= halfW + 12) {
+                carveGlassPlatform(stg.platforms, gp, clX, clY, Math.round(halfW * 2.5), dmg * 2, room);
+              }
+            }
+          }
+        }
         ls.elapsed++;
         if (ls.ticksLeft <= 0) {
           this._laserState = null;
@@ -1574,7 +1615,7 @@ function getWeaponPickupDelayMs(wType) {
       if (ice && ice.isSolid(px, py)) return Math.max(8, d - 3);
       for (let i = 0; i < plats.length; i++) {
         const p = plats[i];
-        if (!p || p._broken || p._hidden || p.type === "bumper") continue;
+        if (!p || p._broken || p._hidden || p.type === "bumper" || p.type === "cloud") continue;
         if (ice && (p.type === "glass" || p.breakable)) continue;
         const pw = p.w || 50, ph = p.h || 10;
         if (p.type === "rotating" && p._rotAngle) {
@@ -2843,6 +2884,7 @@ class Projectile {
       }
     }
     for (const p of getActivePlatforms(currentStage.platforms)) {
+      if (p.type === "cloud") continue;
       if (ice && (p.type === "glass" || p.breakable)) continue;
       if (p.type === "bumper") {
         const bx = p.x + (p.w || (p.r || 30) * 2) / 2;
@@ -3738,4 +3780,4 @@ function tickBuffs(f, room) {
   }
   if (f.buffPhantom > 0) f.buffPhantom--;
 }
-export { Fighter, Projectile, WeaponPickup, Box, WORLD_W, GRAVITY, WEAPONS, STAGES, FLOOR_Y, applyFighterKnockback };
+export { Fighter, Projectile, WeaponPickup, Box, WORLD_W, GRAVITY, WEAPONS, STAGES, FLOOR_Y, applyFighterKnockback, carveGlassPlatform };

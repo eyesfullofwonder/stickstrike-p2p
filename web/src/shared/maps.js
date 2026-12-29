@@ -34,10 +34,7 @@ const STAGES = [
       { x: 530, y: 350, w: 90, h: 18, type: "bounce" },
       { x: 980, y: 350, w: 90, h: 18, type: "bounce" }
     ],
-    boxes: [
-      { x: 380, y: 420 },
-      { x: 1170, y: 420 }
-    ],
+    boxes: [],
     spikes: [
       { x: 470, y: 470, w: 60, h: 20, dir: 0 },
       { x: 1130, y: 470, w: 60, h: 20, dir: 0 }

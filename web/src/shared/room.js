@@ -1,4 +1,4 @@
-import { Fighter, Projectile, WeaponPickup, Box, WORLD_W, applyFighterKnockback } from "./game_logic.js";
+import { Fighter, Projectile, WeaponPickup, Box, WORLD_W, applyFighterKnockback, carveGlassPlatform } from "./game_logic.js";
 import { IceTerrain } from "./ice_terrain.js";
 import p2 from "p2";
 import { STAGES, TEAM_STAGES, WARMUP_STAGE } from "./maps.js";
@@ -737,20 +737,39 @@ class GameRoom {
     this.physicsWorld.solver.tolerance = 1e-3;
     this._p2Bodies = /* @__PURE__ */ new Map();
     {
-      if (this.modeType === "team" && this.teamMapFixed) {
+      if (this.isMenuDemo) {
+        const demoPool = ["forest_clearing", "snow_fort", "grenade_pit", "laser_lab", "saw_corridor", "desert_canyon", "sword_dojo", "shuriken_rooftops", "bow_canyon", "javelin_colosseum", "magma_rise", "tnt_warehouse", "sky_bounce", "iron_maiden"];
+        const curId = this.currentStage ? this.currentStage.id : "";
+        const cands = demoPool.filter((id) => id !== curId);
+        const pickId = cands[Math.floor(Math.random() * cands.length)] || demoPool[0];
+        const idx = STAGES.findIndex((s) => s.id === pickId);
+        this.selectedStageIndex = idx >= 0 ? idx : 0;
+        this.currentStage = JSON.parse(JSON.stringify(STAGES[this.selectedStageIndex]));
+      } else if (this.modeType === "team" && this.teamMapFixed) {
         this.currentStage = JSON.parse(JSON.stringify(TEAM_STAGES[this.selectedStageIndex]));
       } else {
         this.selectedStageIndex = (this.selectedStageIndex + 1) % STAGES.length;
         this.currentStage = JSON.parse(JSON.stringify(STAGES[this.selectedStageIndex]));
       }
       if ((this._juggCdRounds || 0) > 0) this._juggCdRounds--;
-      this.isJuggernautRound = this.modeType === "ffa" && Object.keys(this.players).length >= 4 && !(this._juggCdRounds > 0) && Math.random() < 0.1;
+      this.isJuggernautRound = !this.isMenuDemo && this.modeType === "ffa" && Object.keys(this.players).length >= 4 && !(this._juggCdRounds > 0) && Math.random() < 0.1;
       if (this.isJuggernautRound) this._juggCdRounds = 4;
       let juggernautIndex = -1;
       if (this.isJuggernautRound) juggernautIndex = Math.floor(Math.random() * this.fighters.length);
       let _perkChanged = false;
+      const _demoUsedNames = [];
+      const _demoPalette = ["#ed4245", "#5865f2", "#3ba55d", "#f59e0b", "#a855f7", "#06b6d4", "#ec4899", "#84cc16"];
       for (let i = 0; i < this.fighters.length; i++) {
         const f = this.fighters[i];
+        if (this.isMenuDemo && f.isBot) {
+          const ident = createBotIdentity(_demoUsedNames);
+          _demoUsedNames.push(ident.name);
+          f.name = ident.name;
+          f.perk = ident.perk;
+          f.hat = ident.hat;
+          f.aura = ident.aura;
+          f.color = _demoPalette[Math.floor(Math.random() * _demoPalette.length)];
+        }
         if (f._pendingPerk) _perkChanged = true;
         let spawn;
         if (this.modeType === "team" && this.currentStage.redSpawns && this.currentStage.blueSpawns) {
@@ -767,8 +786,18 @@ class GameRoom {
           spawn = this._getSpawnPoint(i);
         }
         f.reset(spawn, this.currentStage.defaultWeapon || null);
-        f.isSpectator = this.modeType === "team" && !f.team;
-        if (f.isSpectator) f.y = -500;
+        if (this.isMenuDemo && f.isBot) {
+          applyPerk(f, f.perk || "none");
+          f.health = f.maxHealth;
+        }
+        f.isSpectator = (this.isMenuDemo && !f.isBot) || (this.modeType === "team" && !f.team);
+        if (f.isSpectator) {
+          f.y = -500;
+          if (this.isMenuDemo) {
+            f.isDead = true;
+            f.health = 0;
+          }
+        }
         if (this.isJuggernautRound && i === juggernautIndex) {
           f.isJuggernaut = true;
           const jgHp = Object.keys(this.players).length * 120;
@@ -1773,7 +1802,7 @@ class GameRoom {
             f.dy = 0;
           } else if ((isWarmup || this.modeType === "training") && (f.isDead || f.health <= 0)) {
             f._warmupRespawnT = (f._warmupRespawnT || 0) + 1;
-            if (f._warmupRespawnT >= 100) {
+            if (f._warmupRespawnT >= 140) {
               const prevWepType = this.modeType === "training" && f.weapon ? f.weapon.type : null;
               const prevInf = !!f._infAmmo;
               const sp = this._getSpawnPoint(fi);
@@ -1800,7 +1829,7 @@ class GameRoom {
             if ((this.state === "PLAYING" || isWarmup) && this.countdown <= 0) {
               updateBotAI(f, this, now);
             } else if (this.state === "GAME_OVER") {
-              const emotes = ["flip", "dance", "wave", "taunt", "bow"];
+              const emotes = ["flip", "dance", "wave", "taunt", "bow", "flex", "laugh", "salute", "spin", "sit"];
               const emoteStr = !f._wonEmoteDone ? emotes[Math.floor(Math.random() * emotes.length)] : null;
               f._wonEmoteDone = true;
               f.setInput({
@@ -1873,6 +1902,34 @@ class GameRoom {
                   }
                 }
               }
+              const strikeR = st.radius || 58;
+              if (this.currentStage && this.currentStage._iceTerrain && this.currentStage._iceTerrain.hasIce) {
+                const ice = this.currentStage._iceTerrain;
+                const blastR = Math.round(strikeR * 0.9);
+                const maxY = this.worldH || (this.currentStage.height || 900);
+                let carvedAny = false;
+                for (let cy = 24; cy <= maxY; cy += Math.max(36, Math.round(blastR * 0.9))) {
+                  if (!ice.overlapsRect(st.x - blastR, cy - blastR, blastR * 2, blastR * 2)) continue;
+                  const seed = Math.round((st.x * 11 + cy * 17) % 997 + 1);
+                  if (ice.carveCircle(st.x, cy, blastR, seed)) {
+                    carvedAny = true;
+                    this.io.to(this.id).emit("vfx", { type: "ice_carve", x: Math.round(st.x), y: cy, r: blastR, s: seed });
+                  }
+                }
+                if (carvedAny) {
+                  this.io.to(this.id).emit("sfx", { type: "ice_shatter", x: Math.round(st.x), y: Math.round(st.y || 300) });
+                }
+              }
+              if (this.currentStage && Array.isArray(this.currentStage.platforms)) {
+                const snapPlats = this.currentStage.platforms.slice();
+                for (const gp of snapPlats) {
+                  if (!gp || gp._broken || gp._hidden) continue;
+                  if (gp.type !== "glass" && !gp.breakable && !gp._iceStaffBlock) continue;
+                  if (st.x >= gp.x - strikeR * 0.6 && st.x <= gp.x + (gp.w || 0) + strikeR * 0.6) {
+                    carveGlassPlatform(this.currentStage.platforms, gp, st.x, gp.y + (gp.h || 20) * 0.5, Math.round(strikeR * 1.5), st.dmg || 50, this);
+                  }
+                }
+              }
             }
           }
         }
@@ -1884,6 +1941,11 @@ class GameRoom {
           if (f.isDead && !f._recordedDeathPos) {
             f._recordedDeathPos = true;
             this._lastDeathPos = { x: Math.round((f.x || 0) + (f.w || 32) * 0.5), y: Math.round((f.y || 0) + (f.h || 50) * 0.5) };
+            if (this.isMenuDemo && f.isBot && this.state === "PLAYING" && this._slowMoTicks <= 0 && (!this._lastDemoSlowAt || now - this._lastDemoSlowAt > 4500)) {
+              this._lastDemoSlowAt = now;
+              this._slowMoTicks = 60;
+              if (this.io) this.io.to(this.id).emit("demoKillCam", this._lastDeathPos);
+            }
           } else if (!f.isDead) {
             f._recordedDeathPos = false;
             if (!f.isSpectator) {
@@ -2008,7 +2070,16 @@ class GameRoom {
           if (this.onGameOverCallback) {
             this.onGameOverCallback(this.buildMatchRecords(winMsg, winner));
           }
-          if (!this.matchWinner) {
+          if (this.isMenuDemo) {
+            this.matchWinner = null;
+            this.ffaWins = {};
+            setTimeout(() => {
+              if (!this.isMenuDemo) return;
+              this.state = "PLAYING";
+              this.countdown = 0;
+              this.prepareNewRound();
+            }, 1800);
+          } else if (!this.matchWinner) {
             setTimeout(() => {
               this.state = "COUNTDOWN";
               this.countdown = 3;

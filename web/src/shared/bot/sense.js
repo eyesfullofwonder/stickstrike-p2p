@@ -26,7 +26,8 @@ export function senseBot(bot, room, now) {
   const prof = PERK_PROFILES[bot.perk] || PERK_PROFILES.none;
   const isOneHp = stage.mutator === "one_hp";
   const effDodge = Math.min(0.96, cfg.dodgeChance * prof.dodgeMult + (isOneHp ? 0.25 : 0));
-  const effDash = Math.min(0.95, cfg.dashChance * prof.dashMult);
+  const hasOverdrive = (bot.buffOverdriveDashes || 0) > 0;
+  const effDash = Math.min(0.95, cfg.dashChance * prof.dashMult * (hasOverdrive ? 2.4 : 1));
 
   if (!bot._ai) {
     bot._ai = {
@@ -85,6 +86,7 @@ export function senseBot(bot, room, now) {
       spottedAt: 0,
       prevCanSee: false,
       seenThreats: new WeakMap(),
+      capsuleReads: new WeakMap(),
       chargeReleaseUntil: 0,
       dashCdUntil: 0,
       dodgeCdUntil: 0,
@@ -127,6 +129,10 @@ export function senseBot(bot, room, now) {
     };
   }
   const ai = bot._ai;
+  if (!ai.capsuleReads) ai.capsuleReads = new WeakMap();
+  if (hasOverdrive && ai.dashCdUntil > now + 260) {
+    ai.dashCdUntil = now + 260;
+  }
   const curRoundTicks = room._roundTicks || 0;
   const isNewRound = curRoundTicks < (ai.lastRoundTicks || 0);
   if (ai.stageRef !== stage || isNewRound) {
@@ -495,8 +501,11 @@ export function senseBot(bot, room, now) {
   };
 
   const sdMargin = room._suddenDeath ? (room._sdInset || 0) : 0;
-  const safeMinX = Math.max(40, sdMargin + 95);
-  const safeMaxX = Math.min(worldW - 40, worldW - sdMargin - 95);
+  const hasSawWalls = stage.hazard === "saws" && room.hazards && room.hazards.wallL !== void 0 && room.hazards.wallR !== void 0;
+  const sawWallL = hasSawWalls ? room.hazards.wallL : -200;
+  const sawWallR = hasSawWalls ? room.hazards.wallR : worldW + 200;
+  const safeMinX = Math.max(40, sdMargin + 95, hasSawWalls ? sawWallL + 135 : 0);
+  const safeMaxX = Math.min(worldW - 40, worldW - sdMargin - 95, hasSawWalls ? sawWallR - 135 : worldW);
 
   let hazardY = null;
   if ((stage.hazard === "lava" || stage.hazard === "lava_rise") && room.hazards && room.hazards.lavaY !== void 0) {
@@ -530,7 +539,7 @@ export function senseBot(bot, room, now) {
     bw, bh, cx, cy, feetY, worldW, worldH, isDontJump, hasAirJump,
     isLongGunRole, plats, botJumpMult, botExtraJumps, botReachMult,
     bounceCap, botMaxClimb, navPlats, navGraph, myPlatIdx,
-    followNavTo, sdMargin, safeMinX, safeMaxX, hazardY, moveTowardX, underPlat
+    followNavTo, sdMargin, hasSawWalls, sawWallL, sawWallR, safeMinX, safeMaxX, hazardY, moveTowardX, underPlat
   });
   return ctx;
 }
