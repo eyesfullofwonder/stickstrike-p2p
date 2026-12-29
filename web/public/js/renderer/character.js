@@ -1021,6 +1021,9 @@ function drawCharacter(x, y, f, now) {
     };
     playerAnimationStates.set(f.id, pState);
   }
+  const _slowMoOn = typeof window !== "undefined" && !!window._isSlowMoActive;
+  const _animSlowScale = _slowMoOn ? 0.32 : 1;
+  const _simNow = (typeof window !== "undefined" && window._emoteAnimTime) ? window._emoteAnimTime : now;
   let animNow = now;
   const _origAngle = f.angle;
   if (f.ice) {
@@ -1064,13 +1067,14 @@ function drawCharacter(x, y, f, now) {
     if (Math.abs(dx) > 0.15) pState.lastMoveSign = dx > 0 ? 1 : -1;
     const moveSign = pState.lastMoveSign || (facingLeft ? -1 : 1);
     const isMovingBackwards = moveSign > 0 && facingLeft || moveSign < 0 && !facingLeft;
-    pState.walkPhase += cadence * dt * (isMovingBackwards ? -1 : 1);
+    pState.walkPhase += cadence * dt * _animSlowScale * (isMovingBackwards ? -1 : 1);
   } else {
-    pState.walkPhase += 2.2 * dt;
+    pState.walkPhase += 2.2 * dt * _animSlowScale;
   }
   if (f.lastFireTime) {
     const fireAge = Math.max(0, now - f.lastFireTime);
-    const fireT = Math.max(0, 1 - fireAge / 190);
+    const fireKickDur = _slowMoOn ? 760 : 190;
+    const fireT = Math.max(0, 1 - fireAge / fireKickDur);
     pState.fireKick += (fireT * fireT - pState.fireKick) * 0.42;
   } else {
     pState.fireKick *= 0.72;
@@ -1113,8 +1117,21 @@ function drawCharacter(x, y, f, now) {
   const absFace = Math.abs(pState.faceLerp);
   f._faceShift = -(1 - absFace) * 4.2;
   pState.comboStep = 0;
-  if (f.anim === "sword_swing" && (pState.lastAnim !== "sword_swing" || (f.animT || 0) > (pState.lastAnimT || 0) + 1)) {
+  const rawAnimT = f.animT || 0;
+  if (pState.lastAnim !== f.anim || rawAnimT > (pState.lastAnimT || 0) + 1) {
+    pState.smoothAnimT = rawAnimT;
+  } else {
+    pState.smoothAnimT = (pState.smoothAnimT ?? rawAnimT) + (rawAnimT - (pState.smoothAnimT ?? rawAnimT)) * Math.min(1, dt * (_slowMoOn ? 4.5 : 22));
+  }
+  const smoothAnimT = pState.smoothAnimT ?? rawAnimT;
+  if (f.anim === "sword_swing" && (pState.lastAnim !== "sword_swing" || rawAnimT > (pState.lastAnimT || 0) + 3)) {
     pState.swordStartMs = now;
+    pState.swordSmoothP = 0;
+  }
+  if (f.anim === "sword_swing") {
+    pState.swordSmoothP = Math.min(1, (pState.swordSmoothP || 0) + dt * (_slowMoOn ? 1.05 : 4.0));
+  } else {
+    pState.swordSmoothP = 0;
   }
   const curBowCharge = f.weapon && f.weapon.type === "bow" ? f.bowCharge || 0 : 0;
   if ((pState.lastBowCharge || 0) > 0.05 && curBowCharge <= 0.01) {
@@ -1145,16 +1162,17 @@ function drawCharacter(x, y, f, now) {
   let emoteX = 0, emoteY = 0, emoteRot = 0, emoteScaleX = 1, emoteScaleY = 1;
   const _ALL_EM = ["sit", "bow", "taunt", "dance", "flip", "wave", "flex", "laugh", "salute", "spin"];
   if (f.emote && _ALL_EM.includes(f.emote)) {
-    const emNow = f.emote === "flip" ? now : now * 0.65;
+    const emNow = f.emote === "flip" ? _simNow : _simNow * 0.65;
     const maxTimer = 120;
     const rawEmoteT = f.emoteT || 0;
-    const expectedElapsed = (maxTimer - rawEmoteT) * (1000 / 60);
-    if (pState.lastEmoteName !== f.emote || rawEmoteT > (pState.lastRawEmoteT || 0) + 2 || Math.abs((now - (pState.emoteStartMs || now)) - expectedElapsed) > 220) {
-      pState.emoteStartMs = now - expectedElapsed;
+    if (pState.lastEmoteName !== f.emote || rawEmoteT > (pState.lastRawEmoteT || 0) + 4) {
+      pState.smoothEmoteT = rawEmoteT;
       pState.lastEmoteName = f.emote;
+    } else {
+      pState.smoothEmoteT = (pState.smoothEmoteT ?? rawEmoteT) + (rawEmoteT - (pState.smoothEmoteT ?? rawEmoteT)) * Math.min(1, dt * (_slowMoOn ? 4.5 : 18));
     }
     pState.lastRawEmoteT = rawEmoteT;
-    const prog = Math.min(1, Math.max(0, (now - pState.emoteStartMs) / (maxTimer * (1000 / 60))));
+    const prog = Math.min(1, Math.max(0, (maxTimer - (pState.smoothEmoteT ?? rawEmoteT)) / maxTimer));
     f._smoothEmoteProg = prog;
     const sm = (t) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
     const fDir = facingLeft ? -1 : 1;
@@ -1292,10 +1310,7 @@ function drawCharacter(x, y, f, now) {
   ctx.restore();
   ctx.save();
   if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
-  const useTickSword = !!(typeof window !== "undefined" && window._isSlowMoActive);
-  const swordSwingP = f.anim === "sword_swing"
-    ? Math.min(1, Math.max(0, (!useTickSword && pState.swordStartMs) ? (now - pState.swordStartMs) / 250 : (14 - (f.animT || 0)) / 14))
-    : 0;
+  const swordSwingP = f.anim === "sword_swing" ? Math.min(1, Math.max(0, pState.swordSmoothP || 0)) : 0;
   let activeWeaponRot = 0;
   if (f.anim === "sword_swing") {
     ctx.rotate(f.angle);
@@ -1317,7 +1332,7 @@ function drawCharacter(x, y, f, now) {
     ctx.rotate(rot * (facingLeft ? -1 : 1));
   } else if (f.anim === "javelin_thrust") {
     ctx.rotate(f.angle);
-    const jp = Math.min(1, Math.max(0, (12 - (f.animT || 0)) / 12));
+    const jp = Math.min(1, Math.max(0, (12 - smoothAnimT) / 12));
     const isRising = comboStep === 1;
     let rot = 0;
     if (!isRising) {
@@ -1347,7 +1362,7 @@ function drawCharacter(x, y, f, now) {
     const isHeavy = f.anim === "heavy_punch";
     const duration = isHeavy ? 30 : 15;
     ctx.rotate(f.angle);
-    const punchT = Math.min(1, Math.max(0, (duration - (f.animT || 0)) / duration));
+    const punchT = Math.min(1, Math.max(0, (duration - smoothAnimT) / duration));
     let rot = 0;
     if (isHeavy) {
       if (punchT < 0.25) rot = -0.12 * (punchT / 0.25);
@@ -1378,7 +1393,7 @@ function drawCharacter(x, y, f, now) {
   if (!f.weapon && (f.anim === "punch" || f.anim === "heavy_punch")) {
     const isHeavy = f.anim === "heavy_punch";
     const duration = isHeavy ? 30 : 15;
-    const punchT = Math.min(1, Math.max(0, (duration - (f.animT || 0)) / duration));
+    const punchT = Math.min(1, Math.max(0, (duration - smoothAnimT) / duration));
     if (isHeavy) {
       if (punchT < 0.26) recoil = -9 * (punchT / 0.26);
       else if (punchT < 0.56) recoil = -9 + 33 * (1 - Math.pow(1 - (punchT - 0.26) / 0.3, 3));
@@ -1390,7 +1405,7 @@ function drawCharacter(x, y, f, now) {
     }
   }
   if (f.anim === "javelin_thrust") {
-    const jp = Math.min(1, Math.max(0, (12 - (f.animT || 0)) / 12));
+    const jp = Math.min(1, Math.max(0, (12 - smoothAnimT) / 12));
     if (jp < 0.22) recoil = -8 * (jp / 0.22);
     else if (jp < 0.58) recoil = -8 + 32 * (1 - Math.pow(1 - (jp - 0.22) / 0.36, 3));
     else recoil = 24 * (1 - Math.pow((jp - 0.58) / 0.42, 2));
@@ -1420,7 +1435,7 @@ function drawCharacter(x, y, f, now) {
     } else if ((f.anim === "hammer_swing" || f.anim === "hammer_heavy") && f.animT > 0) {
       const isHeavy = f.anim === "hammer_heavy";
       const total = isHeavy ? 20 : 14;
-      const p = Math.max(0, Math.min(1, 1 - f.animT / total));
+      const p = Math.max(0, Math.min(1, 1 - smoothAnimT / total));
       const startA = isHeavy ? -2.3 : -1.25;
       const endA = isHeavy ? 0.95 : 0.75;
       if (p < 0.42) {
@@ -1611,7 +1626,7 @@ function drawCharacter(x, y, f, now) {
       }
     }
     if (f.anim === "javelin_thrust" && f.animT > 0 && f.weapon && ["javelin", "melee_javelin", "melee_javelin_throw"].includes(f.weapon.type)) {
-      const jp = Math.min(1, Math.max(0, (12 - (f.animT || 0)) / 12));
+      const jp = Math.min(1, Math.max(0, (12 - smoothAnimT) / 12));
       if (jp > 0.2 && jp < 0.72) {
         const u = (jp - 0.2) / 0.52;
         const thrustAlpha = Math.sin(u * Math.PI);
@@ -1641,7 +1656,7 @@ function drawCharacter(x, y, f, now) {
     if (!f.weapon && (f.anim === "punch" || f.anim === "heavy_punch") && f.animT > 0) {
       const isHeavy = f.anim === "heavy_punch";
       const duration = isHeavy ? 30 : 15;
-      const punchT = Math.min(1, Math.max(0, (duration - (f.animT || 0)) / duration));
+      const punchT = Math.min(1, Math.max(0, (duration - smoothAnimT) / duration));
       if (!isHeavy && punchT > 0.18 && punchT < 0.72) {
         const u = (punchT - 0.18) / 0.54;
         const slashProg = Math.min(1, u * 1.3);

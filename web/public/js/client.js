@@ -6212,7 +6212,7 @@ function draw() {
     const f = gameState.fighters[i];
     if (f.isDead || f.spec) continue;
     if (f.animT > 0) {
-      f.animT -= dt * 60;
+      f.animT -= dt * 60 * (isSlowMoActive ? 0.25 : 1);
       if (f.animT < 0) f.animT = 0;
     }
     if (!snapInterpActive && f.targetX !== void 0 && !(f.id === myId && _localPhys.active)) {
