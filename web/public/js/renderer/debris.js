@@ -1,8 +1,6 @@
 function spawnDebris(x, y, color, perk = "none", hat = "none") {
-  if (typeof window !== "undefined" && window.SS_EFFECTS === "clean") return;
-  const qScale = typeof window !== "undefined" && window.SS_PARTICLE_SCALE ? window.SS_PARTICLE_SCALE : 1;
-  const baseMax = typeof isMobile !== "undefined" && isMobile ? 32 : 90;
-  const maxDebris = Math.max(12, Math.round(baseMax * qScale));
+  if (typeof window !== "undefined" && window.SS_SHOW_DEBRIS === false) return;
+  const maxDebris = 90;
   if (typeof debris === "undefined" || debris.length > maxDebris) return;
   const palette = getCharacterPalette(perk);
   const isClassic = perk === "none";
@@ -25,7 +23,7 @@ function spawnDebris(x, y, color, perk = "none", hat = "none") {
   const bodyLife = isDmDebris ? 60 : 320;
   const fleckBaseLife = isDmDebris ? 36 : 110;
   const fleckRandLife = isDmDebris ? 24 : 60;
-  const finalCount = typeof isMobile !== "undefined" && isMobile ? 5 : piecePlan.length;
+  const finalCount = piecePlan.length;
   for (let i = 0; i < finalCount; i++) {
     const piece = piecePlan[i];
     debris.push({
@@ -49,7 +47,7 @@ function spawnDebris(x, y, color, perk = "none", hat = "none") {
       settled: false
     });
   }
-  const fleckCount = typeof isMobile !== "undefined" && isMobile ? 4 : 8;
+  const fleckCount = 8;
   for (let i = 0; i < fleckCount; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = 3.5 + Math.random() * 7.5;

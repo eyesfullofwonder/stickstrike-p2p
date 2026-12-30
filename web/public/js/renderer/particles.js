@@ -17,6 +17,11 @@ function getBlueBoomSprite() {
   }
   return boomBlueCanvas;
 }
+boomSprite.onload = () => {
+  setTimeout(() => {
+    try { getBlueBoomSprite(); } catch {}
+  }, 250);
+};
 boomSprite.onerror = () => {
   if (!boomSprite._fallback) {
     boomSprite._fallback = true;
@@ -84,8 +89,7 @@ function spawnSparks(x, y, color = "#ffd98a", count = 8, speedMult = 1) {
 function spawnParticles(x, y, color, count = 5, type = "hit") {
   if (typeof window !== "undefined" && window.SS_EFFECTS === "clean") return;
   const qScale = typeof window !== "undefined" && typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1;
-  const baseMax = typeof isMobile !== "undefined" && isMobile ? 200 : 500;
-  const maxParticles = Math.max(40, Math.round(baseMax * qScale));
+  const maxParticles = Math.max(40, Math.round(500 * qScale));
   if (typeof particles === "undefined" || particles.length > maxParticles) return;
   count = Math.max(1, Math.round(count * qScale));
   if (type === "hit") {
@@ -148,7 +152,7 @@ function spawnParticles(x, y, color, count = 5, type = "hit") {
       particles.push({
         x,
         y,
-        color: color === "zombie" ? "#4ade80" : "#b91c1c",
+        color: "#b91c1c",
         // Solid bright green / deep red
         dx: (Math.random() - 0.5) * 14,
         dy: (Math.random() - 0.5) * 14,
@@ -177,7 +181,7 @@ function spawnParticles(x, y, color, count = 5, type = "hit") {
       particles.push({
         x,
         y,
-        color: color === "zombie" ? "#2e7d32" : "#8a0303",
+        color: "#8a0303",
         dx: (Math.random() - 0.5) * 15,
         dy: (Math.random() - 0.5) * 15 - 5,
         life: 40 + Math.random() * 20,

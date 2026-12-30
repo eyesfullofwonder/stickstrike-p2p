@@ -688,8 +688,8 @@ class GameRoom {
       f._dmUpgradeType = null;
       f._dmJuggTicks = 0;
       f.isJuggernaut = false;
-      f.w = 32;
-      f.h = 50;
+      f.w = 24;
+      f.h = 56;
       f._spawnShieldTicks = 0;
       f._killStreak = 0;
       applyPerk(f, f.perk || "none");
@@ -768,10 +768,16 @@ class GameRoom {
     const minPlayers = 1;
     if (this.state === "WAITING_FOR_PLAYERS" && Object.keys(this.players).length >= minPlayers) {
       this._firstBloodDone = false;
-    this.state = "COUNTDOWN";
-      this.countdown = 3;
-      this.prepareNewRound();
-      this.startCountdown();
+      if (this.modeType === "training") {
+        this.state = "PLAYING";
+        this.countdown = 0;
+        this.prepareNewRound();
+      } else {
+        this.state = "COUNTDOWN";
+        this.countdown = 3;
+        this.prepareNewRound();
+        this.startCountdown();
+      }
       if (!this.loop) this.startGameLoop();
     } else if (Object.keys(this.players).length < minPlayers) {
       this.state = "WAITING_FOR_PLAYERS";
@@ -908,8 +914,8 @@ class GameRoom {
       f._dmUpgradeType = null;
       f._dmJuggTicks = 0;
       f.isJuggernaut = false;
-      f.w = 32;
-      f.h = 50;
+      f.w = 24;
+      f.h = 56;
       f._dmDeathStreak = 0;
       f._dmCountedDeath = false;
       f._warmupRespawnT = 0;
@@ -1110,6 +1116,8 @@ class GameRoom {
       name: this.currentStage.name || this.currentStage.id,
       theme: this.currentStage.theme,
       hazard: this.currentStage.hazard,
+      mutator: this.currentStage.mutator || null,
+      defaultWeapon: this.currentStage.defaultWeapon || null,
       isJuggernaut: this.isJuggernautRound,
       mode: this.modeType,
       worldW: this.currentStage.width,
@@ -1308,7 +1316,23 @@ class GameRoom {
       if (this.pickups.length >= maxPickups) break;
       this.dropCount++;
       const pad = 100;
-      const x = pad + Math.random() * (WORLD_W - pad * 2);
+      const stageW = (this.currentStage && this.currentStage.width) || WORLD_W;
+      const spikes = (this.currentStage && Array.isArray(this.currentStage.spikes)) ? this.currentStage.spikes : [];
+      const plats = (this.currentStage && Array.isArray(this.currentStage.platforms)) ? this.currentStage.platforms.filter((p) => p && !p._broken && !p._hidden && p.type !== "bumper") : [];
+      const isNearSpike = (tx) => spikes.some((s) => {
+        if (!s) return false;
+        const sw = (s.dir === 90 || s.dir === 270) ? (s.h || 22) : (s.w || 90);
+        return Math.abs(tx - s.x) <= sw * 0.5 + 48;
+      });
+      const hasSafePlatform = (tx) => !plats.length || plats.some((p) => tx >= p.x + 18 && tx <= p.x + (p.w || 80) - 18);
+      let x = pad + Math.random() * Math.max(200, stageW - pad * 2);
+      for (let tries = 0; tries < 16; tries++) {
+        const cand = pad + Math.random() * Math.max(200, stageW - pad * 2);
+        if (!isNearSpike(cand) && (tries >= 10 || hasSafePlatform(cand))) {
+          x = cand;
+          break;
+        }
+      }
       const y = -100;
       if (this.dropCount % 5 === 0) {
         const capsuleType = randomCapsuleType();

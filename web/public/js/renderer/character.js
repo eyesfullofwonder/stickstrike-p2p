@@ -964,13 +964,14 @@ function drawCharacter(x, y, f, now) {
   const centerY = isJugg ? y + 38 - (isCrouching ? 28 : 0) : y + 25 - (isCrouching ? 20 : 0);
   ctx.translate(centerX, centerY);
   if (isJugg) ctx.scale(1.5, 1.5);
-  if (f.aura === "glitch" && !isEnemyPhantom && Math.floor(now / 70) % 5 === 0) {
+  const _aurasOn = typeof window === "undefined" || window.SS_SHOW_AURAS !== false;
+  if (_aurasOn && f.aura === "glitch" && !isEnemyPhantom && Math.floor(now / 70) % 5 === 0) {
     ctx.translate((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 2);
   }
   if (f.ice && f.iceTicks > 0 && f.iceTicks < 36) {
     ctx.translate(Math.sin(now * 0.085) * 1.4, 0);
   }
-  if (!isEnemyPhantom && typeof Cosmetics !== "undefined" && Cosmetics.drawAuraBack && f.aura && f.aura !== "none") {
+  if (_aurasOn && !isEnemyPhantom && typeof Cosmetics !== "undefined" && Cosmetics.drawAuraBack && f.aura && f.aura !== "none") {
     Cosmetics.drawAuraBack(ctx, f.aura, now);
   }
   if (!isEnemyPhantom && f.overdriveDashes > 0) {
@@ -1902,7 +1903,7 @@ function drawCharacter(x, y, f, now) {
       ctx.restore();
     }
   }
-  if (!isEnemyPhantom && typeof Cosmetics !== "undefined" && Cosmetics.drawAuraFront && f.aura && f.aura !== "none") {
+  if (_aurasOn && !isEnemyPhantom && typeof Cosmetics !== "undefined" && Cosmetics.drawAuraFront && f.aura && f.aura !== "none") {
     Cosmetics.drawAuraFront(ctx, f.aura, now);
   }
   const _showStatusFx = !isEnemyPhantom || phantomAlpha >= 0.16;

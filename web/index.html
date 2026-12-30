@@ -31,16 +31,6 @@
     .tauri-app .ctrl-chip-fs { display:none !important; }
     .no-banner { display: none !important; }
 
-    /*  MOBILE OPTIMIZATION  */
-    body.mobile-device * {
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-        box-shadow: none !important;
-        text-shadow: none !important;
-    }
-    body.mobile-device .modal-box { box-shadow: 0 4px 15px rgba(0,0,0,0.5) !important; }
-    body.mobile-device .loader { box-shadow: inset 0 0 10px rgba(0,0,0,0.5) !important; }
-
         /*  BROADCAST OVERLAY  */
         .broadcast-overlay { 
             position:fixed; top:-100px; left:50%; transform:translateX(-50%); width:600px; 
@@ -251,7 +241,6 @@
     .room-card:hover { background:rgba(88,101,242,0.12); border-color:rgba(88,101,242,0.4); transform:translateX(4px); box-shadow:0 4px 15px rgba(0,0,0,0.2); }
     .room-mode { font-size:10px; font-family:'Orbitron',sans-serif; font-weight:800; padding:3px 8px; border-radius:5px; letter-spacing:1px; flex-shrink:0; text-transform:uppercase; }
     .room-mode.ffa  { background:rgba(237,66,69,0.15); color:#ff4d4d; border:1px solid rgba(237,66,69,0.3); }
-    .room-mode.coop { background:rgba(59,165,93,0.15); color:#2ecc71; border:1px solid rgba(59,165,93,0.3); }
     .room-mode.team { background:rgba(241,196,15,0.15); color:#f1c40f; border:1px solid rgba(241,196,15,0.3); }
     .room-info { flex:1; min-width:0; }
     .room-name { font-size:15px; font-weight:700; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:'Inter',sans-serif; }
@@ -358,10 +347,6 @@
     .start-game-btn:hover { transform:translateY(-3px); box-shadow:0 8px 25px rgba(46,204,113,0.5); background:linear-gradient(135deg, #2ecc71, #2ecc71); }
     .start-game-btn:active { transform:translateY(-1px); }
 
-    /* Coop Mode Specific Layout */
-    .lobby-modal.mode-coop .team-columns { grid-template-columns: 1fr; max-width: 600px; margin: 25px auto; }
-    .lobby-modal.mode-coop .team-col.red, .lobby-modal.mode-coop .team-col.blue { display: none; }
-    .lobby-modal:not(.mode-coop) .team-col.participants { display: none; }
     .team-col.participants { background: rgba(88,101,242,0.05); border-color: rgba(88,101,242,0.2); }
     .team-header.participants { color: #fff; border-color: rgba(255,255,255,0.1); }
     .start-game-btn:hover { transform:translateY(-3px) scale(1.02); box-shadow:0 10px 30px rgba(46,204,113,0.6); }
@@ -401,20 +386,13 @@
         padding: 10px 30px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1);
         z-index: 10005; pointer-events: none;
     }
-    body.mobile-device #team-scoreboard { top: 5px; padding: 5px 15px; gap: 8px; transform: translateX(-50%) scale(0.85); }
 
     .score-box { display: flex; flex-direction: column; align-items: center; }
     .score-box.red { color: var(--accent); }
     .score-box.blue { color: var(--primary); }
     .score-team { font-size: 10px; font-weight: 800; letter-spacing: 2px; }
     #score-red, #score-blue { font-family: 'Orbitron', sans-serif; font-size: 24px; font-weight: 900; }
-    body.mobile-device #score-red, body.mobile-device #score-blue { font-size: 18px; }
     .score-divider { font-family: 'Orbitron', sans-serif; font-size: 20px; color: rgba(255,255,255,0.3); }
-
-    /* Lider Tablosu Modal Mobil Uyumu */
-    body.mobile-device #leaderboardModal .modal-box { padding: 15px !important; }
-    body.mobile-device #leaderboardModal h2 { font-size: 16px !important; }
-    body.mobile-device #lb-list { max-height: 60vh !important; }
 
     .match-final-scores { font-size: 40px; font-family: 'Orbitron', sans-serif; margin: 20px 0; display: flex; gap: 20px; }
     .final-red { color: var(--accent); }
@@ -439,7 +417,6 @@
     .mode-btn { flex:1; padding:9px; border-radius:7px; background:rgba(255,255,255,0.04); border:2px solid rgba(255,255,255,0.08); color:var(--muted); font-family:'Orbitron',sans-serif; font-size:10px; font-weight:700; cursor:pointer; transition:0.2s; letter-spacing:1px; }
     .mode-btn:hover { border-color:rgba(88,101,242,0.4); color:var(--text); }
     .mode-btn.active { background:var(--primary); border-color:var(--primary); color:#fff; }
-    .mode-btn.coop-active { background:var(--success); border-color:var(--success); color:#fff; }
     .modal-actions { display:flex; gap:8px; }
     .modal-actions button { flex:1; padding:10px; border-radius:7px; font-family:'Orbitron',sans-serif; font-size:10px; font-weight:700; cursor:pointer; transition:0.2s; letter-spacing:0.5px; }
     .btn-confirm { background:var(--primary); color:#fff; border:none; }
@@ -452,7 +429,7 @@
     .error-fade  { opacity:0; transition:opacity 0.8s; }
 
     /* """ IN-GAME """ */
-    #game-container { width:100vw; height:100vh; position:fixed; top:0; left:0; background:var(--bg); z-index:9000; display:none; cursor:crosshair; }
+    #game-container { width:100vw; height:100vh; position:fixed; top:0; left:0; background:var(--bg); z-index:9000; display:none; cursor:default; }
     #bgCanvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
     #gameCanvas { position:relative; z-index:1; }
     canvas { display:block; }
@@ -520,6 +497,16 @@
         transform-origin:bottom right;
     }
     #hud-controls-card.hidden { display:none !important; }
+    #hud-perf-stats {
+        position:fixed; top:14px; right:16px; z-index:440;
+        display:flex; flex-direction:column; align-items:flex-end; gap:2px;
+        pointer-events:none; user-select:none;
+        font-family:'Orbitron', sans-serif; font-size:12px; font-weight:800;
+        letter-spacing:0.6px; line-height:1.3;
+        text-shadow:0 1px 4px rgba(0, 0, 0, 0.85);
+        transform-origin:top right;
+    }
+    #hud-perf-stats.hidden { display:none !important; }
     .hud-ctrl-item {
         display:flex; align-items:center; justify-content:space-between; gap:8px;
         font-size:10.5px; font-weight:600; color:rgba(203, 213, 225, 0.9);
@@ -673,6 +660,69 @@
     .dm-res-table tr.is-me { background:rgba(56, 189, 248, 0.14); }
     .dm-res-table tr.rank-1 td { color:#fde047; font-weight:800; }
     .dm-res-foot { margin-top:14px; text-align:center; font-size:11px; font-weight:700; letter-spacing:1px; color:#7dd3fc; }
+    /* Hero-flanking Fighter Cycle Arrows (centered at left:41% between left rail & right drawer) */
+    #hero-fighter-nav {
+        position:absolute; left:41%; top:61%; transform:translate(-50%, -50%);
+        z-index:25; width:310px; pointer-events:none;
+        display:flex; align-items:center; justify-content:space-between;
+        opacity:0; transition:opacity 0.22s ease;
+    }
+    #lobby.hero-focus #hero-fighter-nav { opacity:1; }
+    .hero-nav-arrow {
+        pointer-events:auto;
+        width:44px; height:44px; border-radius:50%;
+        border:1px solid rgba(255, 255, 255, 0.22);
+        background:rgba(10, 14, 26, 0.68);
+        color:#e2e8f0; font-size:17px; font-weight:900;
+        cursor:pointer; display:flex; align-items:center; justify-content:center;
+        transition:all 0.14s ease;
+        box-shadow:0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .hero-nav-arrow:hover {
+        border-color:#38bdf8; background:rgba(56, 189, 248, 0.28);
+        color:#fff; transform:scale(1.08);
+    }
+    .settings-tab-pane {
+        display:grid; grid-template-rows:0fr; opacity:0; margin-top:-10px; pointer-events:none;
+        transition:grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, margin-top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .settings-tab-pane.open {
+        grid-template-rows:1fr; opacity:1; margin-top:0; pointer-events:auto;
+    }
+    .settings-tab-pane-inner {
+        overflow:hidden; display:flex; flex-direction:column; gap:10px;
+    }
+    #settingsTabs { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; }
+    .rebind-list { display:flex; flex-direction:column; gap:6px; }
+    .rebind-row {
+        display:flex; align-items:center; justify-content:space-between; gap:10px;
+        padding:7px 10px; border-radius:9px;
+        background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07);
+    }
+    .rebind-label { font-size:12px; font-weight:600; color:#cbd5e1; }
+    .rebind-slots { display:grid; grid-template-columns:repeat(2, 92px); gap:6px; }
+    .key-slot {
+        height:28px; padding:0 8px; border-radius:6px;
+        background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);
+        border-bottom:2px solid rgba(255,255,255,0.18);
+        color:#e2e8f0; font-family:'Orbitron',sans-serif; font-size:10px; font-weight:800;
+        letter-spacing:0.6px; cursor:pointer; transition:all 0.14s ease;
+        display:flex; align-items:center; justify-content:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .key-slot.empty { color:#475569; background:rgba(255,255,255,0.02); border-style:dashed; border-bottom-width:1px; }
+    .key-slot:hover { border-color:rgba(56, 189, 248, 0.6); background:rgba(56, 189, 248, 0.12); color:#fff; }
+    .key-slot.listening { border-color:#38bdf8; background:rgba(56, 189, 248, 0.24); color:#fde047; box-shadow:0 0 12px rgba(56, 189, 248, 0.35); border-style:solid; }
+    /* Hero Stat Bars Card directly beneath the live character */
+    #hero-fighter-stats {
+        position:absolute; left:41%; top:84.5%; transform:translate(-50%, -50%);
+        z-index:24; width:290px; pointer-events:none;
+        padding:10px 14px; border-radius:11px;
+        background:rgba(10, 14, 24, 0.78);
+        border:1px solid rgba(255, 255, 255, 0.12);
+        box-shadow:0 10px 28px rgba(0, 0, 0, 0.48);
+        opacity:0; transition:opacity 0.22s ease;
+    }
+    #lobby.hero-focus #hero-fighter-stats { opacity:1; }
     .dock-bot-col {
         display:flex; flex-direction:column; align-items:center; justify-content:center;
         gap:6px; padding:10px 14px; flex-shrink:0;
@@ -831,58 +881,35 @@
         background:rgba(99,102,241,0.32); border-color:#818cf8; color:#fff; transform:translateY(-1px);
     }
 
-    #settings-panel {
-        position:absolute; top:50px; left:0;
-        width:256px;
-        background:rgba(17,18,22,0.96); border:1px solid var(--border2);
-        border-radius:12px;
-        overflow:hidden;
-        max-height:0; opacity:0; visibility:hidden;
-        transition:max-height 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
-        transform:translateY(-8px);
-        pointer-events:none;
-    }
-    #settings-wrapper::after {
-        content:''; position:absolute; top:42px; left:0; width:46px; height:10px;
-        pointer-events:none;
-    }
-    #settings-wrapper:hover::after,
-    #settings-wrapper.v-hover::after,
-    #settings-wrapper.pinned::after { pointer-events:auto; }
-    #settings-wrapper:hover #settings-panel,
-    #settings-wrapper.v-hover #settings-panel,
-    #settings-wrapper.pinned #settings-panel {
-        max-height:520px; opacity:1; visibility:visible; transform:translateY(0);
-        pointer-events:auto;
-    }
     button.v-hover { filter:brightness(1.22); }
-    #settings-panel-inner { padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
-
-    .settings-section-title {
-        font-family:'Orbitron',sans-serif; font-size:8px; font-weight:800;
-        color:var(--dim); letter-spacing:2px; text-transform:uppercase;
-        margin:0 0 4px;
+    input[type="range"], input[type="range"]::-webkit-slider-thumb, input[type="range"]::-moz-range-thumb { cursor:pointer !important; }
+    #ingame-settings-overlay {
+        position:fixed; inset:0; z-index:10050;
+        pointer-events:none;
     }
-
-    .vol-row { display:flex; align-items:center; gap:8px; width:100%; }
-    .vol-label { font-family:'Orbitron',sans-serif; font-size:9px; font-weight:800; color:var(--muted); width:58px; flex-shrink:0; }
-    .vol-pct { font-family:'Orbitron',sans-serif; font-size:10px; font-weight:700; color:var(--text); width:36px; flex-shrink:0; text-align:right; }
-    #settings-panel input[type=range] { flex:1; min-width:0; width:100%; height:4px; accent-color:var(--primary); cursor:pointer; -webkit-appearance:none; appearance:none; background:rgba(255,255,255,0.12); border-radius:2px; outline:none; }
-    #settings-panel input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--primary); cursor:pointer; box-shadow:0 0 6px rgba(88,101,242,0.5); }
-    #settings-panel select { width:100%; border:1px solid var(--border2); border-radius:6px; background:#1f2024; color:var(--text); padding:7px 8px; font:700 10px 'Orbitron',sans-serif; cursor:pointer; outline:none; transition:border-color 0.2s; }
-    #settings-panel select:hover, #settings-panel select:focus { border-color:var(--primary); }
-    #settings-panel select option { background:#1f2024; color:var(--text); }
-
-    .settings-divider { height:1px; background:rgba(255,255,255,0.06); margin:4px 0; }
-
-    #crosshair-open-btn {
-        display:flex; align-items:center; gap:8px;
-        width:100%; padding:8px 10px; border-radius:7px;
-        background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07);
-        color:var(--muted); font-family:'Orbitron',sans-serif; font-size:9px; font-weight:700;
-        cursor:pointer; transition:0.2s; letter-spacing:0.5px;
+    #ingame-settings-overlay.open { pointer-events:auto; }
+    #ingame-settings-overlay .b-drawer-backdrop {
+        position:fixed; inset:0; z-index:1;
+        background:rgba(4, 7, 15, 0.35);
+        opacity:0; pointer-events:none; transition:opacity 0.22s ease;
     }
-    #crosshair-open-btn:hover, #crosshair-open-btn.v-hover { border-color:rgba(88,101,242,0.4); color:var(--text); background:rgba(88,101,242,0.08); }
+    #ingame-settings-overlay.open .b-drawer-backdrop { opacity:1; pointer-events:auto; }
+    #ingame-settings-overlay .b-drawer {
+        position:fixed; top:50%; right:28px; width:540px; max-width:calc(100vw - 24px); max-height:820px;
+        z-index:2; transform-origin:center right; visibility:hidden;
+        transform:translate(620px, -50%) scale(var(--ig-scale, 1)); opacity:0; pointer-events:none;
+        transition:transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, visibility 0.32s ease;
+    }
+    #ingame-settings-overlay.open .b-drawer {
+        visibility:visible; transform:translate(0, -50%) scale(var(--ig-scale, 1)); opacity:1; pointer-events:auto;
+    }
+    #ingame-class-row select {
+        flex:1; max-width:226px; margin-left:auto;
+        border:1px solid rgba(255,255,255,0.14); border-radius:8px;
+        background:#131826; color:#f1f5f9; padding:7px 10px;
+        font:800 10.5px 'Orbitron',sans-serif; letter-spacing:0.6px; cursor:pointer; outline:none;
+    }
+    #ingame-class-row select:hover, #ingame-class-row select:focus { border-color:#818cf8; }
     #crosshair-open-btn svg { flex-shrink:0; }
 
     #leave-btn {
@@ -897,7 +924,7 @@
     /* ═══ CROSSHAIR PANEL (modal overlay) ═══ */
     #crosshair-panel-overlay {
         position:fixed; inset:0; background:rgba(0,0,0,0.6);
-        backdrop-filter:blur(4px); z-index:10010;
+        backdrop-filter:blur(4px); z-index:10080;
         display:none; align-items:center; justify-content:center;
     }
     #crosshair-panel-overlay.active { display:flex; }
@@ -1126,75 +1153,6 @@
     .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .card-title { font-family: 'Orbitron', sans-serif; font-size: 11.5px; font-weight: 800; letter-spacing: 1.6px; color: #eef0f6; text-transform: uppercase; }
     .card-sub { font-size: 11px; color: #64748b; font-weight: 500; }
-
-    /* LEFT COLUMN: SINGLE-COLUMN HERO LIST */
-    .hero-list-card { display: flex; flex-direction: column; gap: 10px; }
-    .inline-cs-grid {
-        display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: space-between;
-    }
-    .inline-cs-grid .cs-card {
-        appearance: none; width: 100%; height: 42px;
-        display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
-        gap: 10px; padding: 0 12px; border-radius: 9px;
-        background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
-        color: #8b95a5; cursor: pointer; transition: 0.16s; font-family: 'Orbitron', sans-serif;
-        box-sizing: border-box;
-    }
-    .inline-cs-grid .cs-card:hover {
-        border-color: rgba(88,101,242,0.45); background: rgba(88,101,242,0.09); color: #e2e8f0;
-    }
-    .inline-cs-grid .cs-card:hover .cs-card-emoji { opacity: 0.85; filter: none; }
-    .inline-cs-grid .cs-card.active {
-        background: rgba(88,101,242,0.20); border-color: #5865F2; color: #fff;
-        box-shadow: 0 0 0 1px rgba(88,101,242,0.45), 0 4px 14px rgba(88,101,242,0.22);
-    }
-    .inline-cs-grid .cs-card-emoji {
-        font-size: 17px; line-height: 1; flex-shrink: 0;
-        opacity: 0.42; filter: grayscale(35%); transition: 0.16s;
-    }
-    .inline-cs-grid .cs-card.active .cs-card-emoji {
-        opacity: 1; filter: drop-shadow(0 0 8px rgba(88,101,242,0.75));
-    }
-    .inline-cs-grid .cs-card-name {
-        font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-align: left;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
-    /* CENTER COLUMN: VISUAL SHOWCASE & COSMETICS */
-    .showcase-card {
-        display: flex; flex-direction: column; gap: 11px; min-width: 0;
-    }
-    .char-stage {
-        position: relative; width: 100%; height: 310px; border-radius: 12px;
-        border: 1px solid rgba(255,255,255,0.08);
-        background:
-            radial-gradient(ellipse 36% 10% at 50% 88%, rgba(129,140,248,0.22) 0%, transparent 72%),
-            radial-gradient(circle at 50% 52%, rgba(99,102,241,0.22) 0%, rgba(88,101,242,0.08) 36%, rgba(11,13,20,0.0) 68%),
-            radial-gradient(ellipse 90% 90% at 50% 50%, rgba(15,18,29,0.55) 30%, rgba(6,8,14,0.96) 100%);
-        box-shadow: inset 0 0 56px rgba(0,0,0,0.65);
-        display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
-    }
-    .char-stage #previewCanvas { width: 100%; height: 100%; display: block; }
-
-    /* Fixed height so switching heroes NEVER shifts layout */
-    .inline-bio {
-        height: 76px; flex-shrink: 0; overflow: hidden; box-sizing: border-box;
-        padding: 9px 12px; border-radius: 9px;
-        background: rgba(9, 11, 17, 0.68); border: 1px solid rgba(255,255,255,0.065);
-        display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .inline-bio-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-    .inline-bio-name { font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 800; color: #fff; letter-spacing: 1px; flex-shrink: 0; }
-    .inline-bio-desc {
-        font-size: 11.5px; color: #64748b; line-height: 1.3;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .inline-bio-perk {
-        padding: 4px 9px; border-radius: 6px;
-        background: rgba(88,101,242,0.12); border: 1px solid rgba(88,101,242,0.28);
-        font-size: 11px; font-weight: 600; color: #a5b4fc;
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
 
     .inline-stats {
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
@@ -1498,13 +1456,6 @@
     #room-lobby-overlay .team-col.red { grid-area: red; }
     #room-lobby-overlay .lobby-center-panel { grid-area: center; }
     #room-lobby-overlay .team-col.blue { grid-area: blue; }
-    #room-lobby-overlay .lobby-modal.mode-coop .lobby-grid {
-        grid-template-columns: minmax(0, 1fr) 340px;
-        grid-template-areas: "part center";
-    }
-    #room-lobby-overlay .lobby-modal.mode-coop .team-col.red,
-    #room-lobby-overlay .lobby-modal.mode-coop .team-col.blue { display: none; }
-    #room-lobby-overlay .lobby-modal:not(.mode-coop) .team-col.participants { display: none; }
     #room-lobby-overlay .team-col {
         background: rgba(255,255,255,0.025);
         border: 1px solid rgba(255,255,255,0.08);
@@ -1998,10 +1949,6 @@
                 "red blue"
                 "center center";
         }
-        #room-lobby-overlay .lobby-modal.mode-coop .lobby-grid {
-            grid-template-columns: minmax(0, 1fr);
-            grid-template-areas: "part" "center";
-        }
         #room-lobby-overlay .center-preview-card { min-height: 170px; height: 170px; flex: none; }
     }
     #previewCanvas {
@@ -2013,15 +1960,17 @@
     }
     .b-left-rail {
         position: absolute; top: 0; left: 0; bottom: 0; width: 410px;
-        z-index: 10; padding: 175px 44px 44px;
+        z-index: 22; padding: 175px 44px 44px;
         display: flex; flex-direction: column; justify-content: center; gap: 36px;
         background: linear-gradient(90deg, rgba(6, 9, 16, 0) 0%, rgba(6, 9, 16, 0.56) 14%, rgba(6, 9, 16, 0.52) 66%, rgba(6, 9, 16, 0) 100%);
         transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
     }
-    #lobby.drawer-open .b-left-rail {
-        transform: translateX(-115%);
-        opacity: 0;
-        pointer-events: none;
+    @media (max-width: 900px) {
+        #lobby.drawer-open .b-left-rail {
+            transform: translateX(-115%);
+            opacity: 0;
+            pointer-events: none;
+        }
     }
     .b-brand {
         position: absolute; top: 38px; left: 42px; z-index: 25; pointer-events: none;
@@ -2101,9 +2050,19 @@
         color: #fde68a; margin: 0;
     }
     .b-drawer-panel {
-        display: flex; flex-direction: column; gap: 13px; overflow-y: auto; padding-right: 2px;
+        display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -15px; pointer-events: none;
+        transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, margin-top 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        overflow: hidden;
     }
-    .b-drawer-panel.hidden { display: none !important; }
+    .b-drawer-panel.open {
+        grid-template-rows: 1fr; opacity: 1; margin-top: 0; pointer-events: auto;
+    }
+    .b-drawer-panel-inner {
+        overflow: hidden; min-height: 0;
+        display: flex; flex-direction: column; gap: 13px;
+        scrollbar-width: none;
+    }
+    .b-drawer-panel-inner::-webkit-scrollbar { display: none; }
 
     .b-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .b-mode-card {
@@ -2158,7 +2117,11 @@
     .q-seg-group {
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%;
     }
-    .b-setting-row .q-seg-group { max-width: 226px; }
+    .q-seg-group.q-seg-2 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .b-setting-row .q-seg-group { max-width: 226px; margin-left: auto; }
+    .b-setting-row .q-seg-group.q-seg-2 { max-width: 148px; margin-left: auto; }
     .q-seg-btn {
         height: 32px; padding: 0 8px; border-radius: 8px;
         border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
@@ -2333,6 +2296,15 @@
 <div id="lobby">
     <div class="lobby-stage-16x9" id="lobby-stage">
     <canvas id="previewCanvas"></canvas>
+    <div id="hero-fighter-nav">
+        <button type="button" class="hero-nav-arrow" onclick="window.cycleLobbyFighter && window.cycleLobbyFighter(-1)" title="Previous Fighter">◀</button>
+        <button type="button" class="hero-nav-arrow" onclick="window.cycleLobbyFighter && window.cycleLobbyFighter(1)" title="Next Fighter">▶</button>
+    </div>
+    <div id="hero-fighter-stats" class="inline-stats">
+        <div class="inline-stat-row"><span class="inline-stat-label">HEALTH</span><div class="inline-stat-bar"><div class="inline-stat-fill hp" id="cs-hp" style="width:67%"></div></div></div>
+        <div class="inline-stat-row"><span class="inline-stat-label">SPEED</span><div class="inline-stat-bar"><div class="inline-stat-fill spd" id="cs-spd" style="width:62%"></div></div></div>
+        <div class="inline-stat-row"><span class="inline-stat-label">AGILITY</span><div class="inline-stat-bar"><div class="inline-stat-fill agi" id="cs-agi" style="width:62%"></div></div></div>
+    </div>
 
     <div class="b-brand">
         <div class="b-brand-row">
@@ -2354,10 +2326,6 @@
             <button type="button" class="b-nav-item" id="directTrainingBtn" onclick="startDirectTraining()">
                 <span>TRAINING</span>
                 <span class="b-nav-pill">SOLO</span>
-            </button>
-            <button type="button" class="b-nav-item" onclick="openLobbyDrawer('fighters')">
-                <span>FIGHTERS</span>
-                <span class="b-nav-pill" id="nav-fighter-pill">SURVIVOR</span>
             </button>
             <button type="button" class="b-nav-item" onclick="openLobbyDrawer('customize')">
                 <span>CUSTOMIZE</span>
@@ -2384,7 +2352,8 @@
         <div id="room-error" class="hidden"></div>
 
         <!-- DRAWER 1: PLAY (CREATE ROOM) -->
-        <div class="b-drawer-panel hidden" id="drawer-play">
+        <div class="b-drawer-panel" id="drawer-play">
+            <div class="b-drawer-panel-inner">
             <div>
                 <label class="field-label" for="playerNameInput">Your Name</label>
                 <input class="ss-input" id="playerNameInput" type="text" maxlength="16" autocomplete="off" placeholder="Enter your name">
@@ -2478,10 +2447,12 @@
 
             <button class="btn-primary-action" id="hostCreateBtn">CREATE &amp; PLAY</button>
             <div class="join-hint">Creates a 6-character room code to share with friends.</div>
+            </div>
         </div>
 
         <!-- DRAWER 2: JOIN WITH CODE -->
-        <div class="b-drawer-panel hidden" id="drawer-join">
+        <div class="b-drawer-panel" id="drawer-join">
+            <div class="b-drawer-panel-inner">
             <div>
                 <label class="field-label" for="joinNameInput">Your Name</label>
                 <input class="ss-input" id="joinNameInput" type="text" maxlength="16" autocomplete="off" placeholder="Enter your name">
@@ -2497,29 +2468,12 @@
             </div>
 
             <button class="btn-primary-action" id="joinByCodeBtn">JOIN MATCH</button>
-        </div>
-
-        <!-- DRAWER 3: FIGHTERS (10 CLASSES) -->
-        <div class="b-drawer-panel hidden" id="drawer-fighters">
-            <div class="inline-bio" id="cs-bio">
-                <div class="inline-bio-top">
-                    <span class="inline-bio-name" id="cs-bio-name">SURVIVOR</span>
-                    <span class="inline-bio-desc" id="cs-bio-desc">A balanced fighter with standard stats.</span>
-                </div>
-                <div class="inline-bio-perk" id="cs-bio-perk">⚡ Regenerates +4 HP/s after 4s out of combat.</div>
             </div>
-
-            <div class="inline-stats" id="cs-stats">
-                <div class="inline-stat-row"><span class="inline-stat-label">HEALTH</span><div class="inline-stat-bar"><div class="inline-stat-fill hp" id="cs-hp" style="width:70%"></div></div></div>
-                <div class="inline-stat-row"><span class="inline-stat-label">SPEED</span><div class="inline-stat-bar"><div class="inline-stat-fill spd" id="cs-spd" style="width:60%"></div></div></div>
-                <div class="inline-stat-row"><span class="inline-stat-label">AGILITY</span><div class="inline-stat-bar"><div class="inline-stat-fill agi" id="cs-agi" style="width:60%"></div></div></div>
-            </div>
-
-            <div class="inline-cs-grid" id="cs-grid"></div>
         </div>
 
         <!-- DRAWER 4: CUSTOMIZE (HATS & AURAS ONLY) -->
-        <div class="b-drawer-panel hidden" id="drawer-customize">
+        <div class="b-drawer-panel" id="drawer-customize">
+            <div class="b-drawer-panel-inner">
             <div class="armory-tabs">
                 <button class="armory-tab active" data-armory-tab="hats">HATS</button>
                 <button class="armory-tab" data-armory-tab="auras">AURAS</button>
@@ -2532,75 +2486,134 @@
                     <div class="item-list" id="aura-list"></div>
                 </div>
             </div>
+            </div>
         </div>
 
         <!-- DRAWER 4.5: MAP EDITOR / MY MAPS -->
-        <div class="b-drawer-panel hidden" id="drawer-maps">
+        <div class="b-drawer-panel" id="drawer-maps">
+            <div class="b-drawer-panel-inner">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                 <button type="button" class="ed-btn primary" style="flex:1;justify-content:center;height:36px;" onclick="openMapEditor(null, false)">+ NEW MAP</button>
                 <button type="button" class="ed-btn" style="height:36px;" onclick="openImportMapModal()">IMPORT CODE / LINK</button>
             </div>
             <div class="mm-list" id="myMapsList"></div>
+            </div>
         </div>
 
         <!-- DRAWER 5: SETTINGS & CONTROLS -->
-        <div class="b-drawer-panel hidden" id="drawer-settings">
-            <div class="b-setting-row">
-                <label for="lobbySfxSlider">SFX VOLUME</label>
-                <input type="range" id="lobbySfxSlider" min="0" max="1" step="0.05" value="0.3">
-                <span class="b-setting-val" id="lobbySfxPct">30%</span>
-            </div>
-            <div class="b-setting-row">
-                <label for="lobbyAmbSlider">AMBIENT</label>
-                <input type="range" id="lobbyAmbSlider" min="0" max="1" step="0.05" value="0.1">
-                <span class="b-setting-val" id="lobbyAmbPct">10%</span>
-            </div>
-            <div class="b-setting-row">
-                <label for="lobbyAnnouncerSlider">ANNOUNCER</label>
-                <input type="range" id="lobbyAnnouncerSlider" min="0" max="1" step="0.05" value="0.3">
-                <span class="b-setting-val" id="lobbyAnnouncerPct">30%</span>
-            </div>
-            <div class="b-setting-row">
-                <label>QUALITY</label>
-                <div class="q-seg-group" id="lobbyQualitySeg">
-                    <button type="button" class="q-seg-btn" data-q="low" onclick="window.setGameQuality && window.setGameQuality('low')">LOW</button>
-                    <button type="button" class="q-seg-btn" data-q="medium" onclick="window.setGameQuality && window.setGameQuality('medium')">MED</button>
-                    <button type="button" class="q-seg-btn" data-q="high" onclick="window.setGameQuality && window.setGameQuality('high')">HIGH</button>
-                </div>
-            </div>
-            <div class="b-setting-row">
-                <label>FPS LIMIT</label>
-                <div class="q-seg-group" id="lobbyFpsSeg">
-                    <button type="button" class="q-seg-btn fps-seg-btn" data-fps="30" onclick="window.setFpsLimit && window.setFpsLimit(30)">30</button>
-                    <button type="button" class="q-seg-btn fps-seg-btn" data-fps="60" onclick="window.setFpsLimit && window.setFpsLimit(60)">60</button>
-                    <button type="button" class="q-seg-btn fps-seg-btn active" data-fps="0" onclick="window.setFpsLimit && window.setFpsLimit(0)">AUTO</button>
-                </div>
-            </div>
-            <div class="b-setting-row">
-                <label>EFFECTS</label>
-                <div class="q-seg-group" id="lobbyFxSeg">
-                    <button type="button" class="q-seg-btn fx-seg-btn" data-fx="clean" onclick="window.setEffectsLevel && window.setEffectsLevel('clean')">CLEAN</button>
-                    <button type="button" class="q-seg-btn fx-seg-btn" data-fx="reduced" onclick="window.setEffectsLevel && window.setEffectsLevel('reduced')">REDUCED</button>
-                    <button type="button" class="q-seg-btn fx-seg-btn active" data-fx="full" onclick="window.setEffectsLevel && window.setEffectsLevel('full')">FULL</button>
-                </div>
-            </div>
-            <div class="b-setting-row">
-                <label>CROSSHAIR</label>
-                <button type="button" class="b-back-btn" id="lobbyCrosshairBtn" onclick="document.getElementById('crosshair-open-btn')?.click()">⊕ CUSTOMIZE ▸</button>
+        <div class="b-drawer-panel" id="drawer-settings">
+            <div class="b-drawer-panel-inner">
+            <div class="armory-tabs" id="settingsTabs">
+                <button type="button" class="armory-tab active" data-stab="audio" onclick="window.setSettingsTab && window.setSettingsTab('audio')">AUDIO</button>
+                <button type="button" class="armory-tab" data-stab="video" onclick="window.setSettingsTab && window.setSettingsTab('video')">VIDEO</button>
+                <button type="button" class="armory-tab" data-stab="controls" onclick="window.setSettingsTab && window.setSettingsTab('controls')">CONTROLS</button>
             </div>
 
-            <div style="margin-top:6px;">
-                <label class="field-label" style="margin-bottom:8px;display:block;">CONTROLS</label>
-                <div class="controls-grid">
-                    <div class="ctrl-chip"><span>Move</span><span class="key">A / D</span></div>
-                    <div class="ctrl-chip"><span>Jump</span><span class="key">W / SPACE</span></div>
-                    <div class="ctrl-chip"><span>Crouch</span><span class="key">S / CTRL</span></div>
-                    <div class="ctrl-chip"><span>Dash</span><span class="key">SHIFT</span></div>
-                    <div class="ctrl-chip"><span>Attack</span><span class="key">L CLICK</span></div>
-                    <div class="ctrl-chip"><span>Throw / Heavy</span><span class="key">Q / R CLICK</span></div>
-                    <div class="ctrl-chip"><span>Emote</span><span class="key">E</span></div>
-                    <div class="ctrl-chip ctrl-chip-fs"><span>Fullscreen</span><span class="key">F</span></div>
+            <div class="settings-tab-pane open" data-spane="audio">
+                <div class="settings-tab-pane-inner">
+                    <div class="b-setting-row">
+                        <label for="lobbyMasterSlider">MASTER</label>
+                        <input type="range" id="lobbyMasterSlider" min="0" max="1" step="0.05" value="1">
+                        <span class="b-setting-val" id="lobbyMasterPct">100%</span>
+                    </div>
+                    <div class="b-setting-row">
+                        <label for="lobbySfxSlider">SFX VOLUME</label>
+                        <input type="range" id="lobbySfxSlider" min="0" max="1" step="0.05" value="0.3">
+                        <span class="b-setting-val" id="lobbySfxPct">30%</span>
+                    </div>
+                    <div class="b-setting-row">
+                        <label for="lobbyAmbSlider">AMBIENT</label>
+                        <input type="range" id="lobbyAmbSlider" min="0" max="1" step="0.05" value="0.1">
+                        <span class="b-setting-val" id="lobbyAmbPct">10%</span>
+                    </div>
+                    <div class="b-setting-row">
+                        <label for="lobbyAnnouncerSlider">ANNOUNCER</label>
+                        <input type="range" id="lobbyAnnouncerSlider" min="0" max="1" step="0.05" value="0.05">
+                        <span class="b-setting-val" id="lobbyAnnouncerPct">5%</span>
+                    </div>
                 </div>
+            </div>
+
+            <div class="settings-tab-pane" data-spane="video">
+                <div class="settings-tab-pane-inner">
+                    <div class="b-setting-row">
+                        <label>RESOLUTION</label>
+                        <div class="q-seg-group" id="lobbyQualitySeg">
+                            <button type="button" class="q-seg-btn" data-q="low" onclick="window.setGameQuality && window.setGameQuality('low')">70%</button>
+                            <button type="button" class="q-seg-btn" data-q="medium" onclick="window.setGameQuality && window.setGameQuality('medium')">85%</button>
+                            <button type="button" class="q-seg-btn" data-q="high" onclick="window.setGameQuality && window.setGameQuality('high')">100%</button>
+                        </div>
+                    </div>
+                    <div class="b-setting-row">
+                        <label>FPS LIMIT</label>
+                        <div class="q-seg-group" id="lobbyFpsSeg">
+                            <button type="button" class="q-seg-btn fps-seg-btn" data-fps="60" onclick="window.setFpsLimit && window.setFpsLimit(60)">60</button>
+                            <button type="button" class="q-seg-btn fps-seg-btn" data-fps="120" onclick="window.setFpsLimit && window.setFpsLimit(120)">120</button>
+                            <button type="button" class="q-seg-btn fps-seg-btn active" data-fps="0" onclick="window.setFpsLimit && window.setFpsLimit(0)">MAX</button>
+                        </div>
+                    </div>
+                    <div class="b-setting-row">
+                        <label>PARTICLES</label>
+                        <div class="q-seg-group" id="lobbyFxSeg">
+                            <button type="button" class="q-seg-btn fx-seg-btn" data-fx="clean" onclick="window.setEffectsLevel && window.setEffectsLevel('clean')">OFF</button>
+                            <button type="button" class="q-seg-btn fx-seg-btn" data-fx="reduced" onclick="window.setEffectsLevel && window.setEffectsLevel('reduced')">LOW</button>
+                            <button type="button" class="q-seg-btn fx-seg-btn active" data-fx="full" onclick="window.setEffectsLevel && window.setEffectsLevel('full')">FULL</button>
+                        </div>
+                    </div>
+                    <div class="b-setting-row">
+                        <label>PARALLAX BG</label>
+                        <div class="q-seg-group q-seg-2" id="lobbyParallaxSeg">
+                            <button type="button" class="q-seg-btn pbg-seg-btn" data-pbg="off" onclick="window.setParallaxBg && window.setParallaxBg(false)">OFF</button>
+                            <button type="button" class="q-seg-btn pbg-seg-btn active" data-pbg="on" onclick="window.setParallaxBg && window.setParallaxBg(true)">ON</button>
+                        </div>
+                    </div>
+                    <div class="b-setting-row">
+                        <label>AURAS</label>
+                        <div class="q-seg-group q-seg-2" id="lobbyAuraSeg">
+                            <button type="button" class="q-seg-btn aura-seg-btn" data-show-aura="off" onclick="window.setShowAuras && window.setShowAuras(false)">OFF</button>
+                            <button type="button" class="q-seg-btn aura-seg-btn active" data-show-aura="on" onclick="window.setShowAuras && window.setShowAuras(true)">ON</button>
+                        </div>
+                    </div>
+                    <div class="b-setting-row">
+                        <label>DEATH DEBRIS</label>
+                        <div class="q-seg-group q-seg-2" id="lobbyDebrisSeg">
+                            <button type="button" class="q-seg-btn debris-seg-btn" data-debris="off" onclick="window.setShowDebris && window.setShowDebris(false)">OFF</button>
+                            <button type="button" class="q-seg-btn debris-seg-btn active" data-debris="on" onclick="window.setShowDebris && window.setShowDebris(true)">ON</button>
+                        </div>
+                    </div>
+                    <div class="b-setting-row">
+                        <label>CROSSHAIR</label>
+                        <button type="button" class="b-back-btn" id="lobbyCrosshairBtn" onclick="window.openCrosshairModal && window.openCrosshairModal()">⊕ CUSTOMIZE ▸</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-tab-pane" data-spane="controls">
+                <div class="settings-tab-pane-inner">
+                    <div class="b-setting-row">
+                        <label>CURSOR LOCK</label>
+                        <div class="q-seg-group q-seg-2" id="lobbyCursorLockSeg">
+                            <button type="button" class="q-seg-btn cl-seg-btn" data-cl="off" onclick="window.setCursorLock && window.setCursorLock(false)">OFF</button>
+                            <button type="button" class="q-seg-btn cl-seg-btn" data-cl="on" onclick="window.setCursorLock && window.setCursorLock(true)">ON</button>
+                        </div>
+                    </div>
+                    <div class="rebind-list" id="rebindGrid">
+                        <div class="rebind-row"><span class="rebind-label">Move Left</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="left" data-slot="0">A</button><button type="button" class="key-slot" data-bind="left" data-slot="1">LEFT</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Move Right</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="right" data-slot="0">D</button><button type="button" class="key-slot" data-bind="right" data-slot="1">RIGHT</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Jump</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="jump" data-slot="0">W</button><button type="button" class="key-slot" data-bind="jump" data-slot="1">SPACE</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Crouch</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="crouch" data-slot="0">S</button><button type="button" class="key-slot" data-bind="crouch" data-slot="1">CTRL</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Dash</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="dash" data-slot="0">SHIFT</button><button type="button" class="key-slot empty" data-bind="dash" data-slot="1">—</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Attack</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="attack" data-slot="0">L CLICK</button><button type="button" class="key-slot empty" data-bind="attack" data-slot="1">—</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Throw</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="throw" data-slot="0">R CLICK</button><button type="button" class="key-slot" data-bind="throw" data-slot="1">Q</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Emote</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="emote" data-slot="0">E</button><button type="button" class="key-slot empty" data-bind="emote" data-slot="1">—</button></div></div>
+                        <div class="rebind-row"><span class="rebind-label">Fullscreen</span><div class="rebind-slots"><button type="button" class="key-slot" data-bind="fullscreen" data-slot="0">F</button><button type="button" class="key-slot empty" data-bind="fullscreen" data-slot="1">—</button></div></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
+                        <span style="font-size:10.5px;color:#64748b;">Click a slot to bind · Del clears · Esc cancels</span>
+                        <button type="button" class="b-back-btn" id="resetKeybindsBtn" onclick="window.resetKeybinds && window.resetKeybinds()">RESET DEFAULTS</button>
+                    </div>
+                </div>
+            </div>
             </div>
         </div>
     </section>
@@ -2642,15 +2655,6 @@
                     </div>
                     <div class="team-players" id="lobby-red-players"></div>
                     <button class="join-team-btn red" onclick="joinTeam('red')">Join Red</button>
-                </div>
-
-                <!-- CO-OP PARTICIPANTS (only shown in mode-coop) -->
-                <div class="team-col participants" style="grid-area: part;">
-                    <div class="team-header participants">
-                        <span>PARTICIPANTS</span>
-                        <span id="lobby-participant-count">0</span>
-                    </div>
-                    <div class="team-players" id="lobby-participant-players"></div>
                 </div>
 
                 <!-- CENTER PANEL -->
@@ -2818,76 +2822,41 @@
         <button id="btnHostStart" style="background:var(--success);color:#fff;border:none;padding:10px 20px;border-radius:6px;cursor:pointer;font-weight:bold;">START GAME</button>
     </div>
 
-    <!-- ═══ HOVER SETTINGS WRAPPER ═══ -->
+    <!-- ═══ IN-GAME SETTINGS BUTTON (OPENS UNIFIED RIGHT DRAWER) ═══ -->
     <div id="settings-wrapper">
-        <div id="settings-toggle">
+        <div id="settings-toggle" onclick="window.toggleInGameSettings && window.toggleInGameSettings()">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3"/>
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
         </div>
-        <div id="settings-panel">
-            <div id="settings-panel-inner">
-                <div class="settings-section-title">SOUND</div>
-                <div class="vol-row">
-                    <span class="vol-label">SFX</span>
-                    <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.3">
-                    <span class="vol-pct" id="sfxPct">30%</span>
-                </div>
-                <div class="vol-row">
-                    <span class="vol-label">AMBIENT</span>
-                    <input type="range" id="ambientSlider" min="0" max="1" step="0.05" value="0.1">
-                    <span class="vol-pct" id="ambPct">10%</span>
-                </div>
-                <div class="vol-row">
-                    <span class="vol-label">ULTRA</span>
-                    <input type="range" id="announcerSlider" min="0" max="1" step="0.05" value="0.3">
-                    <span class="vol-pct" id="announcerPct">30%</span>
-                </div>
-                <div class="settings-divider"></div>
-                <div class="settings-section-title">QUALITY</div>
-                <div class="q-seg-group" id="inGameQualitySeg">
-                    <button type="button" class="q-seg-btn" data-q="low" onclick="window.setGameQuality && window.setGameQuality('low')">LOW</button>
-                    <button type="button" class="q-seg-btn" data-q="medium" onclick="window.setGameQuality && window.setGameQuality('medium')">MED</button>
-                    <button type="button" class="q-seg-btn" data-q="high" onclick="window.setGameQuality && window.setGameQuality('high')">HIGH</button>
-                </div>
-                <div class="settings-section-title" style="margin-top:8px;">FPS LIMIT</div>
-                <div class="q-seg-group" id="inGameFpsSeg">
-                    <button type="button" class="q-seg-btn fps-seg-btn" data-fps="30" onclick="window.setFpsLimit && window.setFpsLimit(30)">30</button>
-                    <button type="button" class="q-seg-btn fps-seg-btn" data-fps="60" onclick="window.setFpsLimit && window.setFpsLimit(60)">60</button>
-                    <button type="button" class="q-seg-btn fps-seg-btn active" data-fps="0" onclick="window.setFpsLimit && window.setFpsLimit(0)">AUTO</button>
-                </div>
-                <div class="settings-section-title" style="margin-top:8px;">EFFECTS</div>
-                <div class="q-seg-group" id="inGameFxSeg">
-                    <button type="button" class="q-seg-btn fx-seg-btn" data-fx="clean" onclick="window.setEffectsLevel && window.setEffectsLevel('clean')">CLEAN</button>
-                    <button type="button" class="q-seg-btn fx-seg-btn" data-fx="reduced" onclick="window.setEffectsLevel && window.setEffectsLevel('reduced')">REDUCED</button>
-                    <button type="button" class="q-seg-btn fx-seg-btn active" data-fx="full" onclick="window.setEffectsLevel && window.setEffectsLevel('full')">FULL</button>
-                </div>
-                <div class="settings-divider"></div>
-                <div class="settings-section-title">HERO / CLASS</div>
-                <div class="vol-row" style="gap:6px;">
-                    <select id="inGameClassSelect">
-                        <option value="none">SURVIVOR</option>
-                        <option value="tank">TANK</option>
-                        <option value="assassin">ASSASSIN</option>
-                        <option value="acrobat">ACROBAT</option>
-                        <option value="scavenger">SCAVENGER</option>
-                        <option value="sprinter">SPRINTER</option>
-                        <option value="vampire">VAMPIRE</option>
-                        <option value="martial_artist">MARTIAL ARTIST</option>
-                        <option value="demolition">DEMOLITION EXPERT</option>
-                        <option value="ninja">NINJA</option>
-                    </select>
-                </div>
-                <div class="settings-divider"></div>
-                <button id="crosshair-open-btn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-                        <circle cx="12" cy="12" r="2"/><line x1="12" y1="2" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="22"/><line x1="2" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="22" y2="12"/>
-                    </svg>
-                    CROSSHAIR
-                </button>
+    </div>
+
+    <!-- ═══ UNIFIED IN-GAME SETTINGS DRAWER (RIGHT SLIDE-OVER) ═══ -->
+    <div id="ingame-settings-overlay">
+        <div class="b-drawer-backdrop" onclick="window.closeInGameSettings && window.closeInGameSettings()"></div>
+        <section class="b-drawer" id="ingame-settings-drawer" aria-label="Settings">
+            <div class="b-drawer-head">
+                <button type="button" class="b-back-btn" onclick="window.closeInGameSettings && window.closeInGameSettings()">← CLOSE</button>
+                <h2 class="b-drawer-title">SETTINGS &amp; CONTROLS</h2>
             </div>
-        </div>
+            <div id="ingame-settings-slot"></div>
+            <div class="b-setting-row" id="ingame-class-row">
+                <label for="inGameClassSelect">HERO / CLASS</label>
+                <select id="inGameClassSelect">
+                    <option value="none">SURVIVOR</option>
+                    <option value="tank">TANK</option>
+                    <option value="assassin">ASSASSIN</option>
+                    <option value="acrobat">ACROBAT</option>
+                    <option value="scavenger">SCAVENGER</option>
+                    <option value="sprinter">SPRINTER</option>
+                    <option value="vampire">VAMPIRE</option>
+                    <option value="martial_artist">MARTIAL ARTIST</option>
+                    <option value="demolition">DEMOLITION EXPERT</option>
+                    <option value="ninja">NINJA</option>
+                </select>
+            </div>
+        </section>
     </div>
 
     <!-- Scoreboard -->
@@ -3054,14 +3023,18 @@
         </div>
     </div>
     <div id="hud-controls-card" class="hidden" aria-hidden="true">
-        <div class="hud-ctrl-item"><span>Move</span><span class="hud-ctrl-key">A / D</span></div>
-        <div class="hud-ctrl-item"><span>Attack</span><span class="hud-ctrl-key">L CLICK</span></div>
-        <div class="hud-ctrl-item"><span>Jump</span><span class="hud-ctrl-key">W / SPACE</span></div>
-        <div class="hud-ctrl-item"><span>Throw / Heavy</span><span class="hud-ctrl-key">Q / R CLICK</span></div>
-        <div class="hud-ctrl-item"><span>Crouch</span><span class="hud-ctrl-key">S / CTRL</span></div>
-        <div class="hud-ctrl-item"><span>Emote</span><span class="hud-ctrl-key">E</span></div>
-        <div class="hud-ctrl-item"><span>Dash</span><span class="hud-ctrl-key">SHIFT</span></div>
-        <div class="hud-ctrl-item"><span>Fullscreen</span><span class="hud-ctrl-key">F</span></div>
+        <div class="hud-ctrl-item"><span>Move</span><span class="hud-ctrl-key" data-hud-bind="move">A / D</span></div>
+        <div class="hud-ctrl-item"><span>Attack</span><span class="hud-ctrl-key" data-hud-bind="attack">L CLICK</span></div>
+        <div class="hud-ctrl-item"><span>Jump</span><span class="hud-ctrl-key" data-hud-bind="jump">W</span></div>
+        <div class="hud-ctrl-item"><span>Throw</span><span class="hud-ctrl-key" data-hud-bind="throw">R CLICK</span></div>
+        <div class="hud-ctrl-item"><span>Crouch</span><span class="hud-ctrl-key" data-hud-bind="crouch">S</span></div>
+        <div class="hud-ctrl-item"><span>Emote</span><span class="hud-ctrl-key" data-hud-bind="emote">E</span></div>
+        <div class="hud-ctrl-item"><span>Dash</span><span class="hud-ctrl-key" data-hud-bind="dash">SHIFT</span></div>
+        <div class="hud-ctrl-item"><span>Fullscreen</span><span class="hud-ctrl-key" data-hud-bind="fullscreen">F</span></div>
+    </div>
+    <div id="hud-perf-stats" class="hidden" aria-hidden="true">
+        <span id="hud-ping-val">PING: 0 ms</span>
+        <span id="hud-fps-val">FPS: 60</span>
     </div>
     <div id="visual-fx-overlay"></div>
     <canvas id="bgCanvas"></canvas>
@@ -3099,7 +3072,6 @@
 <!-- " "  SCRIPTS " "  -->
 <script type="module" src="./src/main.js"></script>
 <script defer src="js/cosmetics.js"></script>
-<script defer src="js/mobile_controller.js"></script>
 <script defer src="js/renderer/shared.js"></script>
 <script defer src="js/renderer/weapons.js"></script>
 <script defer src="js/renderer/background.js"></script>
@@ -3326,33 +3298,7 @@
         </div>
     </div>
 
-    <div id="rotate-overlay">
-        <div class="rotate-box">
-            <div class="phone-icon"><svg viewBox="0 0 24 24" width="64" height="64" stroke="currentColor" stroke-width="2" fill="none"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></div>
-            <h2>PLEASE ROTATE YOUR DEVICE</h2>
-            <p>Switch to landscape mode for the best gameplay experience.</p>
-        </div>
-    </div>
     <style>
-        #rotate-overlay {
-            position: fixed; inset: 0; background: rgba(15, 17, 19, 0.95);
-            z-index: 999999; display: none; align-items: center; justify-content: center;
-            backdrop-filter: blur(10px); color: white; text-align: center; font-family: 'Orbitron', sans-serif;
-        }
-        .rotate-box { padding: 40px; }
-        .phone-icon { font-size: 64px; margin-bottom: 20px; animation: rotatePhone 2s ease-in-out infinite; }
-        @keyframes rotatePhone {
-            0% { transform: rotate(0deg); }
-            50% { transform: rotate(90deg); }
-            100% { transform: rotate(0deg); }
-        }
-        #rotate-overlay h2 { color: var(--primary); font-size: 18px; letter-spacing: 2px; }
-        #rotate-overlay p { color: var(--text-muted); font-size: 13px; margin-top: 10px; }
-        
-        /* Dikey moddayken ve oyun içindeyken göster */
-        @media (orientation: portrait) {
-            body.in-game #rotate-overlay { display: flex !important; }
-        }
         #ss-update-banner {
             position: fixed;
             top: 16px;

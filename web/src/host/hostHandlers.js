@@ -330,7 +330,6 @@ export function registerHostHandlers(io, onLobbyMetaChange) {
             dash: !!(b & 64),
             revive: !!(b & 128),
             quickRevive: !!(b & 256),
-            isMobile: !!(b & 512),
             iceOrient: b & 1024 ? (b & 2048 ? "h" : "v") : null,
             mousePos: { x: input[1] || 0, y: input[2] || 0 }
           };

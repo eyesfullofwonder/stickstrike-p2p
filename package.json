@@ -1,6 +1,6 @@
 {
   "name": "stickstrike-p2p",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "type": "module",
   "description": "Stick Strike — Sunucusuz WebRTC P2P (Oda Kodu) + itch.io HTML5",

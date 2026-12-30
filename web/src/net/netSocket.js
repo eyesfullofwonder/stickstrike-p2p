@@ -43,7 +43,7 @@ export class NetSocket {
       }
     }, 0);
     if (typeof window !== "undefined") {
-      window.addEventListener("beforeunload", () => this.leaveSession());
+      window.addEventListener("pagehide", () => this.leaveSession());
       setTimeout(() => this._prewarmWorker(), 150);
     }
   }

@@ -15,16 +15,16 @@ const PERK_DESC = {
   ninja: "Faster movement, higher jumps, and 2x Ninja Star damage."
 };
 const CHARACTER_DATA = {
-  none: { name: "SURVIVOR", emoji: "\u{1F9D1}", hp: 67, spd: 62, agi: 62, bio: "Resilient all-rounder who recovers between fights.", perk: "Regenerates +4 HP/s after 4s out of combat." },
-  tank: { name: "TANK", emoji: "\u{1F6E1}\uFE0F", hp: 100, spd: 54, agi: 48, bio: "Heavy armored bruiser with massive health.", perk: "150 HP, heavier & slower." },
-  assassin: { name: "ASSASSIN", emoji: "\u{1F5E1}\uFE0F", hp: 60, spd: 82, agi: 78, bio: "Fast flanker with deadly backstab strikes.", perk: "High speed + 1.75x backstab damage." },
-  acrobat: { name: "ACROBAT", emoji: "\u{1F938}", hp: 53, spd: 74, agi: 100, bio: "Highly agile, capable of triple jumps.", perk: "Triple jump, shorter dash CD, 80 HP." },
-  scavenger: { name: "SCAVENGER", emoji: "\u{1F392}", hp: 67, spd: 68, agi: 60, bio: "Hunts weapons fast and carries extra ammo.", perk: "+50% ammo. +15% speed chasing nearby weapons." },
-  sprinter: { name: "SPRINTER", emoji: "\u{1F3C3}", hp: 60, spd: 96, agi: 82, bio: "Fastest runner on the arena.", perk: "+38% sprint speed & -15% dash cooldown." },
-  vampire: { name: "VAMPIRE", emoji: "\u{1F9DB}", hp: 67, spd: 64, agi: 66, bio: "Feeds on enemy blood orbs and eliminations.", perk: "Kills +15 HP. Foes drop +10 HP Orbs per 50 dmg." },
-  martial_artist: { name: "MARTIAL ARTIST", emoji: "\u{1F94B}", hp: 67, spd: 66, agi: 74, bio: "Rapid unarmed combos with heavy disarm.", perk: "27 dmg + 32% faster punches. Heavy disarms (5s CD)." },
-  demolition: { name: "DEMOLITION EXPERT", emoji: "\u{1F9E8}", hp: 70, spd: 58, agi: 55, bio: "Specializes in explosions and heavy ordnance.", perk: "+20% blast, self-immune, Rocket 5 / Bomb 2 ammo." },
-  ninja: { name: "NINJA", emoji: "\u{1F977}", hp: 57, spd: 88, agi: 90, bio: "Fast, stealthy, with lethal shurikens.", perk: "Fast & high jumps, Ninja Star 2x dmg & 5 ammo." }
+  none: { name: "SURVIVOR", emoji: "\u{1F9D1}", hp: 67, spd: 62, agi: 62, bio: "Balanced all-rounder who recovers between fights.", perk: "100 HP · Heals +4 HP/s after 4s out of combat." },
+  tank: { name: "TANK", emoji: "\u{1F6E1}\uFE0F", hp: 100, spd: 50, agi: 48, bio: "Armored frontline bruiser built to outlast duels.", perk: "150 HP · High durability, slower move & dash." },
+  assassin: { name: "ASSASSIN", emoji: "\u{1F5E1}\uFE0F", hp: 60, spd: 82, agi: 78, bio: "Lethal flanker that punishes exposed backs.", perk: "90 HP · Fast flanker · 1.75x damage from behind." },
+  acrobat: { name: "ACROBAT", emoji: "\u{1F938}", hp: 53, spd: 74, agi: 100, bio: "Aerial specialist with unmatched vertical control.", perk: "80 HP · Triple jump, higher leaps & fast dash." },
+  scavenger: { name: "SCAVENGER", emoji: "\u{1F392}", hp: 67, spd: 66, agi: 60, bio: "First to the loot with deeper magazines.", perk: "100 HP · +50% ammo & +15% speed chasing weapons." },
+  sprinter: { name: "SPRINTER", emoji: "\u{1F3C3}", hp: 60, spd: 100, agi: 82, bio: "Pure velocity to dodge, kite, and rush.", perk: "90 HP · +38% sprint speed & faster dash cooldown." },
+  vampire: { name: "VAMPIRE", emoji: "\u{1F9DB}", hp: 67, spd: 64, agi: 66, bio: "Sustains through combat by draining enemies.", perk: "100 HP · +15 HP on kill & heals from enemy blood." },
+  martial_artist: { name: "MARTIAL ARTIST", emoji: "\u{1F94B}", hp: 67, spd: 66, agi: 74, bio: "Deadly close-quarters brawler even unarmed.", perk: "100 HP · Faster, stronger fists · Heavy hit disarms." },
+  demolition: { name: "DEMOLITION EXPERT", emoji: "\u{1F9E8}", hp: 70, spd: 56, agi: 54, bio: "Blast specialist immune to own explosives.", perk: "105 HP · Self-blast immune, +20% radius, extra rockets/bombs." },
+  ninja: { name: "NINJA", emoji: "\u{1F977}", hp: 57, spd: 88, agi: 92, bio: "Swift shadow fighter with deadly shurikens.", perk: "85 HP · High speed & jump · Ninja Star 2x dmg & 5 ammo." }
 };
 let CHARACTER_PALETTES = {
   none: { skin: "#f5d2bc", skinShade: "#dfb197", shirt: "#2b3142", vest: "#2b3142", pants: "#232838", pantsBack: "#171b26", boot: "#202535", bootSole: PLAYER_BODY_COLOR, hair: "#252b3b", accent: PLAYER_BODY_COLOR, glove: "#1a1f2d" },

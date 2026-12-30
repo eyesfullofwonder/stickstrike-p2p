@@ -37,7 +37,32 @@ const Cosmetics = {
   // =====================================================================
   // HATS (13 total — anchored for Tactical Chibi head top at y = -26)
   // =====================================================================
+  _hatSpriteCache: new Map(),
+  _ANIMATED_HATS: new Set(["halo", "propeller", "rgb", "wizard", "crown", "demon"]),
   drawHat: function(ctx, hatType, color, facingLeft, time) {
+    if (!hatType || hatType === "none") return;
+    if (!this._ANIMATED_HATS.has(hatType) && typeof document !== "undefined") {
+      const key = `${hatType}|${color || "#ed4245"}|${facingLeft ? 1 : 0}`;
+      let spr = this._hatSpriteCache.get(key);
+      if (!spr) {
+        spr = document.createElement("canvas");
+        spr.width = 160;
+        spr.height = 160;
+        const sctx = spr.getContext("2d");
+        sctx.save();
+        sctx.scale(2, 2);
+        sctx.translate(40, 64);
+        this._drawHatRaw(sctx, hatType, color, facingLeft, 0);
+        sctx.restore();
+        if (this._hatSpriteCache.size > 160) this._hatSpriteCache.clear();
+        this._hatSpriteCache.set(key, spr);
+      }
+      ctx.drawImage(spr, -40, -64, 80, 80);
+      return;
+    }
+    this._drawHatRaw(ctx, hatType, color, facingLeft, time);
+  },
+  _drawHatRaw: function(ctx, hatType, color, facingLeft, time) {
     if (!hatType || hatType === "none") return;
     const ink = this._ink;
     const accent = color || "#ed4245";

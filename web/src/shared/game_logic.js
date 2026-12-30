@@ -1886,7 +1886,7 @@ function getWeaponPickupDelayMs(wType) {
     const centerY = (this.isJuggernaut ? this.y + 42 : this.y + 25) - (this.isCrouching ? 20 : 0);
     const mp = this.input && this.input.mousePos;
     let tx, ty;
-    if (mp && typeof mp.x === "number" && typeof mp.y === "number" && !this.input.isMobile) {
+    if (mp && typeof mp.x === "number" && typeof mp.y === "number") {
       tx = mp.x;
       ty = mp.y;
     } else {
@@ -2044,7 +2044,7 @@ function getWeaponPickupDelayMs(wType) {
       if (!room || !room.currentStage) return;
       const mp = this.input && this.input.mousePos;
       let tx, ty;
-      if (mp && typeof mp.x === "number" && typeof mp.y === "number" && !this.input.isMobile) {
+      if (mp && typeof mp.x === "number" && typeof mp.y === "number") {
         tx = mp.x;
         ty = mp.y;
       } else {
@@ -2308,7 +2308,7 @@ function getWeaponPickupDelayMs(wType) {
       let sfxType = this.weapon.type;
       if (sfxType === "grenade") sfxType = "grenade_throw";
       if (sfxType === "freeze") sfxType = "freezer_throw";
-      room.io.to(room.id).emit("sfx", { type: sfxType, x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
+      room.io.to(room.id).emit("sfx", { type: sfxType, x: Math.round(this.x || 0), y: Math.round(this.y || 0), lastShot: this.weapon.ammo <= 0 });
     }
     if (this.weapon.ammo <= 0) {
       this.weapon = null;
@@ -3464,6 +3464,31 @@ class WeaponPickup {
       }
     }
     if (this.useP2) {
+      if (platforms && platforms.length > 0 && this._p2body) {
+        const pw = this.w || 40;
+        const ph = this.h || 25;
+        const footY = this.y + ph;
+        for (const plat of platforms) {
+          if (!plat || plat._broken || plat._hidden) continue;
+          const hasMove = !!(plat.dx || plat.dy);
+          const hasBelt = plat.type === "conveyor" && !!plat.beltSpeed;
+          if (!hasMove && !hasBelt) continue;
+          if (this.x + pw > plat.x + 2 && this.x < plat.x + (plat.w || 80) - 2 && Math.abs(footY - plat.y) <= 12) {
+            if (hasMove) {
+              this.x += plat.dx || 0;
+              this.y += plat.dy || 0;
+              this._p2body.position[0] += plat.dx || 0;
+              this._p2body.position[1] += plat.dy || 0;
+            }
+            if (hasBelt) {
+              this.x += plat.beltSpeed;
+              this._p2body.position[0] += plat.beltSpeed;
+              this._p2body.velocity[0] = this._p2body.velocity[0] * 0.7 + plat.beltSpeed * 60 * 0.3;
+            }
+            break;
+          }
+        }
+      }
       const pIce = currentStage && currentStage._iceTerrain && currentStage._iceTerrain.hasIce ? currentStage._iceTerrain : null;
       if (pIce && this._p2body && pIce.overlapsRect(this.x + 2, this.y + this.h - 4, this.w - 4, 8)) {
         for (let lift = 1; lift <= 36; lift++) {
@@ -3519,6 +3544,15 @@ class WeaponPickup {
     const platformList = getActivePlatforms(platforms);
     for (const ent of platformList) {
       resolveCircleAABBCollision(this, ent, ent.type === "thin", prevY);
+      if (ent && (ent.dx || ent.dy || (ent.type === "conveyor" && ent.beltSpeed))) {
+        const pw = this.w || 40;
+        const ph = this.h || 25;
+        if (this.x + pw > ent.x + 2 && this.x < ent.x + (ent.w || 80) - 2 && Math.abs((this.y + ph) - ent.y) <= 10) {
+          if (ent.dx) this.x += ent.dx;
+          if (ent.dy) this.y += ent.dy;
+          if (ent.type === "conveyor" && ent.beltSpeed) this.x += ent.beltSpeed;
+        }
+      }
     }
     if (this.y > FLOOR_Y + 1500) {
       this.grace = -999;

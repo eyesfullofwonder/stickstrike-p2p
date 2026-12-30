@@ -505,17 +505,23 @@ let _bgLastCamX = -1e9;
 let _bgLastCamY = -1e9;
 
 function drawBackgroundFullScreen(ctx, theme, w, h, camX, camY, stageId) {
-  const cw = Math.max(1, Math.round(w));
-  const ch = Math.max(1, Math.round(h));
+  // Source art is native 480x270 pixel-art: render bgCanvas at native 480px width (CSS pixelated upscales on GPU for free)
+  const rawW = Math.max(1, Math.round(w));
+  const rawH = Math.max(1, Math.round(h));
+  const bgScale = rawW > 480 ? 480 / rawW : 1;
+  const cw = Math.max(1, Math.round(rawW * bgScale));
+  const ch = Math.max(1, Math.round(rawH * bgScale));
   const packKey = (stageId && BG_STAGE_OVERRIDES[stageId]) || (PROC_THEMES[theme] ? theme : "urban");
-  const enableMotion = typeof window !== "undefined" ? window.SS_QUALITY !== "low" : true;
+  const showParallax = typeof window !== "undefined" ? window.SS_PARALLAX_BG !== false : true;
+  const enableMotion = showParallax;
   const cxNum = typeof camX === "number" ? camX : 0;
   const cyNum = typeof camY === "number" ? camY : 0;
-  const key = `proc2_${packKey}_${cw}x${ch}`;
+  const key = `proc2_${packKey}_${showParallax ? "p1" : "p0"}_${cw}x${ch}`;
   const bgEl = window._bgDomCanvas || (window._bgDomCanvas = document.getElementById("bgCanvas"));
 
   if (bgEl) {
-    const camMoved = Math.abs(cxNum - _bgLastCamX) >= 0.25 || Math.abs(cyNum - _bgLastCamY) >= 0.25;
+    // Mid layer speed is 0.16 in 480px space (~6 world px per 1px shift), so only redraw when shift is >= 1 visible pixel
+    const camMoved = Math.abs(cxNum - _bgLastCamX) >= 6 || Math.abs(cyNum - _bgLastCamY) >= 12;
     if (window._bgCacheKey === key && bgEl.width === cw && bgEl.height === ch && (!enableMotion || !camMoved)) {
       return;
     }
@@ -526,7 +532,7 @@ function drawBackgroundFullScreen(ctx, theme, w, h, camX, camY, stageId) {
     window._bgCacheKey = key;
     _bgLastCamX = cxNum;
     _bgLastCamY = cyNum;
-    _renderProcToCtx(bgEl.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, enableMotion);
+    _renderProcToCtx(bgEl.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, enableMotion, showParallax);
     return;
   }
 
@@ -537,15 +543,27 @@ function drawBackgroundFullScreen(ctx, theme, w, h, camX, camY, stageId) {
     window._bgCacheKey = key;
     _bgLastCamX = cxNum;
     _bgLastCamY = cyNum;
-    _renderProcToCtx(window._bgCacheCanvas.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, enableMotion);
+    _renderProcToCtx(window._bgCacheCanvas.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, enableMotion, showParallax);
   }
   ctx.drawImage(window._bgCacheCanvas, 0, 0, cw, ch);
 }
 
-function _renderProcToCtx(bctx, packKey, cw, ch, camX, camY, enableMotion) {
+function _renderProcToCtx(bctx, packKey, cw, ch, camX, camY, enableMotion, showParallax = true) {
   const entry = _getProcTheme(packKey);
   const { th, layers } = entry;
   bctx.save();
+  if (!showParallax) {
+    const sky = th.sky || ["#141b2d", "#1e293b", "#2a3548"];
+    const grad = bctx.createLinearGradient(0, 0, 0, ch);
+    grad.addColorStop(0, sky[0]);
+    grad.addColorStop(0.55, sky[1]);
+    grad.addColorStop(1, sky[2]);
+    bctx.fillStyle = grad;
+    bctx.fillRect(0, 0, cw, ch);
+    bctx.drawImage(_getVignetteCanvas(cw, ch), 0, 0);
+    bctx.restore();
+    return;
+  }
   bctx.imageSmoothingEnabled = false;
   const scale = Math.max(cw / PW, ch / PH);
   const drawW = Math.ceil(PW * scale);

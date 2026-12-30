@@ -1,7 +1,3 @@
-(function() {
-  window.isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0;
-  if (window.isMobile) document.body.classList.add("mobile-device");
-})();
 function scaleLobby() {
   const stage = document.getElementById("lobby-stage");
   if (!stage) return;
@@ -81,6 +77,7 @@ document.addEventListener("click", (e) => {
   }
 });
 window.openLobbyDrawer = function(panel) {
+  if (typeof window.closeInGameSettings === "function") window.closeInGameSettings();
   const lobbyEl = document.getElementById("lobby");
   const titleEl = document.getElementById("b-drawer-title");
   if (!lobbyEl) return;
@@ -93,13 +90,13 @@ window.openLobbyDrawer = function(panel) {
     settings: "SETTINGS & CONTROLS"
   };
   document.querySelectorAll(".b-drawer-panel").forEach((p) => {
-    p.classList.toggle("hidden", p.id !== "drawer-" + panel);
+    p.classList.toggle("open", p.id === "drawer-" + panel);
   });
   if (titleEl) titleEl.textContent = titles[panel] || "MENU";
   lobbyEl.classList.add("drawer-open");
   window._lobbyDrawerOpen = true;
   window._lobbyDrawerPanel = panel;
-  lobbyEl.classList.toggle("hero-focus", panel === "fighters" || panel === "customize");
+  lobbyEl.classList.toggle("hero-focus", panel === "fighters" || panel === "customize" || panel === "play" || panel === "join");
   if (panel === "join") {
     const jn = document.getElementById("joinNameInput");
     const pn = document.getElementById("playerNameInput");
@@ -125,6 +122,14 @@ window.closeLobbyDrawer = function() {
 window.setPlayTab = function(target) {
   window.openLobbyDrawer(target === "join" ? "join" : "play");
 };
+window.setSettingsTab = function(tab) {
+  document.querySelectorAll("#settingsTabs .armory-tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.stab === tab);
+  });
+  document.querySelectorAll("#drawer-settings .settings-tab-pane").forEach((p) => {
+    p.classList.toggle("open", p.dataset.spane === tab);
+  });
+};
 document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Tab") {
@@ -134,7 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
     }
-    if (e.key === "Escape" && window._lobbyDrawerOpen) {
+    if (e.key === "Escape" && window._lobbyDrawerOpen && !window._isRebindingKey) {
       window.closeLobbyDrawer();
     }
     if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === "a") {
@@ -157,26 +162,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (window.Profile) window.Profile.setName(jn.value);
     });
   }
-  const syncSlider = (lobbyId, gameId, pctId) => {
-    const ls = document.getElementById(lobbyId);
-    const gs = document.getElementById(gameId);
-    const lp = document.getElementById(pctId);
-    if (!ls || !gs) return;
-    ls.value = gs.value;
-    if (lp) lp.textContent = Math.round(parseFloat(ls.value) * 100) + "%";
-    ls.addEventListener("input", () => {
-      gs.value = ls.value;
-      if (lp) lp.textContent = Math.round(parseFloat(ls.value) * 100) + "%";
-      gs.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    gs.addEventListener("input", () => {
-      ls.value = gs.value;
-      if (lp) lp.textContent = Math.round(parseFloat(gs.value) * 100) + "%";
-    });
-  };
-  syncSlider("lobbySfxSlider", "volumeSlider", "lobbySfxPct");
-  syncSlider("lobbyAmbSlider", "ambientSlider", "lobbyAmbPct");
-  syncSlider("lobbyAnnouncerSlider", "announcerSlider", "lobbyAnnouncerPct");
 });
 document.addEventListener("DOMContentLoaded", () => {
   if (typeof socket !== "undefined") {

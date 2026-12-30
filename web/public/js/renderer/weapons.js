@@ -126,7 +126,39 @@ function drawHarpoonHook(x, y) {
   wpLine([[15, -1.5], [20, 0]], "#ffffff", 1);
   ctx.restore();
 }
+const _wpSpriteCache = new Map();
+const _WP_STATIC_TYPES = new Set([
+  "ak47", "m4", "shotgun", "awp", "sks", "lever", "smg_m45", "smg_ppsh",
+  "pistol", "revolver", "silenced", "rocket", "laser", "sword", "javelin",
+  "knife", "grenade", "freeze", "ninjaStar", "portal_gun"
+]);
 function drawWeaponModel(type, opts) {
+  if (_WP_STATIC_TYPES.has(type) && typeof document !== "undefined") {
+    let spr = _wpSpriteCache.get(type);
+    if (!spr) {
+      spr = document.createElement("canvas");
+      spr.width = 240;
+      spr.height = 120;
+      const sctx = spr.getContext("2d");
+      sctx.save();
+      sctx.scale(2, 2);
+      sctx.translate(40, 30);
+      const savedCtx = ctx;
+      ctx = sctx;
+      try {
+        _drawWeaponModelRaw(type, null);
+      } finally {
+        ctx = savedCtx;
+      }
+      sctx.restore();
+      _wpSpriteCache.set(type, spr);
+    }
+    ctx.drawImage(spr, -40, -30, 120, 60);
+    return;
+  }
+  _drawWeaponModelRaw(type, opts);
+}
+function _drawWeaponModelRaw(type, opts) {
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.shadowBlur = 0;
