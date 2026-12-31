@@ -1904,34 +1904,6 @@ class GameRoom {
             if (this._mutatorTimer === 1) {
               this.io.to(this.id).emit("vfx", { type: "mutator_toast", text: "GRAB BLUE & ORANGE PORTAL DEVICES!", col: "#38bdf8" });
             }
-            const pb = this._portals && this._portals.blue;
-            const po = this._portals && this._portals.orange;
-            for (const f of this.fighters) {
-              if (f._portalCd > 0) f._portalCd--;
-              if (!pb || !po || f.isDead || f.isSpectator || f._portalCd > 0) continue;
-              const fcx = f.x + f.w / 2, fcy = f.y + f.h / 2;
-              if (Math.hypot(fcx - pb.x, fcy - pb.y) < 34) {
-                f.x = po.x - f.w / 2;
-                f.y = po.y - f.h / 2;
-                f._portalCd = 90;
-                f._forcePosSeq = (f._forcePosSeq || 0) + 1;
-                clearHarpoonTether(f);
-                for (const of2 of this.fighters) {
-                  if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
-                }
-                this.io.to(this.id).emit("sfx", { type: "portal_warp" });
-              } else if (Math.hypot(fcx - po.x, fcy - po.y) < 34) {
-                f.x = pb.x - f.w / 2;
-                f.y = pb.y - f.h / 2;
-                f._portalCd = 90;
-                f._forcePosSeq = (f._forcePosSeq || 0) + 1;
-                clearHarpoonTether(f);
-                for (const of2 of this.fighters) {
-                  if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
-                }
-                this.io.to(this.id).emit("sfx", { type: "portal_warp" });
-              }
-            }
           } else if (mut === "conveyor_factory") {
             if (this._mutatorTimer === 1) {
               this.io.to(this.id).emit("vfx", { type: "mutator_toast", text: "CONVEYOR FACTORY \u2014 BREAK CRATES FOR WEAPONS!", col: "#f59e0b" });
@@ -1947,6 +1919,37 @@ class GameRoom {
                 this._createP2BodyForBox(box);
               }
               this._conveyorSide++;
+            }
+          }
+        }
+        // Active portal pair teleportation works on ALL maps (training, warmup, custom maps, portal_lab)
+        if (this._portals && (this._portals.blue || this._portals.orange)) {
+          const pb = this._portals.blue;
+          const po = this._portals.orange;
+          for (const f of this.fighters) {
+            if (f._portalCd > 0) f._portalCd--;
+            if (!pb || !po || f.isDead || f.isSpectator || f._portalCd > 0) continue;
+            const fcx = f.x + f.w / 2, fcy = f.y + f.h / 2;
+            if (Math.hypot(fcx - pb.x, fcy - pb.y) < 34) {
+              f.x = po.x - f.w / 2;
+              f.y = po.y - f.h / 2;
+              f._portalCd = 90;
+              f._forcePosSeq = (f._forcePosSeq || 0) + 1;
+              clearHarpoonTether(f);
+              for (const of2 of this.fighters) {
+                if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
+              }
+              this.io.to(this.id).emit("sfx", { type: "portal_warp" });
+            } else if (Math.hypot(fcx - po.x, fcy - po.y) < 34) {
+              f.x = pb.x - f.w / 2;
+              f.y = pb.y - f.h / 2;
+              f._portalCd = 90;
+              f._forcePosSeq = (f._forcePosSeq || 0) + 1;
+              clearHarpoonTether(f);
+              for (const of2 of this.fighters) {
+                if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
+              }
+              this.io.to(this.id).emit("sfx", { type: "portal_warp" });
             }
           }
         }

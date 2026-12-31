@@ -108,10 +108,16 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
     if (isExtra) hasExtraLights = true;
   };
 
-  // Player personal glow
+  // Player personal glow (smooth crouch Y transition, zero lag when jumping/falling)
   const hasPlayer = !!(myPlayer && !myPlayer.isDead && !myPlayer.spec);
+  let playerLightY = 0;
   if (hasPlayer) {
-    addLight(myPlayer.x + 16, myPlayer.y + 25, 135, 0.88, false);
+    const targetCrouchOff = myPlayer.isCrouching ? 14 : 0;
+    if (typeof myPlayer._lightCrouchOff !== "number") myPlayer._lightCrouchOff = targetCrouchOff;
+    else myPlayer._lightCrouchOff += (targetCrouchOff - myPlayer._lightCrouchOff) * 0.22;
+    const baseStandY = myPlayer.isCrouching ? myPlayer.y - 20 : myPlayer.y;
+    playerLightY = baseStandY + 25 + myPlayer._lightCrouchOff;
+    addLight(myPlayer.x + 16, playerLightY, 135, 0.88, false);
   }
 
   // Fighters: glowing held staff crystals, charged warhammer, + directional firearm muzzle flashes
@@ -127,9 +133,15 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
       const cx = f.x + 16;
       const cy = f.y + 25;
 
-      // Held staff crystal glow (visible on enemies too unless phantom-invisible)
+      // Held staff crystal pinpoint glow right at the tip crystal (x≈69 along aim, tight 36px radius)
       if (_GLOWING_STAFFS.has(wType) && !f.phantom) {
-        addLight(cx + cosA * 36, cy + sinA * 36, 82, 0.72, true);
+        const sc = f.jg ? 1.5 : 1;
+        const sFacingLeft = Math.abs(ang) > Math.PI / 2;
+        const sCrouchT = typeof f._smoothCrouchT === "number" ? f._smoothCrouchT : (f.isCrouching ? 1 : 0);
+        const sWeaponY = (-2 + sCrouchT * 10) * sc * (sFacingLeft ? -1 : 1);
+        const sBaseX = (f.jg ? f.x + 24 : f.x + 12) - sinA * sWeaponY;
+        const sBaseY = ((f.jg ? f.y + 38 : f.y + 25) - (f.isCrouching ? (f.jg ? 28 : 20) : 0)) + cosA * sWeaponY;
+        addLight(sBaseX + cosA * (69 * sc), sBaseY + sinA * (69 * sc), 36 * sc, 0.68, true);
       }
 
       // Active laser charging & firing beam illumination along its entire on-screen path
@@ -140,7 +152,8 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
         const lSin = Math.sin(lAng);
         const lFacingLeft = Math.abs(lAng) > Math.PI / 2;
         const sc = f.jg ? 1.5 : 1;
-        const lWeaponY = (f.isCrouching ? 8 : -2) * sc * (lFacingLeft ? -1 : 1);
+        const lCrouchT = typeof f._smoothCrouchT === "number" ? f._smoothCrouchT : (f.isCrouching ? 1 : 0);
+        const lWeaponY = (-2 + lCrouchT * 10) * sc * (lFacingLeft ? -1 : 1);
         const lBaseX = (f.jg ? f.x + 24 : f.x + 12) - lSin * lWeaponY;
         const lBaseY = ((f.jg ? f.y + 38 : f.y + 25) - (f.isCrouching ? (f.jg ? 28 : 20) : 0)) + lCos * lWeaponY;
         const lx0 = lBaseX + lCos * (46 * sc);
@@ -260,7 +273,7 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
 
   // Multi-light path: add player inner core, compute tight union rect, composite only that rect at 1/6 res!
   if (hasPlayer) {
-    addLight(myPlayer.x + 16, myPlayer.y + 25, 72, 0.55, false);
+    addLight(myPlayer.x + 16, playerLightY, 72, 0.55, false);
   }
   let bx0 = cw, by0 = ch, bx1 = 0, by1 = 0;
   for (let i = 0; i < _lightsBuf.length; i += 4) {

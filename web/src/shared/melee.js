@@ -76,22 +76,38 @@ function fireSword(fighter, projectiles, room, now, Projectile) {
     return;
   }
   fighter.lastFireTime = now;
+  if (fighter._lastSwordMs && now - fighter._lastSwordMs < 950) {
+    fighter._swordCombo = fighter._swordCombo ? 0 : 1;
+  } else {
+    fighter._swordCombo = 0;
+  }
+  fighter._lastSwordMs = now;
+  const isSweep = fighter._swordCombo === 1;
   fighter.anim = "sword_swing";
-  fighter.animT = 14;
+  fighter.animT = 16;
   const centerX = fighter.isJuggernaut ? fighter.x + 24 : fighter.x + 16;
   const centerY = (fighter.isJuggernaut ? fighter.y + 42 : fighter.y + 25) - (fighter.isCrouching ? 20 : 0);
   const aim = fighter.angle || 0;
+  const facingLeft = Math.abs(aim) > Math.PI / 2;
+  const fSign = facingLeft ? -1 : 1;
   const sc = fighter.isJuggernaut ? 1.35 : 1;
   const sharedHits = [];
-  const arcOffsets = [-0.95, 0, 0.95];
+  // Hit 1 (Overhead Chop): high-to-front arc, high headshot chance, light knockback
+  // Hit 2 (Low Sweep): low-to-front arc, no headshot (doesn't reach head), light upward pop-up!
+  const arcOffsets = isSweep
+    ? [0.65 * fSign, 0.20 * fSign, -0.15 * fSign]
+    : [-1.05 * fSign, -0.35 * fSign, 0.35 * fSign];
+  const yBias = (isSweep ? 8 : -7) * sc;
+  const hitKb = isSweep ? 3.5 : 4.0;
+  const upLift = isSweep ? -5.2 : -1.0;
   for (let i = 0; i < arcOffsets.length; i++) {
     const a = aim + arcOffsets[i];
-    const dist = 32 * sc;
-    const bw = 52 * sc;
-    const bh = 40 * sc;
+    const dist = (isSweep ? 36 : 33) * sc;
+    const bw = (isSweep ? 54 : 50) * sc;
+    const bh = (isSweep ? 32 : 42) * sc;
     projectiles.push(new Projectile(fighter, {
       x: centerX + Math.cos(a) * dist - bw * 0.5,
-      y: centerY + Math.sin(a) * dist - bh * 0.5,
+      y: centerY + yBias + Math.sin(a) * dist - bh * 0.5,
       dx: Math.cos(a) * 2,
       dy: Math.sin(a) * 2,
       dmg: fighter.isJuggernaut ? w.dmg * 2 : w.dmg,
@@ -100,9 +116,12 @@ function fireSword(fighter, projectiles, room, now, Projectile) {
       w: bw,
       h: bh,
       life: 5,
-      angle: a,
+      angle: aim,
       grav: 0,
       isPunch: true,
+      noHeadshot: isSweep,
+      hitKb,
+      upLift,
       knockback: w.knockback,
       hitTargets: sharedHits
     }));
@@ -143,22 +162,33 @@ function fireJavelin(fighter, projectiles, room, now, Projectile) {
     if (fighter.weapon.ammo <= 0) fighter.weapon = null;
     if (room) room.io.to(room.id).emit("sfx", { type: "javelin_throw" });
   } else {
-    projectiles.push(new Projectile(fighter, {
-      x: centerX + Math.cos(fighter.angle) * 42 - w.range / 2,
-      y: centerY + Math.sin(fighter.angle) * 42 - 6,
-      // h/2 (h=12)
-      dx: Math.cos(fighter.angle) * 3,
-      dy: Math.sin(fighter.angle) * 3,
-      dmg: w.meleeDmg,
-      col: w.color,
-      type: "melee_javelin",
-      w: w.range,
-      h: 12,
-      life: 5,
-      angle: fighter.angle,
-      grav: 0,
-      isPunch: true
-    }));
+    const sc = fighter.isJuggernaut ? 1.35 : 1;
+    const hitY = fighter.y + (fighter.isCrouching ? 16 : 25);
+    const sharedHits = [];
+    const ca = Math.cos(fighter.angle);
+    const sa = Math.sin(fighter.angle);
+    const boxSize = Math.round(20 * sc);
+    // 3 aligned boxes along the spear shaft -> tip so horizontal, diagonal & up/down reach all match the 92-95px spear tip!
+    const dists = [34, 58, 80];
+    for (let i = 0; i < dists.length; i++) {
+      const d = dists[i] * sc;
+      projectiles.push(new Projectile(fighter, {
+        x: centerX + ca * d - boxSize * 0.5,
+        y: hitY + sa * d - boxSize * 0.5,
+        dx: ca * 2.5,
+        dy: sa * 2.5,
+        dmg: fighter.isJuggernaut ? w.meleeDmg * 2 : w.meleeDmg,
+        col: w.color,
+        type: "melee_javelin",
+        w: boxSize,
+        h: boxSize,
+        life: 5,
+        angle: fighter.angle,
+        grav: 0,
+        isPunch: true,
+        hitTargets: sharedHits
+      }));
+    }
     if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash" });
   }
 }

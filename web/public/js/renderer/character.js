@@ -58,107 +58,1297 @@ function _drawSpeedNeedle(ctx2, x1, y1, x2, y2, halfW) {
   ctx2.closePath();
   ctx2.fill();
 }
-function _renderCharacterHead(ctx2, f, now, opts) {
-  const { headW, headH, perk, outlineC, skinColor, skinShade, accent, drawColor, blink, faceShift, dead } = opts;
-  const headBaseColor = perk === "tank" ? "#4a5568" : perk === "ninja" ? "#161530" : perk === "assassin" ? "#1a1d2e" : skinColor;
-  ctx2.fillStyle = headBaseColor;
-  ctx2.strokeStyle = outlineC;
-  ctx2.lineWidth = 2.1;
-  _chibiRR(ctx2, -headW * 0.5, -headH * 0.5, headW, headH, 7.8);
-  ctx2.fill();
+const _SWORD_IDLE = { hx: 5, hy: 5, ba: -0.73, ox: -6, oy: 8, sx: 0, hd: 0, tp: 0, hp: 0, ff: 4, bf: -4, bl: 0 };
+// Goblin attack2 (Overhead Heavy Chop — ~0.49s): clear windup -> smooth sweeping chop -> follow-through -> return
+const _SWORD_CHOP_KEYS = [
+  { t: 0.00, hx: 5,   hy: 5,   ba: -0.73, ox: -6,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,    bf: -4,    bl: 0,   ease: "out" },
+  { t: 0.12, hx: 1,   hy: -9,  ba: -1.85, ox: -10, oy: 5,  sx: -1.8, hd: 1.4, tp: -0.10, hp: 0.05,  ff: 3,    bf: -6,    bl: 0.7, ease: "out" },
+  { t: 0.25, hx: 3,   hy: -19, ba: -2.85, ox: -14, oy: 4,  sx: -3.2, hd: 2.2, tp: -0.18, hp: 0.10,  ff: 5,    bf: -8,    bl: 1,   ease: "inOut" },
+  { t: 0.34, hx: 17,  hy: -3,  ba: -0.45, ox: 3,   oy: 9,  sx: 3.8,  hd: 3.6, tp: 0.16,  hp: -0.07, ff: 9,    bf: -10,   bl: 1,   ease: "linear" },
+  { t: 0.44, hx: 7,   hy: 13,  ba: 2.05,  ox: 10,  oy: 10, sx: 6.2,  hd: 4.2, tp: 0.26,  hp: -0.13, ff: 10,   bf: -10.5, bl: 1,   ease: "out" },
+  { t: 0.68, hx: -12, hy: 7,   ba: 2.75,  ox: 11,  oy: 10, sx: 5.0,  hd: 3.4, tp: 0.20,  hp: -0.09, ff: 9.2,  bf: -9.8,  bl: 1,   ease: "out" },
+  { t: 0.85, hx: -2,  hy: 8,   ba: 0.90,  ox: 1,   oy: 9,  sx: 2.0,  hd: 1.5, tp: 0.08,  hp: -0.04, ff: 6,    bf: -6.5,  bl: 0.5, ease: "inOut" },
+  { t: 1.00, hx: 5,   hy: 5,   ba: -0.73, ox: -6,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,    bf: -4,    bl: 0,   ease: "inOut" }
+];
+// Goblin attack1 (Low-Back Wide Sweep — ~0.49s): deep low-back coil -> smooth sweeping cut -> forward extension -> return
+const _SWORD_SWEEP_KEYS = [
+  { t: 0.00, hx: 5,   hy: 5,   ba: -0.73, ox: -6,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,    bf: -4,    bl: 0,   ease: "out" },
+  { t: 0.22, hx: -15, hy: 5,   ba: 3.05,  ox: 11,  oy: 3,  sx: -3.8, hd: 4.0, tp: -0.18, hp: 0.11,  ff: 6,    bf: -9,    bl: 1,   ease: "out" },
+  { t: 0.33, hx: 5,   hy: 12,  ba: 1.35,  ox: -4,  oy: 4,  sx: 2.8,  hd: 4.2, tp: 0.12,  hp: -0.05, ff: 9,    bf: -10.5, bl: 1,   ease: "linear" },
+  { t: 0.45, hx: 20,  hy: -1,  ba: 0.06,  ox: -15, oy: 2,  sx: 6.8,  hd: 3.6, tp: 0.24,  hp: -0.13, ff: 10,   bf: -11,   bl: 1,   ease: "out" },
+  { t: 0.70, hx: 15,  hy: 2,   ba: -0.18, ox: -13, oy: 4,  sx: 5.0,  hd: 3.0, tp: 0.16,  hp: -0.07, ff: 9,    bf: -9.5,  bl: 1,   ease: "out" },
+  { t: 1.00, hx: 5,   hy: 5,   ba: -0.73, ox: -6,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,    bf: -4,    bl: 0,   ease: "inOut" }
+];
+function _evalSwordKeyframes(keys, t) {
+  const ct = Math.max(0, Math.min(1, t));
+  let i = 0;
+  while (i < keys.length - 2 && ct > keys[i + 1].t) i++;
+  const a = keys[i], b = keys[i + 1];
+  const span = Math.max(0.0001, b.t - a.t);
+  let u = Math.max(0, Math.min(1, (ct - a.t) / span));
+  if (b.ease === "linear") { /* constant angular velocity during peak sweep */ }
+  else if (b.ease === "whip") u = 1 - Math.pow(1 - u, 3);
+  else if (b.ease === "out") u = 1 - Math.pow(1 - u, 2);
+  else u = u * u * (3 - 2 * u);
+  const lerp = (v0, v1) => v0 + (v1 - v0) * u;
+  return {
+    hx: lerp(a.hx, b.hx), hy: lerp(a.hy, b.hy), ba: lerp(a.ba, b.ba),
+    ox: lerp(a.ox, b.ox), oy: lerp(a.oy, b.oy),
+    shiftX: lerp(a.sx, b.sx), hipDrop: lerp(a.hd, b.hd),
+    torsoPitch: lerp(a.tp, b.tp), headPitch: lerp(a.hp, b.hp),
+    frontFootX: lerp(a.ff, b.ff), backFootX: lerp(a.bf, b.bf),
+    backHandX: lerp(a.ox, b.ox), backHandY: lerp(a.oy, b.oy),
+    blend: lerp(a.bl, b.bl)
+  };
+}
+function _drawGoblinSwordArm(ctx2, f, pState, swordPose, facingLeft, crouchT, aimPitch, drawColor, wepOpts, now, isSwinging, swProg) {
+  const perk = f.perk || "none";
+  const outlineC = "#0d0f17";
+  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor(perk, f.weapon) : "#1e293b";
+  const p = swordPose || _SWORD_IDLE;
+  const shX = -4.2;
+  const shY = -5.5 + crouchT * 9.5;
+  const ap = Math.max(-1.15, Math.min(1.15, aimPitch || 0));
+  const ca = Math.cos(ap), sa = Math.sin(ap);
+  const relX = p.hx - shX;
+  const relY = (p.hy + crouchT * 7.5) - shY;
+  let hx = shX + relX * ca - relY * sa;
+  let hy = shY + relX * sa + relY * ca;
+  const bladeA = p.ba + ap;
+  const maxReach = 19.0;
+  let dx = hx - shX, dy = hy - shY;
+  let dist = Math.hypot(dx, dy) || 0.1;
+  if (dist > maxReach) {
+    const s = maxReach / dist;
+    hx = shX + dx * s;
+    hy = shY + dy * s;
+  }
+
   ctx2.save();
-  ctx2.clip();
-  if (perk === "none") {
-    ctx2.fillStyle = "#252b3b";
-    ctx2.beginPath();
-    ctx2.ellipse(-2, -8.5, 14.5, 9, -0.1, 0, Math.PI * 2);
-    ctx2.fill();
-    ctx2.fillStyle = accent;
-    ctx2.fillRect(-12, -5.8, 24, 3);
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 5.8, 24, 4.5);
-  } else if (perk === "tank") {
-    ctx2.fillStyle = "#334155";
-    ctx2.fillRect(-12, 3.5, 24, 7.5);
-    ctx2.fillStyle = "#94a3b8";
-    ctx2.beginPath();
-    ctx2.ellipse(-1, -7.8, 7.5, 2.2, -0.12, 0, Math.PI * 2);
-    ctx2.fill();
-    ctx2.fillStyle = "#0d1320";
-    _chibiRR(ctx2, -4.5, -3.6, 16.5, 7.6, 3);
-    ctx2.fill();
-  } else if (perk === "assassin") {
-    ctx2.fillStyle = "#0f111c";
-    ctx2.fillRect(-12, -11, 24, 15);
-    ctx2.fillStyle = "#25283d";
-    ctx2.fillRect(-12, 3.8, 24, 7);
-  } else if (perk === "acrobat") {
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 5.8, 24, 4.5);
-    ctx2.fillStyle = "#10b981";
-    ctx2.fillRect(-12, -6.2, 24, 3);
-  } else if (perk === "scavenger") {
-    ctx2.fillStyle = "#b45309";
-    ctx2.fillRect(-12, -10.5, 24, 5.2);
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 5.8, 24, 4.5);
-  } else if (perk === "sprinter") {
-    ctx2.fillStyle = "#0891b2";
-    ctx2.fillRect(-12, -10.5, 24, 4.8);
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 5.8, 24, 4.5);
-  } else if (perk === "vampire") {
-    ctx2.fillStyle = "#161421";
-    ctx2.beginPath();
-    ctx2.moveTo(-12, -11);
-    ctx2.lineTo(12, -11);
-    ctx2.lineTo(12, -4.5);
-    ctx2.lineTo(4, -5.8);
-    ctx2.lineTo(1.5, -2.5);
-    ctx2.lineTo(-2.5, -5.8);
-    ctx2.lineTo(-12, -3.5);
-    ctx2.closePath();
-    ctx2.fill();
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 6.2, 24, 4.5);
-  } else if (perk === "martial_artist") {
-    ctx2.fillStyle = "#181822";
-    ctx2.fillRect(-12, -10.5, 24, 5);
-    ctx2.fillStyle = "#dc2626";
-    ctx2.fillRect(-12, -6.2, 24, 3);
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 5.8, 24, 4.5);
-  } else if (perk === "demolition") {
-    ctx2.fillStyle = "#334155";
-    ctx2.fillRect(-12, -11, 24, 7.6);
-    ctx2.fillStyle = "#f59e0b";
-    ctx2.fillRect(-12, -4.4, 24, 1.8);
-    ctx2.fillStyle = skinShade;
-    ctx2.fillRect(-12, 5.8, 24, 4.5);
-  } else if (perk === "ninja") {
-    ctx2.fillStyle = skinColor;
-    _chibiRR(ctx2, -2.8, -2.6, 13.8, 6.6, 2.4);
-    ctx2.fill();
-    ctx2.fillStyle = accent;
-    ctx2.fillRect(-12, -6.4, 24, 3.2);
+  const _flSw = pState.faceLerp !== void 0 ? pState.faceLerp : (facingLeft ? -1 : 1);
+  ctx2.scale((_flSw >= 0 ? 1 : -1) * (0.35 + 0.65 * Math.abs(_flSw)), 1);
+
+  // Blade-locked Goblin smear ribbon (touches the EXACT physical sword edge every frame — zero strobe!)
+  if (!pState.swordTrail) pState.swordTrail = [];
+  const trail = pState.swordTrail;
+  const cb = Math.cos(bladeA), sb = Math.sin(bladeA);
+  // Sword blade runs from ~+10px (guard) to ~+46px (tip) from hand
+  const tipX = hx + cb * 46, tipY = hy + sb * 46;
+  const baseX = hx + cb * 14, baseY = hy + sb * 14;
+  if (isSwinging && swProg >= 0.21 && swProg <= 0.56) {
+    const last = trail.length ? trail[trail.length - 1] : null;
+    if (!last || Math.hypot(tipX - last.tx, tipY - last.ty) > 3.5) {
+      trail.push({ bx: baseX, by: baseY, tx: tipX, ty: tipY, ms: now });
+      if (trail.length > 18) trail.shift();
+    }
+  }
+  const maxAge = (typeof window !== "undefined" && window._isSlowMoActive) ? 380 : 145;
+  while (trail.length && now - trail[0].ms > maxAge) trail.shift();
+  if (trail.length >= 2) {
+    const n = trail.length;
+    const drawRibbon = (innerFrac, col, alphaScale) => {
+      ctx2.beginPath();
+      for (let i = 0; i < n; i++) {
+        const pt = trail[i];
+        if (i === 0) ctx2.moveTo(pt.tx, pt.ty);
+        else ctx2.lineTo(pt.tx, pt.ty);
+      }
+      for (let i = n - 1; i >= 0; i--) {
+        const pt = trail[i];
+        const ageF = i / Math.max(1, n - 1);
+        const f = innerFrac + (1 - innerFrac) * (1 - ageF * 0.92);
+        const ix = pt.tx + (pt.bx - pt.tx) * (1 - f);
+        const iy = pt.ty + (pt.by - pt.ty) * (1 - f);
+        ctx2.lineTo(ix, iy);
+      }
+      ctx2.closePath();
+      const newestAlpha = Math.max(0, 1 - (now - trail[n - 1].ms) / maxAge);
+      ctx2.globalAlpha = newestAlpha * alphaScale;
+      ctx2.fillStyle = col;
+      ctx2.fill();
+    };
+    ctx2.save();
+    // 1. Dark comic shadow rim (Goblin attack_vfx contrast!)
+    drawRibbon(0.0, "#0b0d14", 0.36);
+    // 2. Character accent energy body
+    drawRibbon(0.18, drawColor || "#38bdf8", 0.72);
+    // 3. Hot cream-white leading blade edge directly touching the steel!
+    drawRibbon(0.62, "#fffef0", 0.96);
+    // 4. Dissolving trailing sparks at the tail of the ribbon
+    for (let i = 0; i < Math.min(5, n - 1); i++) {
+      const pt = trail[i];
+      const age = (now - pt.ms) / maxAge;
+      const sr = 2.6 * (1 - age);
+      if (sr > 0.5) {
+        ctx2.globalAlpha = (1 - age) * 0.8;
+        ctx2.fillStyle = i % 2 === 0 ? "#fffef0" : (drawColor || "#38bdf8");
+        ctx2.fillRect(pt.tx - sr * 0.5, pt.ty - sr * 0.5, sr, sr);
+      }
+    }
+    ctx2.restore();
+  }
+
+  // 1. Sword model anchored at hand (handle is at x=-6 in weapon space, so translate +6!)
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  ctx2.translate(6, 0);
+  drawWeaponModel(f.weapon.type, wepOpts);
+  ctx2.restore();
+  // 2. Same shared weapon IK arm used by all weapons in arms.js
+  if (typeof drawStyledIKArm === "function") {
+    drawStyledIKArm(ctx2, shX, shY, hx, hy, perk, f.weapon, false, 0, true);
+  }
+  // 3. Gripping gloved hand on top of sword handle
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  if (typeof _drawGrippingHand === "function") {
+    _drawGrippingHand(ctx2, 0, 0, gloveColor, false);
+  } else {
+    ctx2.fillStyle = gloveColor;
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.6;
+    ctx2.beginPath(); ctx2.arc(0, 0, 3.2, 0, Math.PI * 2); ctx2.fill(); ctx2.stroke();
   }
   ctx2.restore();
-  ctx2.strokeStyle = outlineC;
-  ctx2.lineWidth = 2.1;
-  _chibiRR(ctx2, -headW * 0.5, -headH * 0.5, headW, headH, 7.8);
-  ctx2.stroke();
+  ctx2.restore();
+}
+const _KNIFE_IDLE = { hx: 11, hy: -1, ba: -0.14, ox: -5, oy: 8, sx: 0, hd: 0, tp: 0, hp: 0, ff: 4, bf: -4, bl: 0 };
+// Knife Light Hit 1: quick up-back coil -> fast diagonal down-forward slash -> brief hold -> ready
+const _KNIFE_SLASH1_KEYS = [
+  { t: 0.00, hx: 11,  hy: -1,  ba: -0.14, ox: -5,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "out" },
+  { t: 0.16, hx: -1,  hy: -10, ba: -1.35, ox: -8,  oy: 6,  sx: -1.5, hd: 1.0, tp: -0.09, hp: 0.04,  ff: 4,   bf: -6,   bl: 0.7, ease: "out" },
+  { t: 0.28, hx: 18,  hy: -1,  ba: -0.10, ox: 2,   oy: 8,  sx: 3.5,  hd: 2.0, tp: 0.14,  hp: -0.06, ff: 7,   bf: -7.5, bl: 0.85, ease: "linear" },
+  { t: 0.40, hx: 12,  hy: 11,  ba: 1.25,  ox: -9,  oy: 6,  sx: 4.5,  hd: 2.2, tp: 0.16,  hp: -0.07, ff: 7.5, bf: -8,   bl: 0.85, ease: "out" },
+  { t: 0.64, hx: 7,   hy: 8,   ba: 1.15,  ox: -8,  oy: 7,  sx: 3.0,  hd: 1.5, tp: 0.10,  hp: -0.04, ff: 6.5, bf: -7,   bl: 0.6, ease: "out" },
+  { t: 1.00, hx: 11,  hy: -1,  ba: -0.14, ox: -5,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+// Knife Light Hit 2: quick low-back dip -> fast rising reverse slash -> brief high hold -> ready
+const _KNIFE_SLASH2_KEYS = [
+  { t: 0.00, hx: 11,  hy: -1,  ba: -0.14, ox: -5,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "out" },
+  { t: 0.16, hx: -7,  hy: 9,   ba: 1.75,  ox: 6,   oy: 6,  sx: -2.0, hd: 1.8, tp: -0.10, hp: 0.05,  ff: 4.5, bf: -6.5, bl: 0.75, ease: "out" },
+  { t: 0.28, hx: 17,  hy: 3,   ba: 0.25,  ox: -5,  oy: 6,  sx: 3.5,  hd: 2.2, tp: 0.14,  hp: -0.06, ff: 7,   bf: -7.5, bl: 0.85, ease: "linear" },
+  { t: 0.40, hx: 13,  hy: -11, ba: -1.15, ox: -10, oy: 5,  sx: 4.8,  hd: 1.8, tp: 0.16,  hp: -0.07, ff: 7.5, bf: -8,   bl: 0.85, ease: "out" },
+  { t: 0.64, hx: 10,  hy: -7,  ba: -0.95, ox: -8,  oy: 6,  sx: 3.0,  hd: 1.2, tp: 0.09,  hp: -0.04, ff: 6,   bf: -6.5, bl: 0.55, ease: "out" },
+  { t: 1.00, hx: 11,  hy: -1,  ba: -0.14, ox: -5,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+// Knife Heavy Stab: deep coil back + tip glint -> explosive straight lunge -> hold -> smooth retract
+const _KNIFE_HEAVY_KEYS = [
+  { t: 0.00, hx: 11,  hy: -1,  ba: -0.14, ox: -5,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "out" },
+  { t: 0.26, hx: -11, hy: 2,   ba: 0.04,  ox: 8,   oy: 4,  sx: -3.5, hd: 2.8, tp: -0.18, hp: 0.10,  ff: 5,   bf: -8,   bl: 1,   ease: "out" },
+  { t: 0.42, hx: 19,  hy: -2,  ba: 0.00,  ox: -10, oy: 4,  sx: 7.0,  hd: 3.6, tp: 0.24,  hp: -0.12, ff: 9.5, bf: -10,  bl: 1,   ease: "whip" },
+  { t: 0.66, hx: 16,  hy: -1,  ba: -0.04, ox: -8,  oy: 5,  sx: 5.5,  hd: 2.8, tp: 0.18,  hp: -0.08, ff: 8.5, bf: -9,   bl: 0.9, ease: "out" },
+  { t: 1.00, hx: 11,  hy: -1,  ba: -0.14, ox: -5,  oy: 8,  sx: 0,    hd: 0,   tp: 0,     hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+function _drawKnifeArm(ctx2, f, pState, knifePose, facingLeft, crouchT, aimPitch, drawColor, wepOpts, now, activePunchType, punchP) {
+  const perk = f.perk || "none";
+  const outlineC = "#0d0f17";
+  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor(perk, { type: "knife" }) : "#1e293b";
+  const p = knifePose || _KNIFE_IDLE;
+  const shX = -4.2;
+  const shY = -5.5 + crouchT * 9.5;
+  const ap = Math.max(-1.45, Math.min(1.45, aimPitch || 0));
+  const ca = Math.cos(ap), sa = Math.sin(ap);
+  const relX = p.hx - shX;
+  const relY = (p.hy + crouchT * 7.5) - shY;
+  let hx = shX + relX * ca - relY * sa;
+  let hy = shY + relX * sa + relY * ca;
+  const bladeA = p.ba + ap;
+  const maxReach = 19.0;
+  let dx = hx - shX, dy = hy - shY;
+  let dist = Math.hypot(dx, dy) || 0.1;
+  if (dist > maxReach) {
+    const s = maxReach / dist;
+    hx = shX + dx * s;
+    hy = shY + dy * s;
+  }
+
   ctx2.save();
-  ctx2.translate(faceShift || 0, 0);
-  if (perk === "assassin") {
-    ctx2.fillStyle = "#151726";
+  const _flKn = pState.faceLerp !== void 0 ? pState.faceLerp : (facingLeft ? -1 : 1);
+  ctx2.scale((_flKn >= 0 ? 1 : -1) * (0.35 + 0.65 * Math.abs(_flKn)), 1);
+
+  // Blade-locked knife smear ribbon for light slashes (touches exact knife tip & guard!)
+  if (!pState.knifeTrail) pState.knifeTrail = [];
+  const trail = pState.knifeTrail;
+  const cb = Math.cos(bladeA), sb = Math.sin(bladeA);
+  const tipX = hx + cb * 23, tipY = hy + sb * 23;
+  const baseX = hx + cb * 7, baseY = hy + sb * 7;
+  if (activePunchType === "punch" && punchP >= 0.15 && punchP <= 0.48) {
+    const last = trail.length ? trail[trail.length - 1] : null;
+    if (!last || Math.hypot(tipX - last.tx, tipY - last.ty) > 2.5) {
+      trail.push({ bx: baseX, by: baseY, tx: tipX, ty: tipY, ms: now });
+      if (trail.length > 14) trail.shift();
+    }
+  }
+  const maxAge = (typeof window !== "undefined" && window._isSlowMoActive) ? 300 : 115;
+  while (trail.length && now - trail[0].ms > maxAge) trail.shift();
+  if (trail.length >= 2) {
+    const n = trail.length;
+    const drawRibbon = (innerFrac, col, alphaScale) => {
+      ctx2.beginPath();
+      for (let i = 0; i < n; i++) {
+        const pt = trail[i];
+        if (i === 0) ctx2.moveTo(pt.tx, pt.ty);
+        else ctx2.lineTo(pt.tx, pt.ty);
+      }
+      for (let i = n - 1; i >= 0; i--) {
+        const pt = trail[i];
+        const ageF = i / Math.max(1, n - 1);
+        const f2 = innerFrac + (1 - innerFrac) * (1 - ageF * 0.92);
+        const ix = pt.tx + (pt.bx - pt.tx) * (1 - f2);
+        const iy = pt.ty + (pt.by - pt.ty) * (1 - f2);
+        ctx2.lineTo(ix, iy);
+      }
+      ctx2.closePath();
+      const newestAlpha = Math.max(0, 1 - (now - trail[n - 1].ms) / maxAge);
+      ctx2.globalAlpha = newestAlpha * alphaScale;
+      ctx2.fillStyle = col;
+      ctx2.fill();
+    };
+    ctx2.save();
+    drawRibbon(0.0, "#0b0d14", 0.32);
+    drawRibbon(0.20, drawColor || "#38bdf8", 0.70);
+    drawRibbon(0.60, "#fffef0", 0.96);
+    ctx2.restore();
+  }
+
+  // 1. Knife model anchored at hand (handle center is at x=-2 in weapon space, so translate +2!)
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  ctx2.translate(2, 0);
+  drawWeaponModel("knife", wepOpts);
+  // Crisp white telegraph glint on knife tip right before heavy thrust!
+  if (activePunchType === "heavy_punch" && punchP > 0.12 && punchP < 0.28 && typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
+    const gA = Math.sin(((punchP - 0.12) / 0.16) * Math.PI);
+    ctx2.globalAlpha = gA * 0.95;
+    ctx2.fillStyle = "#fffef0";
+    Cosmetics._drawStar4(ctx2, 20, 0, 5.5 * gA, 1.5 * gA, punchP * 10);
+  }
+  // Blade-anchored heavy thrust VFX (matched to actual heavy melee reach right at knife tip!)
+  if (activePunchType === "heavy_punch" && punchP >= 0.26 && punchP <= 0.62) {
+    const u = (punchP - 0.26) / 0.36;
+    const al = u < 0.16 ? u / 0.16 : Math.pow(1 - (u - 0.16) / 0.84, 1.45);
+    const tipStart = 11;
+    const tipEnd = 22 + (1 - Math.pow(1 - Math.min(1, u * 1.9), 3)) * 13;
+    const ringX = 18 + u * 4.5;
+    ctx2.save();
+    ctx2.lineCap = "round";
+    // 1. Pierced thrust lance hugging the knife tip to exact hit reach
+    ctx2.globalAlpha = al * 0.36;
+    ctx2.fillStyle = "#0b0d14";
+    _drawSpeedNeedle(ctx2, tipStart - 2, 0, tipEnd + 1.5, 0, 4.4 * (1 - u * 0.35));
+    ctx2.globalAlpha = al * 0.82;
+    ctx2.fillStyle = drawColor || "#38bdf8";
+    _drawSpeedNeedle(ctx2, tipStart, 0, tipEnd, 0, 3.2 * (1 - u * 0.35));
+    ctx2.globalAlpha = al * 0.98;
+    ctx2.fillStyle = "#fffef0";
+    _drawSpeedNeedle(ctx2, tipStart + 3, 0, tipEnd - 1.5, 0, 1.5 * (1 - u * 0.35));
+    // 2. Expanding sonic ring right around the knife blade tip
+    const rY = 5.0 + u * 7.5;
+    const rX = 1.8 + u * 2.0;
+    ctx2.globalAlpha = al * 0.36;
+    ctx2.strokeStyle = "#0b0d14";
+    ctx2.lineWidth = 3.6;
+    ctx2.beginPath(); ctx2.ellipse(ringX, 0, rX, rY, 0, 0, Math.PI * 2); ctx2.stroke();
+    ctx2.globalAlpha = al * 0.88;
+    ctx2.strokeStyle = drawColor || "#38bdf8";
+    ctx2.lineWidth = 2.0;
+    ctx2.beginPath(); ctx2.ellipse(ringX, 0, rX, rY, 0, 0, Math.PI * 2); ctx2.stroke();
+    ctx2.globalAlpha = al * 0.96;
+    ctx2.strokeStyle = "#fffef0";
+    ctx2.lineWidth = 1.1;
+    ctx2.beginPath(); ctx2.ellipse(ringX + 0.7, 0, rX * 0.8, rY * 0.82, 0, -1.2, 1.2); ctx2.stroke();
+    // 3. Tiny crisp sparks off the blade tip
+    for (let k = 0; k < 4; k++) {
+      const sy = (k % 2 === 0 ? 1 : -1) * (2.5 + k * 1.8 + u * 3.5);
+      const sx = ringX + 2 + k * 2.4;
+      const sr = 2.0 * (1 - u * 0.65);
+      if (sr > 0.4) {
+        ctx2.globalAlpha = al * 0.85;
+        ctx2.fillStyle = k % 2 === 0 ? "#fffef0" : (drawColor || "#38bdf8");
+        ctx2.fillRect(sx - sr * 0.5, sy - sr * 0.5, sr, sr);
+      }
+    }
+    ctx2.restore();
+  }
+  ctx2.restore();
+  // 2. Same shared weapon IK arm used by all weapons in arms.js
+  if (typeof drawStyledIKArm === "function") {
+    drawStyledIKArm(ctx2, shX, shY, hx, hy, perk, { type: "knife" }, false, 0, true);
+  }
+  // 3. Gripping gloved hand
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  if (typeof _drawGrippingHand === "function") {
+    _drawGrippingHand(ctx2, 0, 0, gloveColor, false);
+  } else {
+    ctx2.fillStyle = gloveColor;
     ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.7;
+    ctx2.lineWidth = 1.6;
+    ctx2.beginPath(); ctx2.arc(0, 0, 3.2, 0, Math.PI * 2); ctx2.fill(); ctx2.stroke();
+  }
+  ctx2.restore();
+  ctx2.restore();
+}
+// Javelin 2D Keyframe Thrust (based on Knife Heavy stab: deep coil back + glint -> explosive straight lunge -> hold -> smooth retract)
+const _JAV_IDLE = { hx: 2, hy: -4, ba: 0.0, ox: 14, oy: -4, sx: 0, hd: 0, tp: 0.04, hp: 0, ff: 4, bf: -4, bl: 0 };
+const _JAV_THRUST_KEYS = [
+  { t: 0.00, hx: 2,   hy: -4, ba: 0.00,  ox: 14, oy: -4, sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "out" },
+  { t: 0.24, hx: -13, hy: -3, ba: -0.04, ox: 0,  oy: -3, sx: -4.2, hd: 2.8, tp: -0.18, hp: 0.09,  ff: 5,   bf: -8.5, bl: 1,   ease: "out" },
+  { t: 0.40, hx: 17,  hy: -5, ba: 0.00,  ox: 20, oy: -5, sx: 7.5,  hd: 3.4, tp: 0.24,  hp: -0.11, ff: 10,  bf: -10,  bl: 1,   ease: "whip" },
+  { t: 0.64, hx: 14,  hy: -4, ba: 0.02,  ox: 18, oy: -4, sx: 5.5,  hd: 2.4, tp: 0.16,  hp: -0.07, ff: 8.5, bf: -9,   bl: 0.9, ease: "out" },
+  { t: 1.00, hx: 2,   hy: -4, ba: 0.00,  ox: 14, oy: -4, sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+function _computeJavelinHandPose(javPose, crouchT, aimPitch) {
+  const p = javPose || _JAV_IDLE;
+  const shX = -4.2;
+  const shY = -5.5 + crouchT * 9.5;
+  const ap = Math.max(-1.45, Math.min(1.45, aimPitch || 0));
+  const ca = Math.cos(ap), sa = Math.sin(ap);
+  const relX = p.hx - shX;
+  const relY = (p.hy + crouchT * 7.5) - shY;
+  let hx = shX + relX * ca - relY * sa;
+  let hy = shY + relX * sa + relY * ca;
+  const bladeA = p.ba + ap;
+  const maxReach = 19.0;
+  let dx = hx - shX, dy = hy - shY;
+  let dist = Math.hypot(dx, dy) || 0.1;
+  if (dist > maxReach) {
+    const s = maxReach / dist;
+    hx = shX + dx * s;
+    hy = shY + dy * s;
+  }
+  return { shX, shY, hx, hy, ap, bladeA };
+}
+function _drawJavelinArm(ctx2, f, pState, javPose, facingLeft, crouchT, aimPitch, drawColor, wepOpts, now, isThrusting, javP) {
+  const perk = f.perk || "none";
+  const outlineC = "#0d0f17";
+  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor(perk, { type: "javelin" }) : "#1e293b";
+  const g = _computeJavelinHandPose(javPose, crouchT, aimPitch);
+  const { shX, shY, hx, hy, bladeA } = g;
+
+  ctx2.save();
+  const _flJv = pState.faceLerp !== void 0 ? pState.faceLerp : (facingLeft ? -1 : 1);
+  ctx2.scale((_flJv >= 0 ? 1 : -1) * (0.35 + 0.65 * Math.abs(_flJv)), 1);
+
+  // 1. Javelin model anchored at hand (grip tape centered around x=+1 in weapon space)
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  ctx2.translate(-1, 0);
+  drawWeaponModel(f.weapon ? f.weapon.type : "javelin", wepOpts);
+  // Crisp white telegraph glint on spearhead right before thrust!
+  if (isThrusting && javP > 0.10 && javP < 0.26 && typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
+    const gA = Math.sin(((javP - 0.10) / 0.16) * Math.PI);
+    ctx2.globalAlpha = gA * 0.95;
+    ctx2.fillStyle = "#fffef0";
+    Cosmetics._drawStar4(ctx2, 68, 0, 6.2 * gA, 1.7 * gA, javP * 10);
+  }
+  // Spearhead-anchored thrust VFX (matched to actual javelin hit reach right around the spearhead x=48..82!)
+  if (isThrusting && javP >= 0.24 && javP <= 0.60) {
+    const u = (javP - 0.24) / 0.36;
+    const al = u < 0.16 ? u / 0.16 : Math.pow(1 - (u - 0.16) / 0.84, 1.45);
+    const tipStart = 46;
+    const tipEnd = 68 + (1 - Math.pow(1 - Math.min(1, u * 1.9), 3)) * 14;
+    const ringX = 60 + u * 5;
+    ctx2.save();
+    ctx2.lineCap = "round";
+    // 1. Pierced spearhead thrust lance hugging the metal blade to exact hit reach
+    ctx2.globalAlpha = al * 0.36;
+    ctx2.fillStyle = "#0b0d14";
+    _drawSpeedNeedle(ctx2, tipStart - 2, 0, tipEnd + 1.5, 0, 5.0 * (1 - u * 0.35));
+    ctx2.globalAlpha = al * 0.82;
+    ctx2.fillStyle = drawColor || "#38bdf8";
+    _drawSpeedNeedle(ctx2, tipStart, 0, tipEnd, 0, 3.6 * (1 - u * 0.35));
+    ctx2.globalAlpha = al * 0.98;
+    ctx2.fillStyle = "#fffef0";
+    _drawSpeedNeedle(ctx2, tipStart + 5, 0, tipEnd - 1.5, 0, 1.7 * (1 - u * 0.35));
+    // 2. Expanding sonic shockwave ring right around the spearhead
+    const rY = 6.5 + u * 8.5;
+    const rX = 2.0 + u * 2.2;
+    ctx2.globalAlpha = al * 0.36;
+    ctx2.strokeStyle = "#0b0d14";
+    ctx2.lineWidth = 3.8;
+    ctx2.beginPath(); ctx2.ellipse(ringX, 0, rX, rY, 0, 0, Math.PI * 2); ctx2.stroke();
+    ctx2.globalAlpha = al * 0.88;
+    ctx2.strokeStyle = drawColor || "#38bdf8";
+    ctx2.lineWidth = 2.1;
+    ctx2.beginPath(); ctx2.ellipse(ringX, 0, rX, rY, 0, 0, Math.PI * 2); ctx2.stroke();
+    ctx2.globalAlpha = al * 0.96;
+    ctx2.strokeStyle = "#fffef0";
+    ctx2.lineWidth = 1.1;
+    ctx2.beginPath(); ctx2.ellipse(ringX + 0.8, 0, rX * 0.8, rY * 0.82, 0, -1.2, 1.2); ctx2.stroke();
+    // 3. Crisp sparks bursting off the spearhead
+    for (let k = 0; k < 4; k++) {
+      const sy = (k % 2 === 0 ? 1 : -1) * (3.5 + k * 2.0 + u * 4);
+      const sx = ringX + 2.5 + k * 2.8;
+      const sr = 2.2 * (1 - u * 0.65);
+      if (sr > 0.4) {
+        ctx2.globalAlpha = al * 0.85;
+        ctx2.fillStyle = k % 2 === 0 ? "#fffef0" : (drawColor || "#38bdf8");
+        ctx2.fillRect(sx - sr * 0.5, sy - sr * 0.5, sr, sr);
+      }
+    }
+    ctx2.restore();
+  }
+  ctx2.restore();
+
+  // 2. Same shared weapon IK arm used by all weapons in arms.js
+  if (typeof drawStyledIKArm === "function") {
+    drawStyledIKArm(ctx2, shX, shY, hx, hy, perk, f.weapon || { type: "javelin" }, false, 0, true);
+  }
+
+  // 3. Gripping gloved hand
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  if (typeof _drawGrippingHand === "function") {
+    _drawGrippingHand(ctx2, 0, 0, gloveColor, false);
+  } else {
+    ctx2.fillStyle = gloveColor;
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.6;
+    ctx2.beginPath(); ctx2.arc(0, 0, 3.2, 0, Math.PI * 2); ctx2.fill(); ctx2.stroke();
+  }
+  ctx2.restore();
+  ctx2.restore();
+}
+// Warhammer 2D Keyframe Animations: Iconic shoulder-rested idle, live charge windup, light cleave, and charged earth-shattering slam!
+const _HAM_IDLE = { hx: 9, hy: -5, ba: -2.72, ox: -4, oy: 8, sx: 0, hd: 0, tp: -0.04, hp: 0, ff: 5, bf: -5, bl: 0 };
+// Light left-click: launches right off the shoulder -> crisp overhead-to-front cleave (stops cleanly in front, not into the floor!) -> heft back onto shoulder
+const _HAM_LIGHT_KEYS = [
+  { t: 0.00, hx: 9,   hy: -5,  ba: -2.72, ox: -4, oy: 8,  sx: 0,    hd: 0,   tp: -0.04, hp: 0,     ff: 5,   bf: -5,   bl: 0,   ease: "out" },
+  { t: 0.16, hx: -2,  hy: -13, ba: -2.30, ox: -8, oy: -18,sx: -2.8, hd: 2.0, tp: -0.16, hp: 0.08,  ff: 5.5, bf: -8.5, bl: 0.9, ease: "out" },
+  { t: 0.29, hx: 14,  hy: -7,  ba: -0.45, ox: 20, oy: -7, sx: 4.5,  hd: 2.4, tp: 0.14,  hp: -0.06, ff: 8.5, bf: -9,   bl: 1.0, ease: "linear" },
+  { t: 0.42, hx: 13,  hy: 4,   ba: 0.34,  ox: 19, oy: 8,  sx: 6.0,  hd: 3.0, tp: 0.20,  hp: -0.08, ff: 9.5, bf: -10,  bl: 1.0, ease: "out" },
+  { t: 0.64, hx: 11,  hy: 3,   ba: 0.28,  ox: 17, oy: 7,  sx: 4.0,  hd: 2.0, tp: 0.12,  hp: -0.05, ff: 8,   bf: -8.5, bl: 0.75,ease: "out" },
+  { t: 0.84, hx: 7,   hy: -9,  ba: -1.45, ox: 2,  oy: -10,sx: 0.5,  hd: 0.8, tp: -0.04, hp: 0.02,  ff: 6,   bf: -6,   bl: 0.35,ease: "inOut" },
+  { t: 1.00, hx: 9,   hy: -5,  ba: -2.72, ox: -4, oy: 8,  sx: 0,    hd: 0,   tp: -0.04, hp: 0,     ff: 5,   bf: -5,   bl: 0,   ease: "out" }
+];
+// Charged Heavy Slam: launches from deep back-coiled charge -> massive overhead crush stopping cleanly in front -> heavy hold -> hoist back onto shoulder
+const _HAM_HEAVY_KEYS = [
+  { t: 0.00, hx: -7,  hy: -15, ba: -2.42, ox: -10,oy: -20,sx: -5.5, hd: 4.2, tp: -0.26, hp: 0.12,  ff: 6,   bf: -10,  bl: 1.0, ease: "linear" },
+  { t: 0.14, hx: 14,  hy: -10, ba: -0.60, ox: 20, oy: -12,sx: 4.5,  hd: 2.6, tp: 0.16,  hp: -0.07, ff: 9,   bf: -9.5, bl: 1.0, ease: "linear" },
+  { t: 0.28, hx: 14,  hy: 5,   ba: 0.44,  ox: 20, oy: 10, sx: 8.0,  hd: 4.2, tp: 0.28,  hp: -0.12, ff: 11,  bf: -11,  bl: 1.0, ease: "whip" },
+  { t: 0.58, hx: 12,  hy: 4,   ba: 0.38,  ox: 18, oy: 9,  sx: 6.5,  hd: 3.4, tp: 0.22,  hp: -0.09, ff: 10,  bf: -10,  bl: 0.95,ease: "out" },
+  { t: 0.80, hx: 6,   hy: -10, ba: -1.50, ox: 0,  oy: -10,sx: 1.0,  hd: 1.2, tp: -0.05, hp: 0.02,  ff: 6.5, bf: -6.5, bl: 0.45,ease: "inOut" },
+  { t: 1.00, hx: 9,   hy: -5,  ba: -2.72, ox: -4, oy: 8,  sx: 0,    hd: 0,   tp: -0.04, hp: 0,     ff: 5,   bf: -5,   bl: 0,   ease: "out" }
+];
+function _computeHammerChargePose(charge, now) {
+  const k = Math.max(0, Math.min(1, charge || 0));
+  const e = k * k * (3 - 2 * k);
+  const trem = k > 0.35 ? Math.sin(now * 0.085) * (k - 0.35) * 1.4 : 0;
+  return {
+    hx: 9 + (-7 - 9) * e + trem * 0.5,
+    hy: -5 + (-15 - (-5)) * e + trem * 0.4,
+    ba: -2.72 + (-2.42 - (-2.72)) * e + trem * 0.03,
+    shiftX: -5.5 * e,
+    hipDrop: 4.2 * e,
+    torsoPitch: -0.04 + (-0.26 - (-0.04)) * e,
+    headPitch: 0.12 * e,
+    frontFootX: 5 + 1.0 * e,
+    backFootX: -5 - 5.0 * e,
+    backHandX: -10,
+    backHandY: -14,
+    blend: e
+  };
+}
+function _computeHammerHandPose(hamPose, crouchT, aimPitch) {
+  const p = hamPose || _HAM_IDLE;
+  const shX = -4.2;
+  const shY = -5.5 + crouchT * 9.5;
+  const ap = Math.max(-1.05, Math.min(1.05, aimPitch || 0));
+  const ca = Math.cos(ap), sa = Math.sin(ap);
+  const relX = p.hx - shX;
+  const relY = (p.hy + crouchT * 7.5) - shY;
+  let hx = shX + relX * ca - relY * sa;
+  let hy = shY + relX * sa + relY * ca;
+  const bladeA = p.ba + ap;
+  const maxReach = 19.0;
+  let dx = hx - shX, dy = hy - shY;
+  let dist = Math.hypot(dx, dy) || 0.1;
+  if (dist > maxReach) {
+    const s = maxReach / dist;
+    hx = shX + dx * s;
+    hy = shY + dy * s;
+  }
+  return { shX, shY, hx, hy, ap, bladeA };
+}
+function _drawHammerArm(ctx2, f, pState, hamPose, facingLeft, crouchT, aimPitch, drawColor, wepOpts, now, hamAnimType, hamP) {
+  const perk = f.perk || "none";
+  const outlineC = "#0d0f17";
+  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor(perk, f.weapon) : "#1e293b";
+  const g = _computeHammerHandPose(hamPose, crouchT, aimPitch);
+  const { shX, shY, hx, hy, bladeA } = g;
+  const isHeavy = hamAnimType === "hammer_heavy";
+  const isSwinging = hamAnimType === "hammer_swing" || isHeavy;
+
+  ctx2.save();
+  const _flHm = pState.faceLerp !== void 0 ? pState.faceLerp : (facingLeft ? -1 : 1);
+  ctx2.scale((_flHm >= 0 ? 1 : -1) * (0.35 + 0.65 * Math.abs(_flHm)), 1);
+
+  // Hammerhead-locked smear ribbon (traces the heavy iron head x=34..61 during peak swing!)
+  if (!pState.hammerTrail) pState.hammerTrail = [];
+  const trail = pState.hammerTrail;
+  const cb = Math.cos(bladeA), sb = Math.sin(bladeA);
+  // Hammer model is translated +4 along bladeA so handle x=-4 sits at hand; head spans x=38..62
+  const tipX = hx + cb * 61, tipY = hy + sb * 61;
+  const baseX = hx + cb * 34, baseY = hy + sb * 34;
+  const inPeak = isHeavy ? (hamP >= 0.02 && hamP <= 0.32) : (hamP >= 0.16 && hamP <= 0.44);
+  if (isSwinging && inPeak && pState.hamBlockedP == null) {
+    const last = trail.length ? trail[trail.length - 1] : null;
+    if (!last || Math.hypot(tipX - last.tx, tipY - last.ty) > 2.5) {
+      trail.push({ bx: baseX, by: baseY, tx: tipX, ty: tipY, ms: now, heavy: isHeavy });
+      if (trail.length > 20) trail.shift();
+    }
+  }
+  const maxAge = (typeof window !== "undefined" && window._isSlowMoActive) ? 420 : (isHeavy ? 185 : 145);
+  while (trail.length && now - trail[0].ms > maxAge) trail.shift();
+  if (trail.length >= 2) {
+    const n = trail.length;
+    const isH = trail[n - 1].heavy;
+    const smearCol = isH ? "#ff8a1e" : (drawColor || "#f59e0b");
+    const drawRibbon = (innerFrac, col, alphaScale) => {
+      ctx2.beginPath();
+      for (let i = 0; i < n; i++) {
+        const pt = trail[i];
+        if (i === 0) ctx2.moveTo(pt.tx, pt.ty);
+        else ctx2.lineTo(pt.tx, pt.ty);
+      }
+      for (let i = n - 1; i >= 0; i--) {
+        const pt = trail[i];
+        const ageF = i / Math.max(1, n - 1);
+        const f2 = innerFrac + (1 - innerFrac) * (1 - ageF * 0.90);
+        const ix = pt.tx + (pt.bx - pt.tx) * (1 - f2);
+        const iy = pt.ty + (pt.by - pt.ty) * (1 - f2);
+        ctx2.lineTo(ix, iy);
+      }
+      ctx2.closePath();
+      const newestAlpha = Math.max(0, 1 - (now - trail[n - 1].ms) / maxAge);
+      ctx2.globalAlpha = newestAlpha * alphaScale;
+      ctx2.fillStyle = col;
+      ctx2.fill();
+    };
+    ctx2.save();
+    drawRibbon(0.0, "#0b0d14", 0.38);
+    drawRibbon(0.14, smearCol, isH ? 0.82 : 0.72);
+    drawRibbon(0.56, isH ? "#fef08a" : "#fffef0", 0.96);
+    for (let i = 0; i < Math.min(6, n - 1); i++) {
+      const pt = trail[i];
+      const age = (now - pt.ms) / maxAge;
+      const sr = (isH ? 3.2 : 2.5) * (1 - age);
+      if (sr > 0.5) {
+        ctx2.globalAlpha = (1 - age) * 0.85;
+        ctx2.fillStyle = i % 2 === 0 ? "#fef08a" : smearCol;
+        ctx2.fillRect(pt.tx - sr * 0.5, pt.ty - sr * 0.5, sr, sr);
+      }
+    }
+    ctx2.restore();
+  }
+
+  // 1. Warhammer model anchored at front hand (handle grip center x=-4 -> translate +4)
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  ctx2.translate(4, 0);
+  drawWeaponModel("hammer", wepOpts);
+  ctx2.restore();
+
+  // 2. Same shared weapon IK arm used by all weapons in arms.js
+  if (typeof drawStyledIKArm === "function") {
+    drawStyledIKArm(ctx2, shX, shY, hx, hy, perk, f.weapon, false, 0, true);
+  }
+
+  // 3. Gripping gloved front hand
+  ctx2.save();
+  ctx2.translate(hx, hy);
+  ctx2.rotate(bladeA);
+  if (typeof _drawGrippingHand === "function") {
+    _drawGrippingHand(ctx2, 0, 0, gloveColor, false);
+  } else {
+    ctx2.fillStyle = gloveColor;
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.6;
+    ctx2.beginPath(); ctx2.arc(0, 0, 3.2, 0, Math.PI * 2); ctx2.fill(); ctx2.stroke();
+  }
+  ctx2.restore();
+  ctx2.restore();
+}
+// Martial Artist two-fisted 1-2 combo + heavy haymaker!
+const _MA_IDLE = { hx: 10, hy: -2, ba: 0, ox: 3, oy: 4, sx: 0, hd: 0, tp: 0.04, hp: 0, ff: 4, bf: -4, bl: 0 };
+// Hit 1: Snappy front-hand jab (rear hand guards tight!)
+const _MA_JAB_KEYS = [
+  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4, sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
+  { t: 0.14, hx: 2,   hy: -3, ba: 0, ox: 6,   oy: 3, sx: -1.5, hd: 0.8, tp: -0.06, hp: 0.03,  ff: 4,   bf: -5.5, bl: 0.7, ease: "out" },
+  { t: 0.30, hx: 21,  hy: -3, ba: 0, ox: -5,  oy: 4, sx: 4.5,  hd: 1.8, tp: 0.16,  hp: -0.06, ff: 7.5, bf: -7.5, bl: 0.9, ease: "whip" },
+  { t: 0.56, hx: 18,  hy: -2, ba: 0, ox: -3,  oy: 4, sx: 3.2,  hd: 1.2, tp: 0.10,  hp: -0.04, ff: 6.5, bf: -6.5, bl: 0.7, ease: "out" },
+  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4, sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+// Hit 2: Explosive rear-hand cross (front hand pulls back to guard while back fist rockets forward!)
+const _MA_CROSS_KEYS = [
+  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
+  { t: 0.16, hx: 12,  hy: -1, ba: 0, ox: -10, oy: 5,  sx: -2.2, hd: 1.6, tp: -0.12, hp: 0.05,  ff: 4.5, bf: -6.5, bl: 0.85, ease: "out" },
+  { t: 0.32, hx: -6,  hy: 4,  ba: 0, ox: 21,  oy: -1, sx: 5.5,  hd: 2.2, tp: 0.22,  hp: -0.09, ff: 8.5, bf: -8.5, bl: 1.0, ease: "whip" },
+  { t: 0.58, hx: -4,  hy: 4,  ba: 0, ox: 17,  oy: 0,  sx: 4.0,  hd: 1.5, tp: 0.14,  hp: -0.05, ff: 7,   bf: -7,   bl: 0.8, ease: "out" },
+  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+// Heavy: Coiled double-palm / lunging rear haymaker
+const _MA_HEAVY_KEYS = [
+  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
+  { t: 0.26, hx: -9,  hy: 4,  ba: 0, ox: -12, oy: 2,  sx: -4.0, hd: 3.2, tp: -0.20, hp: 0.10,  ff: 5,   bf: -8.5, bl: 1.0, ease: "out" },
+  { t: 0.42, hx: 20,  hy: -4, ba: 0, ox: 20,  oy: 2,  sx: 7.5,  hd: 3.8, tp: 0.26,  hp: -0.13, ff: 10,  bf: -10.5,bl: 1.0, ease: "whip" },
+  { t: 0.66, hx: 17,  hy: -3, ba: 0, ox: 16,  oy: 3,  sx: 5.5,  hd: 2.8, tp: 0.18,  hp: -0.08, ff: 8.5, bf: -9,   bl: 0.85,ease: "out" },
+  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+];
+function _drawMartialArtistArm(ctx2, f, pState, maPose, facingLeft, crouchT, aimPitch, drawColor, now, activePunchType, punchP) {
+  const outlineC = "#0d0f17";
+  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor("martial_artist", null) : "#dc2626";
+  const p = maPose || _MA_IDLE;
+  const shX = -4.2;
+  const shY = -5.5 + crouchT * 9.5;
+  const ap = Math.max(-1.2, Math.min(1.2, aimPitch || 0));
+  const ca = Math.cos(ap), sa = Math.sin(ap);
+  const relX = p.hx - shX;
+  const relY = (p.hy + crouchT * 7.5) - shY;
+  let hx = shX + relX * ca - relY * sa;
+  let hy = shY + relX * sa + relY * ca;
+  const maxReach = 19.0;
+  let dx = hx - shX, dy = hy - shY;
+  let dist = Math.hypot(dx, dy) || 0.1;
+  if (dist > maxReach) {
+    const s = maxReach / dist;
+    hx = shX + dx * s;
+    hy = shY + dy * s;
+  }
+
+  ctx2.save();
+  const _flMa = pState.faceLerp !== void 0 ? pState.faceLerp : (facingLeft ? -1 : 1);
+  ctx2.scale((_flMa >= 0 ? 1 : -1) * (0.35 + 0.65 * Math.abs(_flMa)), 1);
+  // Crisp modern punch shockwave + knuckle air-burst aligned to exact aimPitch (works up/down/left/right!)
+  if (activePunchType === "punch" && punchP > 0.16 && punchP < 0.46) {
+    const u = (punchP - 0.16) / 0.30;
+    const al = u < 0.18 ? u / 0.18 : Math.pow(1 - (u - 0.18) / 0.82, 1.4);
+    const py = pState.comboStep === 1 ? 2 : 0;
+    const px = 22 + u * 10;
+    ctx2.save();
+    ctx2.translate(shX, shY);
+    ctx2.rotate(ap);
+    // Crisp expanding shockwave crescent in front of fist along aim axis
+    ctx2.globalAlpha = al * 0.40;
+    ctx2.strokeStyle = "#0b0d14";
+    ctx2.lineWidth = 4.2;
+    ctx2.beginPath(); ctx2.arc(px - 8, py, 10 + u * 8, -0.78, 0.78); ctx2.stroke();
+    ctx2.globalAlpha = al * 0.85;
+    ctx2.strokeStyle = drawColor || "#ef4444";
+    ctx2.lineWidth = 2.6;
+    ctx2.beginPath(); ctx2.arc(px - 8, py, 10 + u * 8, -0.75, 0.75); ctx2.stroke();
+    ctx2.globalAlpha = al * 0.98;
+    ctx2.strokeStyle = "#fffef0";
+    ctx2.lineWidth = 1.4;
+    ctx2.beginPath(); ctx2.arc(px - 7, py, 10.5 + u * 8, -0.58, 0.58); ctx2.stroke();
+    // 3 tiny crisp air-burst sparks
+    for (let k = -1; k <= 1; k++) {
+      const sx = px + 3 + Math.abs(k) * -2;
+      const sy = py + k * (4.5 + u * 5);
+      const sr = (2.2 - Math.abs(k) * 0.4) * (1 - u * 0.6);
+      if (sr > 0.4) {
+        ctx2.globalAlpha = al * 0.85;
+        ctx2.fillStyle = k === 0 ? "#fffef0" : (drawColor || "#ef4444");
+        ctx2.fillRect(sx - sr * 0.5, sy - sr * 0.5, sr, sr);
+      }
+    }
+    ctx2.restore();
+  }
+  // Same shared weapon IK arm used by all weapons in arms.js (keeps red forearm wrap!)
+  if (typeof drawStyledIKArm === "function") {
+    drawStyledIKArm(ctx2, shX, shY, hx, hy, "martial_artist", null, false, 0, true);
+  }
+  // Taped/gloved karate fist
+  ctx2.fillStyle = gloveColor;
+  ctx2.strokeStyle = outlineC;
+  ctx2.lineWidth = 1.6;
+  ctx2.beginPath(); ctx2.arc(hx, hy, 3.7, 0, Math.PI * 2); ctx2.fill(); ctx2.stroke();
+  ctx2.fillStyle = "rgba(255,255,255,0.28)";
+  ctx2.beginPath(); ctx2.arc(hx - 1.0, hy - 1.0, 1.1, 0, Math.PI * 2); ctx2.fill();
+  ctx2.restore();
+}
+const _meleeSlashes = [];
+function _spawnMeleeSlash(x, y, angle, facingLeft, dir, kind, col, now) {
+  if (_meleeSlashes.length > 24) _meleeSlashes.shift();
+  _meleeSlashes.push({
+    x, y, angle,
+    facingLeft: !!facingLeft,
+    dir: dir || 1,
+    kind,
+    col: col || "#38bdf8",
+    startMs: now,
+    durMs: kind === "sword" ? 150 : kind === "knife" ? 125 : 155
+  });
+}
+function renderMeleeSlashes(ctx2, now) {
+  if (!_meleeSlashes.length) return;
+  const slowMult = (typeof window !== "undefined" && window._isSlowMoActive) ? 2.6 : 1;
+  for (let i = _meleeSlashes.length - 1; i >= 0; i--) {
+    const s = _meleeSlashes[i];
+    const u = (now - s.startMs) / (s.durMs * slowMult);
+    if (u >= 1 || u < 0) {
+      _meleeSlashes.splice(i, 1);
+      continue;
+    }
+    ctx2.save();
+    ctx2.translate(s.x, s.y);
+    ctx2.rotate(s.angle);
+    if (s.facingLeft) ctx2.scale(1, -1);
+    if (s.kind === "sword" || s.kind === "knife") {
+      if (s.dir < 0) ctx2.scale(1, -1);
+      const isSw = s.kind === "sword";
+      // Forward-reaching elliptical smear (inspired by basic player-Sheet & attack_vfx!)
+      const rx = isSw ? 56 : 33;
+      const ry = isSw ? 40 : 22;
+      const ox = isSw ? 10 : 12;
+      const sweep = Math.min(1, u * 3.8);
+      const tail = Math.max(0, (u - 0.14) / 0.86);
+      const alpha = u < 0.10 ? u / 0.10 : Math.pow(1 - (u - 0.10) / 0.90, 1.45);
+      const a0 = isSw ? -1.38 : -0.95;
+      const aSpan = isSw ? 2.72 : 1.92;
+      const aStart = a0 + aSpan * 0.68 * tail;
+      const aEnd = a0 + aSpan * sweep;
+      const span = aEnd - aStart;
+      if (span > 0.05) {
+        const drawEllipCrescent = (rX, rY, maxT, t0, t1, steps) => {
+          ctx2.beginPath();
+          for (let j = 0; j <= steps; j++) {
+            const f = j / steps;
+            const a = t0 + (t1 - t0) * f;
+            const px = ox + Math.cos(a) * rX;
+            const py = Math.sin(a) * rY;
+            if (j === 0) ctx2.moveTo(px, py);
+            else ctx2.lineTo(px, py);
+          }
+          for (let j = steps; j >= 0; j--) {
+            const f = j / steps;
+            const a = t0 + (t1 - t0) * f;
+            const thick = maxT * Math.pow(f, 0.72) * (1 - 0.18 * Math.pow(f, 4));
+            const px = ox + Math.cos(a) * Math.max(2, rX - thick);
+            const py = Math.sin(a) * Math.max(2, rY - thick * (rY / rX));
+            ctx2.lineTo(px, py);
+          }
+          ctx2.closePath();
+          ctx2.fill();
+        };
+        // 1. Dark crisp comic shadow edge at tail (adds punchy contrast like attack_vfx!)
+        ctx2.globalAlpha = alpha * 0.35;
+        ctx2.fillStyle = "#0b0d14";
+        drawEllipCrescent(rx + 1.5, ry + 1.5, isSw ? 17 : 10, aStart, aEnd, 16);
+        // 2. Colored vibrant smear body
+        ctx2.globalAlpha = alpha * 0.72;
+        ctx2.fillStyle = s.col;
+        drawEllipCrescent(rx, ry, isSw ? 15 : 9, aStart, aEnd, 16);
+        // 3. Hot white-cream leading blade edge
+        ctx2.globalAlpha = alpha * 0.98;
+        ctx2.fillStyle = "#fffef0";
+        drawEllipCrescent(rx + 0.8, ry + 0.8, isSw ? 6.2 : 3.6, aStart + span * 0.22, aEnd, 14);
+        // 4. Dissolving tail sparks/fragments along the trailing wake!
+        const sparkCount = isSw ? 6 : 4;
+        for (let k = 0; k < sparkCount; k++) {
+          const sf = k / sparkCount;
+          const sa = aStart - 0.08 - sf * 0.42;
+          const radOff = ((k * 37) % 9) - 4;
+          const sx = ox + Math.cos(sa) * (rx - 4 + radOff);
+          const sy = Math.sin(sa) * (ry - 3 + radOff * 0.7);
+          const sr = (isSw ? 2.4 : 1.6) * (1 - sf * 0.65) * (1 - u * 0.5);
+          if (sr > 0.4) {
+            ctx2.globalAlpha = alpha * (0.75 - sf * 0.5);
+            ctx2.fillStyle = k % 2 === 0 ? "#fffef0" : s.col;
+            ctx2.fillRect(sx - sr * 0.5, sy - sr * 0.5, sr, sr);
+          }
+        }
+      }
+    } else if (s.kind === "knife_heavy" || s.kind === "ma_heavy" || s.kind === "javelin") {
+      const isJav = s.kind === "javelin";
+      const isMa = s.kind === "ma_heavy";
+      const alpha = u < 0.14 ? u / 0.14 : Math.pow(1 - (u - 0.14) / 0.86, 1.45);
+      const reach = isJav ? (80 + u * 18) : isMa ? (46 + u * 14) : (52 + u * 12);
+      const ringX = isJav ? (40 + u * 14) : isMa ? (26 + u * 12) : (26 + u * 10);
+      // 1. Expanding comic-outlined sonic shockwave ring(s)
+      ctx2.lineCap = "round";
+      ctx2.globalAlpha = alpha * 0.36;
+      ctx2.strokeStyle = "#0b0d14";
+      ctx2.lineWidth = isJav ? 4.4 : 4.0;
+      ctx2.beginPath();
+      ctx2.ellipse(ringX, 0, 2.4 + u * 2.8, (isJav ? 8 : isMa ? 9 : 6.5) + u * (isJav ? 10 : 9), 0, 0, Math.PI * 2);
+      ctx2.stroke();
+      ctx2.globalAlpha = alpha * 0.88;
+      ctx2.strokeStyle = s.col;
+      ctx2.lineWidth = isJav ? 2.4 : 2.2;
+      ctx2.beginPath();
+      ctx2.ellipse(ringX, 0, 2.4 + u * 2.8, (isJav ? 8 : isMa ? 9 : 6.5) + u * (isJav ? 10 : 9), 0, 0, Math.PI * 2);
+      ctx2.stroke();
+      ctx2.globalAlpha = alpha * 0.96;
+      ctx2.strokeStyle = "#fffef0";
+      ctx2.lineWidth = 1.2;
+      ctx2.beginPath();
+      ctx2.ellipse(ringX + 1, 0, 1.8 + u * 2.2, (isJav ? 6 : isMa ? 7 : 5) + u * (isJav ? 8 : 7), 0, -1.2, 1.2);
+      ctx2.stroke();
+      if (isMa) {
+        // Double-fist heavy shock crescent in front!
+        ctx2.globalAlpha = alpha * 0.42;
+        ctx2.strokeStyle = "#0b0d14";
+        ctx2.lineWidth = 5.4;
+        ctx2.beginPath(); ctx2.arc(ringX - 6, 0, 15 + u * 12, -0.92, 0.92); ctx2.stroke();
+        ctx2.globalAlpha = alpha * 0.88;
+        ctx2.strokeStyle = s.col;
+        ctx2.lineWidth = 3.2;
+        ctx2.beginPath(); ctx2.arc(ringX - 6, 0, 15 + u * 12, -0.88, 0.88); ctx2.stroke();
+        ctx2.globalAlpha = alpha * 0.98;
+        ctx2.strokeStyle = "#fffef0";
+        ctx2.lineWidth = 1.6;
+        ctx2.beginPath(); ctx2.arc(ringX - 5, 0, 15.5 + u * 12, -0.70, 0.70); ctx2.stroke();
+      } else {
+        // Crisp 3-layer pierced thrust lance (dark rim + accent + cream-white razor core)
+        ctx2.globalAlpha = alpha * 0.36;
+        ctx2.fillStyle = "#0b0d14";
+        _drawSpeedNeedle(ctx2, isJav ? 18 : 10, 0, reach + 2, 0, isJav ? 5.6 : 4.8);
+        ctx2.globalAlpha = alpha * 0.78;
+        ctx2.fillStyle = s.col;
+        _drawSpeedNeedle(ctx2, isJav ? 20 : 12, 0, reach, 0, isJav ? 4.2 : 3.6);
+        ctx2.globalAlpha = alpha * 0.98;
+        ctx2.fillStyle = "#fffef0";
+        _drawSpeedNeedle(ctx2, isJav ? 28 : 16, 0, reach - 2, 0, isJav ? 2.0 : 1.7);
+      }
+      // 4 crisp trailing impact sparks
+      for (let k = 0; k < 4; k++) {
+        const sy = (k % 2 === 0 ? 1 : -1) * (4 + k * 2.4 + u * 4);
+        const sx = ringX + 4 + k * 4 - u * 4;
+        const sr = 2.4 * (1 - u * 0.65);
+        if (sr > 0.4) {
+          ctx2.globalAlpha = alpha * 0.82;
+          ctx2.fillStyle = k % 2 === 0 ? "#fffef0" : s.col;
+          ctx2.fillRect(sx - sr * 0.5, sy - sr * 0.5, sr, sr);
+        }
+      }
+    }
+    ctx2.restore();
+  }
+}
+const _headSpriteCache = new Map();
+function _renderCharacterHead(ctx2, f, now, opts) {
+  const { headW, headH, perk, outlineC, skinColor, skinShade, accent, drawColor, blink, faceShift, dead } = opts;
+  const hw = perk === "tank" || perk === "assassin" || perk === "ninja" ? 23.2 : (headW || 22.8);
+  const hh = perk === "tank" || perk === "assassin" || perk === "ninja" ? 21.2 : (headH || 20.8);
+  const fs = faceShift || 0;
+  const tr = ctx2.getTransform ? ctx2.getTransform() : null;
+  const drawScale = tr ? Math.hypot(tr.a, tr.b) : 1;
+  if (!opts._noCache && drawScale <= 2.2 && perk !== "martial_artist" && typeof document !== "undefined") {
+    const key = `${perk}|${accent || ""}|${drawColor || ""}|${skinColor || ""}|${blink ? 1 : 0}|${dead ? 1 : 0}|${Math.round(fs * 2)}`;
+    let entry = _headSpriteCache.get(key);
+    if (!entry) {
+      const spr = document.createElement("canvas");
+      spr.width = 128;
+      spr.height = 128;
+      const sctx = spr.getContext("2d");
+      sctx.save();
+      sctx.scale(2, 2);
+      sctx.translate(32, 32);
+      _renderCharacterHeadRaw(sctx, f, 0, opts);
+      sctx.restore();
+      entry = { canvas: spr, bmp: null };
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(spr).then((b) => { entry.bmp = b; }).catch(() => {});
+      }
+      if (_headSpriteCache.size > 160) {
+        for (const v of _headSpriteCache.values()) {
+          if (v && v.bmp && v.bmp.close) v.bmp.close();
+        }
+        _headSpriteCache.clear();
+      }
+      _headSpriteCache.set(key, entry);
+    }
+    ctx2.drawImage(entry.bmp || entry.canvas, -32, -32, 64, 64);
+  } else {
+    _renderCharacterHeadRaw(ctx2, f, now, opts);
+  }
+  if (typeof Cosmetics !== "undefined" && f.hat && f.hat !== "none") {
+    ctx2.save();
+    ctx2.translate(fs * 0.55, -hh * 0.5 + 1 + 26);
+    Cosmetics.drawHat(ctx2, f.hat, accent || drawColor, false, now);
+    ctx2.restore();
+  }
+}
+function _renderCharacterHeadRaw(ctx2, f, now, opts) {
+  const { headW, headH, perk, outlineC, skinColor, skinShade, accent, drawColor, blink, faceShift, dead } = opts;
+  const hw = perk === "tank" || perk === "assassin" || perk === "ninja" ? 23.2 : (headW || 22.8);
+  const hh = perk === "tank" || perk === "assassin" || perk === "ninja" ? 21.2 : (headH || 20.8);
+  const rad = perk === "tank" || perk === "assassin" || perk === "ninja" ? 8.0 : 8.6;
+  const lw = 2.15;
+  const headBaseColor = perk === "tank" ? "#5c6d82" : perk === "ninja" ? "#25263d" : perk === "assassin" ? "#181a2b" : skinColor;
+  const fs = faceShift || 0;
+
+  ctx2.save();
+  ctx2.lineJoin = "round";
+  ctx2.lineCap = "round";
+
+  // Behind-head silhouette extras (Martial Artist flowing 2-tail silk ribbon, Assassin/Ninja hood fold, Acrobat ponytail)
+  if (perk === "martial_artist") {
+    const t = now * 0.0085;
+    const w1 = Math.sin(t) * 2.2;
+    const w2 = Math.sin(t - 1.35) * 3.4;
+    const w3 = Math.sin(t - 0.7) * 2.4;
+    const w4 = Math.sin(t - 2.1) * 3.2;
+    ctx2.fillStyle = "#991b1b";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.45;
     ctx2.beginPath();
-    ctx2.moveTo(-11.5, -3);
-    ctx2.quadraticCurveTo(-14.5, -11.5, -3, -11.5);
-    ctx2.lineTo(10, -9.5);
-    ctx2.lineTo(10, -5.5);
-    ctx2.quadraticCurveTo(0, -8, -11.5, -3);
+    ctx2.moveTo(-10.2, -4.4);
+    ctx2.quadraticCurveTo(-15.5, -2.5 + w3 * 0.6, -20.8, 0.8 + w4);
+    ctx2.lineTo(-19.2, 3.2 + w4);
+    ctx2.quadraticCurveTo(-14.6, 0.0 + w3 * 0.5, -10.0, -2.6);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+    ctx2.fillStyle = "#dc2626";
+    ctx2.lineWidth = 1.5;
+    ctx2.beginPath();
+    ctx2.moveTo(-10.4, -5.8);
+    ctx2.quadraticCurveTo(-16.2, -6.2 + w1, -22.8, -3.4 + w2);
+    ctx2.lineTo(-21.6, -0.4 + w2);
+    ctx2.quadraticCurveTo(-15.6, -3.2 + w1 * 0.85, -10.2, -3.4);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+    ctx2.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx2.lineWidth = 0.85;
+    ctx2.beginPath();
+    ctx2.moveTo(-11.2, -5.0);
+    ctx2.quadraticCurveTo(-16.2, -5.2 + w1 * 0.9, -21.2, -2.6 + w2 * 0.95);
+    ctx2.stroke();
+  } else if (perk === "assassin") {
+    ctx2.fillStyle = "#181a2b";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.85;
+    ctx2.beginPath();
+    ctx2.moveTo(-10.5, -5.5);
+    ctx2.lineTo(-14.2, -5.8);
+    ctx2.quadraticCurveTo(-12.5, -10.2, -7.5, -10.4);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+  } else if (perk === "ninja") {
+    ctx2.fillStyle = "#25263d";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.85;
+    ctx2.beginPath();
+    ctx2.moveTo(-10.5, -4.5);
+    ctx2.lineTo(-14.0, -6.2);
+    ctx2.quadraticCurveTo(-12.0, -10.2, -7.2, -10.4);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+  } else if (perk === "acrobat") {
+    ctx2.fillStyle = "#ff2e88";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.65;
+    ctx2.beginPath();
+    ctx2.moveTo(-9.5, -8.5);
+    ctx2.quadraticCurveTo(-15.5, -13.5, -19.5, -8.2);
+    ctx2.quadraticCurveTo(-16.2, -5.8, -11.8, -7.2);
+    ctx2.quadraticCurveTo(-15.5, -4.5, -17.2, -2.5);
+    ctx2.quadraticCurveTo(-12.5, -2.8, -9.2, -5.8);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+    ctx2.fillStyle = "#10b981";
+    ctx2.lineWidth = 1.3;
+    _chibiRR(ctx2, -11.8, -9.2, 3.6, 4.4, 1.5);
+    ctx2.fill();
+    ctx2.stroke();
+  }
+
+  // Main head fill
+  ctx2.fillStyle = headBaseColor;
+  _chibiRR(ctx2, -hw * 0.5, -hh * 0.5, hw, hh, rad);
+  ctx2.fill();
+
+  // Interior shading, hair & headgear clipped inside head
+  ctx2.save();
+  _chibiRR(ctx2, -hw * 0.5, -hh * 0.5, hw, hh, rad);
+  ctx2.clip();
+
+  if (perk !== "tank" && perk !== "assassin" && perk !== "ninja") {
+    ctx2.fillStyle = skinShade;
+    ctx2.beginPath();
+    ctx2.moveTo(-13, 5.2);
+    ctx2.quadraticCurveTo(0, 7.6, 13, 5.2);
+    ctx2.lineTo(13, 13);
+    ctx2.lineTo(-13, 13);
+    ctx2.closePath();
+    ctx2.fill();
+  }
+  ctx2.fillStyle = "rgba(11, 13, 20, 0.14)";
+  ctx2.fillRect(-13, -13, 5.8, 26);
+
+  if (perk === "none") {
+    ctx2.fillStyle = "#232a3c";
+    ctx2.beginPath();
+    ctx2.ellipse(-1.5, -8.8, 15, 8.6, -0.08, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(255,255,255,0.14)";
+    ctx2.beginPath();
+    ctx2.ellipse(1, -8.4, 6.2, 1.6, -0.08, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = accent;
+    ctx2.beginPath();
+    ctx2.moveTo(-13, -6.2);
+    ctx2.quadraticCurveTo(1, -7.6, 13, -6.0);
+    ctx2.lineTo(13, -3.0);
+    ctx2.quadraticCurveTo(1, -4.4, -13, -3.2);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(255,255,255,0.3)";
+    ctx2.fillRect(-12, -6.1, 24, 0.9);
+    ctx2.fillStyle = "rgba(11,13,20,0.18)";
+    ctx2.fillRect(-12, -3.4, 24, 1.2);
+  } else if (perk === "tank") {
+    ctx2.fillStyle = "#8596ab";
+    ctx2.beginPath();
+    ctx2.ellipse(0.5, -8.2, 12, 5.8, -0.06, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#323e4f";
+    ctx2.fillRect(-13, 4.8, 26, 8);
+    ctx2.fillStyle = "rgba(15,23,42,0.28)";
+    ctx2.fillRect(-13, -13, 6.0, 26);
+    ctx2.fillStyle = "rgba(255,255,255,0.34)";
+    ctx2.beginPath();
+    ctx2.ellipse(2.0, -9.0, 5.2, 1.5, -0.08, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#9fb0c4";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.45;
+    ctx2.beginPath();
+    ctx2.moveTo(-2.5, -11.5);
+    ctx2.lineTo(4.2, -11.5);
+    ctx2.lineTo(5.6, -5.2);
+    ctx2.lineTo(0.8, -5.2);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+  } else if (perk === "assassin") {
+    ctx2.fillStyle = "#2b2f48";
+    ctx2.beginPath();
+    ctx2.ellipse(-0.5, -8.8, 10.5, 4.2, -0.08, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#080911";
+    _chibiRR(ctx2, -5.5, -5.5, 18.5, 10.5, 4);
+    ctx2.fill();
+    ctx2.fillStyle = "#25293e";
+    ctx2.beginPath();
+    ctx2.moveTo(-12, 3.4);
+    ctx2.lineTo(3.8, 1.8);
+    ctx2.lineTo(12, 3.4);
+    ctx2.lineTo(12, 12);
+    ctx2.lineTo(-12, 12);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.strokeStyle = accent;
+    ctx2.lineWidth = 1.4;
+    ctx2.beginPath();
+    ctx2.moveTo(-11, 3.7);
+    ctx2.lineTo(3.8, 2.2);
+    ctx2.lineTo(11.5, 3.7);
+    ctx2.stroke();
+  } else if (perk === "ninja") {
+    ctx2.fillStyle = "#3a3c5c";
+    ctx2.beginPath();
+    ctx2.ellipse(0.5, -8.8, 10.5, 4.2, -0.08, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#141526";
+    ctx2.fillRect(-13, -12, 6.2, 24);
+    ctx2.fillStyle = accent;
+    ctx2.beginPath();
+    ctx2.moveTo(-12, -7.0);
+    ctx2.quadraticCurveTo(1.5, -8.4, 12, -6.6);
+    ctx2.lineTo(12, -3.2);
+    ctx2.quadraticCurveTo(1.5, -4.6, -12, -3.4);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(255,255,255,0.28)";
+    ctx2.beginPath();
+    ctx2.moveTo(-12, -6.6);
+    ctx2.quadraticCurveTo(1.5, -7.9, 12, -6.2);
+    ctx2.lineTo(12, -5.3);
+    ctx2.quadraticCurveTo(1.5, -6.8, -12, -5.7);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = skinColor;
+    _chibiRR(ctx2, -3.6, -3.6, 14.8, 7.6, 2.8);
+    ctx2.fill();
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.45;
+    _chibiRR(ctx2, -3.6, -3.6, 14.8, 7.6, 2.8);
+    ctx2.stroke();
+    ctx2.fillStyle = "#1b1d30";
+    ctx2.beginPath();
+    ctx2.moveTo(-12, 2.4);
+    ctx2.quadraticCurveTo(-2, 3.8, 3.8, 2.0);
+    ctx2.quadraticCurveTo(8.5, 3.6, 12, 2.2);
+    ctx2.lineTo(12, 12);
+    ctx2.lineTo(-12, 12);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.55;
+    ctx2.beginPath();
+    ctx2.moveTo(-12, 2.4);
+    ctx2.quadraticCurveTo(-2, 3.8, 3.8, 2.0);
+    ctx2.quadraticCurveTo(8.5, 3.6, 12, 2.2);
+    ctx2.stroke();
+  } else if (perk === "acrobat") {
+    ctx2.fillStyle = "#10b981";
+    ctx2.beginPath();
+    ctx2.moveTo(-13, -6.6);
+    ctx2.quadraticCurveTo(1, -7.8, 13, -6.4);
+    ctx2.lineTo(13, -3.4);
+    ctx2.quadraticCurveTo(1, -4.6, -13, -3.6);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(255,255,255,0.3)";
+    ctx2.fillRect(-12, -6.4, 24, 0.9);
+  } else if (perk === "scavenger") {
+    ctx2.fillStyle = "#92400e";
+    ctx2.fillRect(-13, -12, 26, 6.6);
+    ctx2.fillStyle = "#d97706";
+    ctx2.beginPath();
+    ctx2.ellipse(0, -8.8, 7.2, 1.8, -0.1, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#5c2708";
+    ctx2.beginPath();
+    ctx2.moveTo(-13, -7.2);
+    ctx2.quadraticCurveTo(1, -8.4, 13, -7.0);
+    ctx2.lineTo(13, -3.8);
+    ctx2.quadraticCurveTo(1, -5.0, -13, -4.0);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(255,255,255,0.18)";
+    ctx2.beginPath();
+    ctx2.moveTo(-12, -7.0);
+    ctx2.quadraticCurveTo(1, -8.1, 12, -6.8);
+    ctx2.lineTo(12, -6.0);
+    ctx2.quadraticCurveTo(1, -7.2, -12, -6.2);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(11,13,20,0.2)";
+    ctx2.fillRect(-12, -4.2, 24, 1.1);
+  } else if (perk === "sprinter") {
+    ctx2.fillStyle = "#0284c7";
+    ctx2.fillRect(-13, -12, 26, 6.4);
+    ctx2.fillStyle = "#38bdf8";
+    ctx2.beginPath();
+    ctx2.ellipse(0, -8.6, 7.5, 1.8, -0.1, 0, Math.PI * 2);
+    ctx2.fill();
+  } else if (perk === "vampire") {
+    ctx2.fillStyle = "#181326";
+    ctx2.beginPath();
+    ctx2.moveTo(-13, -12);
+    ctx2.lineTo(13, -12);
+    ctx2.lineTo(13, -4.4);
+    ctx2.lineTo(4.6, -6.0);
+    ctx2.lineTo(1.8, -2.0);
+    ctx2.lineTo(-2.4, -6.0);
+    ctx2.lineTo(-13, -3.4);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(167,139,250,0.22)";
+    ctx2.beginPath();
+    ctx2.ellipse(-1, -8.5, 6.5, 1.8, -0.12, 0, Math.PI * 2);
+    ctx2.fill();
+  } else if (perk === "martial_artist") {
+    ctx2.fillStyle = "#181824";
+    ctx2.fillRect(-13, -12, 26, 6.4);
+    ctx2.fillStyle = "rgba(255,255,255,0.14)";
+    ctx2.beginPath();
+    ctx2.ellipse(0, -8.8, 6.5, 1.5, -0.1, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#dc2626";
+    ctx2.beginPath();
+    ctx2.moveTo(-13, -6.4);
+    ctx2.quadraticCurveTo(1, -7.6, 13, -6.2);
+    ctx2.lineTo(13, -3.2);
+    ctx2.quadraticCurveTo(1, -4.4, -13, -3.4);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.fillStyle = "rgba(255,255,255,0.28)";
+    ctx2.fillRect(-12, -6.2, 24, 0.9);
+  } else if (perk === "demolition") {
+    ctx2.fillStyle = "#334155";
+    ctx2.fillRect(-13, -12, 26, 8.6);
+    ctx2.fillStyle = "#64748b";
+    ctx2.beginPath();
+    ctx2.ellipse(0, -8.8, 7.5, 2.0, -0.1, 0, Math.PI * 2);
+    ctx2.fill();
+    ctx2.fillStyle = "#f59e0b";
+    ctx2.fillRect(-13, -4.6, 26, 2.0);
+    ctx2.fillStyle = "rgba(11,13,20,0.22)";
+    ctx2.fillRect(-13, -2.6, 26, 1.2);
+  }
+  ctx2.restore();
+
+  // Crisp outer head stroke
+  ctx2.strokeStyle = outlineC;
+  ctx2.lineWidth = lw;
+  _chibiRR(ctx2, -hw * 0.5, -hh * 0.5, hw, hh, rad);
+  ctx2.stroke();
+
+  // Exterior headgear & face features (shifted with faceShift)
+  ctx2.save();
+  ctx2.translate(fs, 0);
+
+  if (perk === "tank") {
+    // Chin guard + side ear-pod + angular V-visor housing
+    ctx2.fillStyle = "#475569";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.6;
+    ctx2.beginPath();
+    ctx2.moveTo(1.2, 5.8);
+    ctx2.lineTo(6.6, 5.8);
+    ctx2.lineTo(5.8, 10.6);
+    ctx2.lineTo(1.8, 10.6);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+    ctx2.fillStyle = "#64748b";
+    ctx2.lineWidth = 1.75;
+    _chibiRR(ctx2, -12.6, -2.6, 5.2, 8.2, 2.4);
+    ctx2.fill();
+    ctx2.stroke();
+    ctx2.fillStyle = "#334155";
+    _chibiRR(ctx2, -11.4, -0.8, 2.6, 4.6, 1.2);
+    ctx2.fill();
+    ctx2.fillStyle = "#0b1220";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.75;
+    ctx2.beginPath();
+    ctx2.moveTo(-3.6, -3.4);
+    ctx2.lineTo(4.0, -1.6);
+    ctx2.lineTo(11.4, -3.5);
+    ctx2.lineTo(10.8, 3.2);
+    ctx2.lineTo(4.0, 5.0);
+    ctx2.lineTo(-2.8, 2.9);
+    ctx2.closePath();
+    ctx2.fill();
+    ctx2.stroke();
+  } else if (perk === "assassin") {
+    ctx2.fillStyle = "#1b1e33";
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 1.75;
+    ctx2.beginPath();
+    ctx2.moveTo(-11.4, -3.2);
+    ctx2.quadraticCurveTo(-13.8, -11.0, -2.5, -11.2);
+    ctx2.lineTo(10.8, -9.2);
+    ctx2.lineTo(10.5, -5.0);
+    ctx2.quadraticCurveTo(0.5, -7.8, -11.4, -3.2);
     ctx2.closePath();
     ctx2.fill();
     ctx2.stroke();
@@ -167,67 +1357,58 @@ function _renderCharacterHead(ctx2, f, now, opts) {
     ctx2.strokeStyle = outlineC;
     ctx2.lineWidth = 1.6;
     ctx2.beginPath();
-    ctx2.moveTo(-10, -6.5);
-    ctx2.lineTo(-13, -12.5);
-    ctx2.lineTo(-6, -10);
-    ctx2.lineTo(-3, -15);
-    ctx2.lineTo(2, -10.2);
-    ctx2.lineTo(7, -14);
-    ctx2.lineTo(9.5, -6.5);
+    ctx2.moveTo(-10.5, -6.2);
+    ctx2.quadraticCurveTo(-2, -13.8, 10.2, -6.4);
+    ctx2.quadraticCurveTo(1, -8.2, -10.5, -6.2);
     ctx2.closePath();
     ctx2.fill();
     ctx2.stroke();
+    ctx2.fillStyle = "rgba(255,255,255,0.32)";
+    ctx2.beginPath();
+    ctx2.ellipse(0, -9.8, 4.8, 1.2, -0.1, 0, Math.PI * 2);
+    ctx2.fill();
   } else if (perk === "scavenger") {
-    ctx2.fillStyle = "#78350f";
-    ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.5;
-    ctx2.fillRect(-11.8, -7.2, 23.6, 3.2);
-    ctx2.fillStyle = "#f59e0b";
-    ctx2.beginPath();
-    ctx2.arc(0.5, -5.8, 3.6, 0, Math.PI * 2);
-    ctx2.fill();
-    ctx2.stroke();
-    ctx2.beginPath();
-    ctx2.arc(7.8, -5.8, 3.4, 0, Math.PI * 2);
-    ctx2.fill();
-    ctx2.stroke();
-    ctx2.fillStyle = "#fef08a";
-    ctx2.beginPath();
-    ctx2.arc(1.2, -6.4, 1.3, 0, Math.PI * 2);
-    ctx2.fill();
-    ctx2.beginPath();
-    ctx2.arc(8.4, -6.4, 1.2, 0, Math.PI * 2);
-    ctx2.fill();
+    for (const [gx, gr] of [[0.5, 3.7], [7.8, 3.5]]) {
+      ctx2.fillStyle = "#d97706";
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.55;
+      ctx2.beginPath();
+      ctx2.arc(gx, -5.9, gr, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.stroke();
+      ctx2.fillStyle = "#fde047";
+      ctx2.beginPath();
+      ctx2.arc(gx, -5.9, gr - 1.3, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.fillStyle = "#ffffff";
+      ctx2.beginPath();
+      ctx2.arc(gx + 0.7, -6.6, 1.0, 0, Math.PI * 2);
+      ctx2.fill();
+    }
   } else if (perk === "sprinter") {
-    ctx2.fillStyle = "#06b6d4";
+    ctx2.fillStyle = "#0e7490";
     ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.6;
+    ctx2.lineWidth = 1.75;
     ctx2.beginPath();
-    ctx2.moveTo(-9, -6.5);
-    ctx2.lineTo(-17, -11.5);
-    ctx2.lineTo(-9, -10);
-    ctx2.lineTo(-14, -14.8);
-    ctx2.lineTo(-2, -11);
-    ctx2.lineTo(8, -10.5);
-    ctx2.lineTo(9.5, -6.5);
+    ctx2.moveTo(-11.2, -4.8);
+    ctx2.lineTo(-16.2, -8.8);
+    ctx2.quadraticCurveTo(-8.5, -13.8, 2.5, -13.2);
+    ctx2.quadraticCurveTo(9.8, -12.4, 11.4, -5.4);
+    ctx2.quadraticCurveTo(0, -7.2, -11.2, -4.8);
     ctx2.closePath();
     ctx2.fill();
     ctx2.stroke();
+    ctx2.fillStyle = accent;
+    ctx2.beginPath();
+    ctx2.moveTo(-13.4, -8.4);
+    ctx2.quadraticCurveTo(-5, -11.8, 6.2, -10.8);
+    ctx2.lineTo(5.6, -9.2);
+    ctx2.quadraticCurveTo(-4.8, -10.0, -12.2, -7.2);
+    ctx2.closePath();
+    ctx2.fill();
   } else if (perk === "martial_artist") {
-    const wave = Math.sin(now * 9e-3) * 3;
-    ctx2.fillStyle = "#dc2626";
-    ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.5;
-    ctx2.beginPath();
-    ctx2.moveTo(-11, -5.5);
-    ctx2.quadraticCurveTo(-18, -5 + wave * 0.5, -23, -2 + wave);
-    ctx2.lineTo(-21.5, 1 + wave);
-    ctx2.quadraticCurveTo(-16, -2 + wave * 0.4, -11, -3.2);
-    ctx2.closePath();
-    ctx2.fill();
-    ctx2.stroke();
     ctx2.strokeStyle = "#dc2626";
-    ctx2.lineWidth = 1.2;
+    ctx2.lineWidth = 1.25;
     ctx2.beginPath();
     ctx2.moveTo(-5.8, 2.5);
     ctx2.lineTo(-3.4, 4.9);
@@ -235,44 +1416,57 @@ function _renderCharacterHead(ctx2, f, now, opts) {
     ctx2.lineTo(-5.8, 4.9);
     ctx2.stroke();
   } else if (perk === "demolition") {
-    ctx2.fillStyle = "rgba(245, 158, 11, 0.72)";
+    ctx2.fillStyle = "#f59e0b";
     ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.5;
-    _chibiRR(ctx2, -3.5, -9.8, 15.8, 5.2, 2);
+    ctx2.lineWidth = 1.55;
+    _chibiRR(ctx2, -3.5, -9.8, 16.0, 5.2, 2.2);
     ctx2.fill();
     ctx2.stroke();
-    ctx2.fillStyle = "rgba(255,255,255,0.45)";
-    ctx2.fillRect(-1.5, -8.8, 11, 1.4);
+    ctx2.fillStyle = "#fef08a";
+    ctx2.fillRect(-1.5, -8.8, 11.2, 1.5);
+    ctx2.fillStyle = "#ffffff";
+    ctx2.fillRect(0.5, -8.6, 5.0, 0.9);
   } else if (perk === "ninja") {
     ctx2.fillStyle = "#cbd5e1";
     ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.4;
-    _chibiRR(ctx2, -2.5, -6.4, 11.2, 3.6, 1);
+    ctx2.lineWidth = 1.35;
+    _chibiRR(ctx2, -1.8, -7.0, 9.8, 3.2, 1.1);
     ctx2.fill();
     ctx2.stroke();
+    ctx2.fillStyle = "#ffffff";
+    ctx2.fillRect(-0.4, -6.3, 4.4, 0.9);
   }
+
+  // Eyes / Visors (alive vs dead)
   if (dead) {
     if (perk === "tank") {
       ctx2.fillStyle = "#1e293b";
-      _chibiRR(ctx2, -2.5, -1.8, 13, 4.2, 1.6);
+      ctx2.beginPath();
+      ctx2.moveTo(-2.3, -1.9);
+      ctx2.lineTo(4.0, -0.3);
+      ctx2.lineTo(10.1, -2.0);
+      ctx2.lineTo(9.5, 2.2);
+      ctx2.lineTo(4.0, 3.7);
+      ctx2.lineTo(-1.6, 1.8);
+      ctx2.closePath();
       ctx2.fill();
       ctx2.strokeStyle = "#64748b";
-      ctx2.lineWidth = 1.1;
+      ctx2.lineWidth = 1.2;
       ctx2.beginPath();
-      ctx2.moveTo(1.5, -1.4);
-      ctx2.lineTo(4.2, 1.8);
-      ctx2.moveTo(4.2, -1.4);
-      ctx2.lineTo(1.5, 1.8);
+      ctx2.moveTo(2.4, -0.4);
+      ctx2.lineTo(5.4, 2.4);
+      ctx2.moveTo(5.4, -0.4);
+      ctx2.lineTo(2.4, 2.4);
       ctx2.stroke();
     } else if (perk === "sprinter") {
       ctx2.fillStyle = "#0f172a";
       ctx2.strokeStyle = outlineC;
-      ctx2.lineWidth = 1.5;
+      ctx2.lineWidth = 1.55;
       ctx2.beginPath();
-      ctx2.moveTo(-3.5, -2.4);
-      ctx2.lineTo(11.8, -2.8);
-      ctx2.lineTo(11.2, 3.2);
-      ctx2.lineTo(-1.8, 2.8);
+      ctx2.moveTo(-3.6, -2.5);
+      ctx2.lineTo(12.2, -3.0);
+      ctx2.lineTo(11.4, 3.3);
+      ctx2.lineTo(-1.8, 2.9);
       ctx2.closePath();
       ctx2.fill();
       ctx2.stroke();
@@ -303,73 +1497,114 @@ function _renderCharacterHead(ctx2, f, now, opts) {
       ctx2.stroke();
     }
   } else if (perk === "tank") {
-    ctx2.fillStyle = "rgba(0, 229, 255, 0.32)";
-    _chibiRR(ctx2, -2.5, -1.8, 13, 4.2, 1.6);
-    ctx2.fill();
     ctx2.fillStyle = accent;
-    _chibiRR(ctx2, -1.5, -1, 11, 2.6, 1.2);
+    ctx2.beginPath();
+    ctx2.moveTo(-2.3, -1.9);
+    ctx2.lineTo(4.0, -0.3);
+    ctx2.lineTo(10.1, -2.0);
+    ctx2.lineTo(9.5, 2.2);
+    ctx2.lineTo(4.0, 3.7);
+    ctx2.lineTo(-1.6, 1.8);
+    ctx2.closePath();
     ctx2.fill();
-    ctx2.fillStyle = "#ffffff";
-    ctx2.fillRect(0, -0.4, 7.5, 1);
+    ctx2.fillStyle = "rgba(255,255,255,0.68)";
+    ctx2.beginPath();
+    ctx2.moveTo(-0.5, -1.1);
+    ctx2.lineTo(2.4, -0.4);
+    ctx2.lineTo(0.8, 2.4);
+    ctx2.lineTo(-1.1, 1.4);
+    ctx2.closePath();
+    ctx2.fill();
   } else if (perk === "assassin") {
-    ctx2.fillStyle = "rgba(197, 108, 240, 0.35)";
-    ctx2.beginPath();
-    ctx2.ellipse(1.2, 0.6, 3.8, 2.6, -0.15, 0, Math.PI * 2);
-    ctx2.fill();
-    ctx2.beginPath();
-    ctx2.ellipse(7.8, 0.6, 3.4, 2.4, -0.15, 0, Math.PI * 2);
-    ctx2.fill();
     ctx2.fillStyle = accent;
     ctx2.beginPath();
-    ctx2.moveTo(-1.5, 0.2);
-    ctx2.lineTo(3.4, -0.8);
-    ctx2.lineTo(2.6, 1.8);
-    ctx2.lineTo(-0.8, 1.6);
+    ctx2.moveTo(-2.0, -1.5);
+    ctx2.lineTo(2.9, 0.0);
+    ctx2.lineTo(2.1, 1.8);
+    ctx2.lineTo(-1.6, 1.0);
     ctx2.closePath();
     ctx2.fill();
     ctx2.beginPath();
-    ctx2.moveTo(5.4, 0.2);
-    ctx2.lineTo(9.8, -0.8);
-    ctx2.lineTo(9.2, 1.8);
-    ctx2.lineTo(6, 1.6);
+    ctx2.moveTo(5.6, 0.0);
+    ctx2.lineTo(10.0, -1.5);
+    ctx2.lineTo(9.4, 1.0);
+    ctx2.lineTo(6.2, 1.8);
     ctx2.closePath();
     ctx2.fill();
+    ctx2.fillStyle = "#ffe4e6";
+    ctx2.fillRect(-0.6, -0.3, 1.8, 0.8);
+    ctx2.fillRect(6.8, -0.3, 1.8, 0.8);
   } else if (perk === "sprinter") {
     ctx2.fillStyle = "#0f172a";
     ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.5;
+    ctx2.lineWidth = 1.6;
     ctx2.beginPath();
-    ctx2.moveTo(-3.5, -2.4);
-    ctx2.lineTo(11.8, -2.8);
-    ctx2.lineTo(11.2, 3.2);
-    ctx2.lineTo(-1.8, 2.8);
+    ctx2.moveTo(-3.6, -2.5);
+    ctx2.lineTo(12.2, -3.0);
+    ctx2.lineTo(11.4, 3.3);
+    ctx2.lineTo(-1.8, 2.9);
     ctx2.closePath();
     ctx2.fill();
     ctx2.stroke();
     ctx2.fillStyle = accent;
-    ctx2.fillRect(-1.5, -1.4, 11.5, 1.5);
+    ctx2.fillRect(-1.6, -1.4, 11.8, 1.8);
     ctx2.fillStyle = "#ffffff";
-    ctx2.fillRect(2.5, -1.2, 5, 0.9);
+    ctx2.fillRect(2.5, -1.2, 5.2, 0.95);
+  } else if (perk === "ninja") {
+    if (!blink) {
+      for (const ex of [0.8, 7.2]) {
+        ctx2.fillStyle = "#0d0f17";
+        _chibiRR(ctx2, ex - 1.9, -1.8, 3.8, 4.4, 1.5);
+        ctx2.fill();
+        ctx2.fillStyle = "#ffffff";
+        ctx2.beginPath();
+        ctx2.arc(ex + 0.3, -0.3, 0.95, 0, Math.PI * 2);
+        ctx2.fill();
+      }
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.7;
+      ctx2.beginPath();
+      ctx2.moveTo(-2.4, -2.9);
+      ctx2.lineTo(3.2, -1.3);
+      ctx2.moveTo(10.0, -2.9);
+      ctx2.lineTo(5.2, -1.3);
+      ctx2.stroke();
+    } else {
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.7;
+      ctx2.beginPath();
+      ctx2.moveTo(-1.2, 0.5);
+      ctx2.lineTo(2.4, 0.5);
+      ctx2.moveTo(5.6, 0.5);
+      ctx2.lineTo(9.0, 0.5);
+      ctx2.stroke();
+    }
   } else if (perk === "vampire") {
     if (!blink) {
-      ctx2.fillStyle = "#0d0f17";
-      _chibiRR(ctx2, -1, -1, 4, 5.2, 1.6);
-      ctx2.fill();
-      _chibiRR(ctx2, 5.6, -1, 3.8, 5.2, 1.6);
-      ctx2.fill();
-      ctx2.fillStyle = "#ef4444";
+      for (const [ex, ew] of [[1.0, 4.1], [7.5, 3.9]]) {
+        ctx2.fillStyle = "#0d0f17";
+        _chibiRR(ctx2, ex - ew / 2, -1.2, ew, 5.4, 1.7);
+        ctx2.fill();
+        ctx2.fillStyle = "#ef4444";
+        ctx2.beginPath();
+        ctx2.arc(ex + 0.2, 1.6, 1.5, 0, Math.PI * 2);
+        ctx2.fill();
+        ctx2.fillStyle = "#ffffff";
+        ctx2.beginPath();
+        ctx2.arc(ex - 0.5, 0.1, 0.9, 0, Math.PI * 2);
+        ctx2.fill();
+      }
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.5;
       ctx2.beginPath();
-      ctx2.arc(1.2, 1.4, 1.5, 0, Math.PI * 2);
-      ctx2.fill();
-      ctx2.beginPath();
-      ctx2.arc(7.6, 1.4, 1.4, 0, Math.PI * 2);
-      ctx2.fill();
-      ctx2.fillStyle = "#ffffff";
-      ctx2.fillRect(0.6, 0.2, 1.1, 1.1);
-      ctx2.fillRect(7.1, 0.2, 1.1, 1.1);
+      ctx2.moveTo(-2.0, -2.4);
+      ctx2.lineTo(3.4, -1.2);
+      ctx2.moveTo(10.2, -2.4);
+      ctx2.lineTo(5.0, -1.2);
+      ctx2.stroke();
     } else {
-      ctx2.strokeStyle = "#0d0f17";
-      ctx2.lineWidth = 1.6;
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.7;
       ctx2.beginPath();
       ctx2.moveTo(-1, 1.4);
       ctx2.lineTo(3, 1.4);
@@ -394,23 +1629,22 @@ function _renderCharacterHead(ctx2, f, now, opts) {
     ctx2.fill();
   } else {
     if (!blink) {
-      ctx2.fillStyle = "#0d0f17";
-      _chibiRR(ctx2, -1, -1, 3.9, 5.2, 1.6);
-      ctx2.fill();
-      ctx2.fillStyle = "#ffffff";
-      ctx2.fillRect(0.7, -0.2, 1.4, 1.8);
-      ctx2.fillStyle = "#0d0f17";
-      _chibiRR(ctx2, 5.5, -1, 3.9, 5.2, 1.6);
-      ctx2.fill();
-      ctx2.fillStyle = "#ffffff";
-      ctx2.fillRect(7.2, -0.2, 1.4, 1.8);
+      for (const ex of [0.9, 7.4]) {
+        ctx2.fillStyle = "#0d0f17";
+        _chibiRR(ctx2, ex - 2.1, -1.2, 4.2, 5.4, 1.7);
+        ctx2.fill();
+        ctx2.fillStyle = "#ffffff";
+        ctx2.beginPath();
+        ctx2.arc(ex + 0.4, 0.25, 1.0, 0, Math.PI * 2);
+        ctx2.fill();
+      }
       ctx2.strokeStyle = "#0d0f17";
-      ctx2.lineWidth = 1.5;
+      ctx2.lineWidth = 1.7;
       ctx2.beginPath();
-      ctx2.moveTo(-2, -2.3);
+      ctx2.moveTo(-2.1, -2.4);
       ctx2.lineTo(3.4, -1.2);
-      ctx2.moveTo(10.2, -2.3);
-      ctx2.lineTo(5, -1.2);
+      ctx2.moveTo(10.3, -2.4);
+      ctx2.lineTo(5.0, -1.2);
       ctx2.stroke();
     } else {
       ctx2.strokeStyle = "#0d0f17";
@@ -424,13 +1658,7 @@ function _renderCharacterHead(ctx2, f, now, opts) {
     }
   }
   ctx2.restore();
-  if (typeof Cosmetics !== "undefined" && f.hat && f.hat !== "none") {
-    const fs = faceShift || 0;
-    ctx2.save();
-    ctx2.translate(fs * 0.55, -headH * 0.5 + 1 + 26);
-    Cosmetics.drawHat(ctx2, f.hat, accent || drawColor, false, now);
-    ctx2.restore();
-  }
+  ctx2.restore();
 }
 function drawCharacterHeadPortrait(ctx2, f, now, radius) {
   const perk = f && f.perk || "none";
@@ -542,20 +1770,84 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
   const isLocomoting = f.anim === "walk" || !!f._isRunning && !f.onPlat;
   const pose = calculateCharacterPose(f, now, pState, cO, isLocomoting, isCrouching, perk);
   f._footFollow = pose.footFollow;
-  const torsoPitch = pose.torsoPitch, hipY = pose.hipY, shoulderY = pose.shoulderY;
+  const _swP = f._swordPose;
+  const torsoPitch = _swP ? _swP.torsoPitch : (pose.torsoPitch + (f._meleeTorsoLean || 0));
+  const hipY = pose.hipY, shoulderY = pose.shoulderY;
   const ALL_EMOTES = ["sit", "bow", "taunt", "dance", "flip", "wave", "flex", "laugh", "salute", "spin"];
   const canTrackAim = (!f._hideWeapon || f._allowHeadTrack) && f.angle !== void 0 && !ALL_EMOTES.includes(f.emote);
   const rawAimSin = canTrackAim ? Math.sin(f.angle) : 0;
   const targetHeadAim = rawAimSin < 0 ? rawAimSin * 0.34 : rawAimSin * 0.28;
   if (pState.headAim === void 0) pState.headAim = targetHeadAim;
   pState.headAim += (targetHeadAim - pState.headAim) * (1 - Math.exp(-14 * dt));
-  const headPitch = pose.headPitch + pState.headAim;
+  const headPitch = pose.headPitch + pState.headAim + (_swP ? _swP.headPitch : 0);
   const isFiringNow = f.lastFireTime && now - f.lastFireTime < 180;
   f._weaponBobY = isFiringNow ? 0 : Math.max(-1.8, Math.min(1.8, (shoulderY - (isCrouching ? 1.5 : -10.2)) * 0.45));
-  const lFootX = pose.lFootX, lFootY = pose.lFootY, lKnee = pose.lKnee;
-  const rFootX = pose.rFootX, rFootY = pose.rFootY, rKnee = pose.rKnee;
-  const bShX = pose.bShX, bShY = pose.bShY, bElbX = pose.bElbX, bElbY = pose.bElbY, bHandX = pose.bHandX, bHandY = pose.bHandY;
+  let lFootX = pose.lFootX, lFootY = pose.lFootY, lKnee = pose.lKnee;
+  let rFootX = pose.rFootX, rFootY = pose.rFootY, rKnee = pose.rKnee;
+  let bShX = pose.bShX, bShY = pose.bShY, bElbX = pose.bElbX, bElbY = pose.bElbY, bHandX = pose.bHandX, bHandY = pose.bHandY;
   const fShX = pose.fShX, fShY = pose.fShY, fElbX = pose.fElbX, fElbY = pose.fElbY, fHandX = pose.fHandX, fHandY = pose.fHandY;
+  // Full-body warrior sword/knife/MA stance: wide planted lunge legs (only when standing!) + counterweight/combat back arm!
+  if (_swP && (_swP.blend > 0.01 || _swP.backArmOnly)) {
+    const bl = _swP.backArmOnly ? 0.9 : _swP.blend;
+    const floorY = 29 - (_swP.hipDrop || 0);
+    if (!_swP.backArmOnly && f.grounded && !isCrouching && (pState.moveSpeed || 0) < 28) {
+      const tFrontX = _swP.frontFootX;
+      const tBackX = _swP.backFootX;
+      lFootX = lFootX + (tFrontX - lFootX) * bl;
+      lFootY = lFootY + (floorY - lFootY) * bl;
+      rFootX = rFootX + (tBackX - rFootX) * bl;
+      rFootY = rFootY + (floorY - rFootY) * bl;
+      lKnee = {
+        x: lKnee.x + (((-1.5 + tFrontX) * 0.5 + 3.2) - lKnee.x) * bl,
+        y: lKnee.y + (((hipY + floorY) * 0.5 - 1.5) - lKnee.y) * bl
+      };
+      rKnee = {
+        x: rKnee.x + (((1.5 + tBackX) * 0.5 + 1.5) - rKnee.x) * bl,
+        y: rKnee.y + (((hipY + floorY) * 0.5 - 1.0) - rKnee.y) * bl
+      };
+    }
+    // Counterweight / combat back arm (supports exactBackHand for two-handed Javelin & aimPitch rotation for Martial Artist!)
+    if (_swP.exactBackHand) {
+      let tBHX = _swP.exactBackHandX;
+      let tBHY = _swP.exactBackHandY;
+      const dxB = tBHX - bShX, dyB = tBHY - bShY;
+      const distB = Math.hypot(dxB, dyB) || 0.1;
+      const maxReachB = 19.0;
+      if (distB > maxReachB) {
+        tBHX = bShX + (dxB / distB) * maxReachB;
+        tBHY = bShY + (dyB / distB) * maxReachB;
+      }
+      const cdx = tBHX - bShX, cdy = tBHY - bShY;
+      const cdist = Math.hypot(cdx, cdy) || 0.1;
+      const bnx = -cdy / cdist, bny = cdx / cdist;
+      const hSqB = 9.5 * 9.5 - (cdist * 0.5) * (cdist * 0.5);
+      const offB = hSqB > 0 ? Math.min(Math.sqrt(hSqB), cdist * 0.65) : 0;
+      bHandX = tBHX;
+      bHandY = tBHY;
+      bElbX = (bShX + tBHX) * 0.5 + bnx * offB * 0.72;
+      bElbY = (bShY + tBHY) * 0.5 + bny * offB * 0.72;
+    } else {
+      let tBHX = _swP.backHandX;
+      let tBHY = shoulderY + _swP.backHandY;
+      if (_swP.aimPitch) {
+        const ca = Math.cos(_swP.aimPitch), sa = Math.sin(_swP.aimPitch);
+        const rx = tBHX - bShX, ry = tBHY - bShY;
+        tBHX = bShX + rx * ca - ry * sa;
+        tBHY = bShY + rx * sa + ry * ca;
+      }
+      const cdx = tBHX - bShX, cdy = tBHY - bShY;
+      const cdist = Math.hypot(cdx, cdy) || 0.1;
+      const bnx = -cdy / cdist, bny = cdx / cdist;
+      const hSqB = 9.5 * 9.5 - (cdist * 0.5) * (cdist * 0.5);
+      const offB = hSqB > 0 ? Math.min(Math.sqrt(hSqB), cdist * 0.65) : 0;
+      const tBEX = (bShX + tBHX) * 0.5 + bnx * offB * 0.58;
+      const tBEY = (bShY + tBHY) * 0.5 + bny * offB * 0.58;
+      bHandX = bHandX + (tBHX - bHandX) * bl;
+      bHandY = bHandY + (tBHY - bHandY) * bl;
+      bElbX = bElbX + (tBEX - bElbX) * bl;
+      bElbY = bElbY + (tBEY - bElbY) * bl;
+    }
+  }
   const blink = (now * 1e-3 + (f.id ? String(f.id).length * 0.7 : 0)) % 3.8 > 3.66;
   const isHeavy = perk === "tank" || perk === "demolition";
   function drawChibiLimb(x1, y1, mx, my, x2, y2, w, lowerCol, upperCol) {
@@ -618,8 +1910,8 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
     ctx2.restore();
   }
   const isHoldingWeapon = (!f._hideWeapon || !!f._isCatchingPickup) && !ALL_EMOTES.includes(f.emote);
-  const hasTwoHanded = isHoldingWeapon && f.weapon && f.weapon.type === "javelin";
-  const hasIkOffHand = isHoldingWeapon && f.weapon && typeof getWeaponGrip === "function" && !!getWeaponGrip(f.weapon).off;
+  const hasTwoHanded = false;
+  const hasIkOffHand = isHoldingWeapon && f.weapon && f.weapon.type !== "hammer" && typeof getWeaponGrip === "function" && !!getWeaponGrip(f.weapon).off;
   const backSleeveCol = typeof shadeColor === "function" ? shadeColor(vestColor, -0.24) : "#181c27";
   if (hasTwoHanded) {
     const recoil = (f._fireKick || 0) * -7;
@@ -886,6 +2178,7 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
   ctx2.save();
   ctx2.translate(0.5, headCenterY);
   ctx2.rotate(headPitch);
+  const _cHead0 = window.SS_PERF_LOG ? performance.now() : 0;
   _renderCharacterHead(ctx2, f, now, {
     headW,
     headH,
@@ -898,6 +2191,7 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
     blink,
     faceShift: f._faceShift || 0
   });
+  if (_cHead0 && window._charProf) window._charProf.head += performance.now() - _cHead0;
   ctx2.restore();
   if (!isHoldingWeapon && isEmoteActive) {
     drawFrontIdleArm();
@@ -972,7 +2266,9 @@ function drawCharacter(x, y, f, now) {
     ctx.translate(Math.sin(now * 0.085) * 1.4, 0);
   }
   if (_aurasOn && !isEnemyPhantom && typeof Cosmetics !== "undefined" && Cosmetics.drawAuraBack && f.aura && f.aura !== "none") {
+    const _cAu0 = window.SS_PERF_LOG ? performance.now() : 0;
     Cosmetics.drawAuraBack(ctx, f.aura, now);
+    if (_cAu0 && window._charProf) window._charProf.aura += performance.now() - _cAu0;
   }
   if (!isEnemyPhantom && f.overdriveDashes > 0) {
     const odCount = Math.min(5, f.overdriveDashes);
@@ -1058,6 +2354,11 @@ function drawCharacter(x, y, f, now) {
   pState.moveSpeed += ((Number.isFinite(instantSpeed) ? instantSpeed : 0) - pState.moveSpeed) * spdAlpha;
   if (!Number.isFinite(pState.moveSpeed)) pState.moveSpeed = 0;
   const isCrouchMoving = isCrouching && pState.moveSpeed > 22;
+  const _targetCrouchT = isCrouching ? 1 : 0;
+  if (pState.crouchT === void 0) pState.crouchT = _targetCrouchT;
+  else pState.crouchT += (_targetCrouchT - pState.crouchT) * (1 - Math.exp(-16 * dt));
+  const crouchT = pState.crouchT;
+  f._smoothCrouchT = crouchT;
   const isMeleeAnim = f.anim === "sword_swing" || f.anim === "javelin_thrust" || f.anim === "punch" || f.anim === "heavy_punch" || f.anim === "hammer_swing" || f.anim === "hammer_heavy";
   const isRunning = f.anim === "walk" || f.isDashing || isCrouchMoving || (isMeleeAnim || !f.anim) && pState.moveSpeed > 24;
   if (isRunning) {
@@ -1117,7 +2418,6 @@ function drawCharacter(x, y, f, now) {
   }
   const absFace = Math.abs(pState.faceLerp);
   f._faceShift = -(1 - absFace) * 4.2;
-  pState.comboStep = 0;
   const rawAnimT = f.animT || 0;
   if (pState.lastAnim !== f.anim || rawAnimT > (pState.lastAnimT || 0) + 1) {
     pState.smoothAnimT = rawAnimT;
@@ -1125,15 +2425,253 @@ function drawCharacter(x, y, f, now) {
     pState.smoothAnimT = (pState.smoothAnimT ?? rawAnimT) + (rawAnimT - (pState.smoothAnimT ?? rawAnimT)) * Math.min(1, dt * (_slowMoOn ? 4.5 : 22));
   }
   const smoothAnimT = pState.smoothAnimT ?? rawAnimT;
+  const advanceCombo = () => {
+    if (pState.lastMeleeMs && now - pState.lastMeleeMs < 950) {
+      pState.comboStep = pState.comboStep ? 0 : 1;
+    } else {
+      pState.comboStep = 0;
+    }
+    pState.lastMeleeMs = now;
+  };
   if (f.anim === "sword_swing" && (pState.lastAnim !== "sword_swing" || rawAnimT > (pState.lastAnimT || 0) + 3)) {
     pState.swordStartMs = now;
     pState.swordSmoothP = 0;
+    pState.swordActive = true;
+    pState.swordTrail = [];
+    advanceCombo();
   }
-  if (f.anim === "sword_swing") {
-    pState.swordSmoothP = Math.min(1, (pState.swordSmoothP || 0) + dt * (_slowMoOn ? 1.05 : 4.0));
-  } else {
+  const hasSwordWep = !!(f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword"));
+  if (!hasSwordWep || (f.anim && f.anim !== "sword_swing" && f.anim !== "idle" && f.anim !== "walk" && f.anim !== "jump" && f.anim !== "fall" && f.anim !== "crouch")) {
     pState.swordSmoothP = 0;
+    pState.swordActive = false;
+    if (!hasSwordWep) pState.swordTrail = [];
+  } else if (pState.swordActive || f.anim === "sword_swing") {
+    pState.swordSmoothP = Math.min(1, (pState.swordSmoothP || 0) + dt * (_slowMoOn ? 0.72 : 2.05));
+    if (pState.swordSmoothP >= 1 && f.anim !== "sword_swing") {
+      pState.swordActive = false;
+      pState.swordSmoothP = 0;
+    }
   }
+  const isSwordSwinging = hasSwordWep && (f.anim === "sword_swing" || (pState.swordActive && (pState.swordSmoothP || 0) < 1));
+  const hasJavWep = !!(f.weapon && (f.weapon.type === "javelin" || f.weapon.type === "melee_javelin" || f.weapon.type === "melee_javelin_throw"));
+  if (f.anim === "javelin_thrust" && (pState.lastAnim !== "javelin_thrust" || rawAnimT > (pState.lastAnimT || 0) + 2)) {
+    pState.javSmoothP = 0;
+    pState.javActive = true;
+    pState.javVfxSpawned = false;
+    advanceCombo();
+  }
+  if (!hasJavWep || (f.anim && f.anim !== "javelin_thrust" && f.anim !== "idle" && f.anim !== "walk" && f.anim !== "jump" && f.anim !== "fall" && f.anim !== "crouch")) {
+    pState.javSmoothP = 0;
+    pState.javActive = false;
+    pState.javVfxSpawned = false;
+  } else if (pState.javActive || f.anim === "javelin_thrust") {
+    pState.javSmoothP = Math.min(1, (pState.javSmoothP || 0) + dt * (_slowMoOn ? 0.85 : 2.55));
+    if (pState.javSmoothP >= 1 && f.anim !== "javelin_thrust") {
+      pState.javActive = false;
+      pState.javSmoothP = 0;
+    }
+  }
+  const isJavThrusting = hasJavWep && (f.anim === "javelin_thrust" || (pState.javActive && (pState.javSmoothP || 0) < 1));
+  const javP = isJavThrusting ? Math.min(1, Math.max(0, pState.javSmoothP || 0)) : 0;
+  const hasHammerWep = !!(f.weapon && f.weapon.type === "hammer");
+  const isHamAnimNow = f.anim === "hammer_swing" || f.anim === "hammer_heavy";
+  if (hasHammerWep && isHamAnimNow && (pState.lastAnim !== f.anim || rawAnimT > (pState.lastAnimT || 0) + 2)) {
+    pState.hamSmoothP = 0;
+    pState.hamType = f.anim;
+    pState.hamDurSec = f.anim === "hammer_heavy" ? 0.56 : 0.42;
+    pState.hammerTrail = [];
+    pState.hamBlockedP = null;
+    pState.hamBlockedAt = 0;
+  }
+  if (!hasHammerWep || (f.hammerCharge || 0) > 0 || (f.anim && f.anim !== "hammer_swing" && f.anim !== "hammer_heavy" && f.anim !== "idle" && f.anim !== "walk" && f.anim !== "jump" && f.anim !== "fall" && f.anim !== "crouch")) {
+    pState.hamSmoothP = 1;
+    pState.hamType = null;
+    pState.hamBlockedP = null;
+    if (!hasHammerWep) pState.hammerTrail = [];
+  } else if (pState.hamType && (pState.hamSmoothP ?? 1) < 1) {
+    const hDur = (pState.hamDurSec || 0.44) * (_slowMoOn ? 3.0 : 1);
+    pState.hamSmoothP = Math.min(1, (pState.hamSmoothP || 0) + dt / hDur);
+    if (pState.hamSmoothP >= 1 && !isHamAnimNow) {
+      pState.hamType = null;
+      pState.hamBlockedP = null;
+    }
+  }
+  const activeHamType = (hasHammerWep && pState.hamType && (pState.hamSmoothP ?? 1) < 1)
+    ? pState.hamType
+    : (hasHammerWep && isHamAnimNow ? f.anim : null);
+  const activeHamP = activeHamType ? Math.min(1, Math.max(0, pState.hamSmoothP ?? 0)) : 0;
+  const isPunchAnimNow = f.anim === "punch" || f.anim === "heavy_punch";
+  const hasKnifeWep = !f.weapon && !f._lobbyPreview && f.perk !== "martial_artist" && !f.jg;
+  const hasMaUnarmed = !f.weapon && !f._lobbyPreview && f.perk === "martial_artist" && !f.jg;
+  if (isPunchAnimNow && (pState.lastAnim !== f.anim || rawAnimT > (pState.lastAnimT || 0) + 2)) {
+    pState.punchSmoothP = 0;
+    pState.punchType = f.anim;
+    pState.punchDurSec = f.anim === "heavy_punch" ? 0.46 : (rawAnimT <= 12 ? 0.27 : 0.32);
+    pState.knifeTrail = [];
+    if (f.anim === "punch") {
+      advanceCombo();
+    } else if (f.anim === "heavy_punch") {
+      pState.heavyVfxSpawned = false;
+    }
+  }
+  if (f.weapon || (f.anim && f.anim !== "punch" && f.anim !== "heavy_punch" && f.anim !== "idle" && f.anim !== "walk" && f.anim !== "jump" && f.anim !== "fall" && f.anim !== "crouch")) {
+    pState.punchSmoothP = 1;
+    pState.punchType = null;
+    if (f.weapon) pState.knifeTrail = [];
+  } else if (pState.punchType && (pState.punchSmoothP ?? 1) < 1) {
+    const dur = (pState.punchDurSec || 0.30) * (_slowMoOn ? 3.1 : 1);
+    pState.punchSmoothP = Math.min(1, (pState.punchSmoothP || 0) + dt / dur);
+    if (pState.punchType === "heavy_punch" && hasMaUnarmed && !pState.heavyVfxSpawned && pState.punchSmoothP >= 0.27) {
+      pState.heavyVfxSpawned = true;
+      let hLocalAim = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+      hLocalAim = Math.atan2(Math.sin(hLocalAim), Math.cos(hLocalAim));
+      const hClamped = Math.max(-1.2, Math.min(1.2, hLocalAim * 0.90));
+      const hWorldAngle = facingLeft ? Math.PI - hClamped : hClamped;
+      const vfxX = centerX + (facingLeft ? -1 : 1) * -4.2;
+      const vfxY = centerY - 5.5 + crouchT * 9.5;
+      _spawnMeleeSlash(vfxX, vfxY, hWorldAngle, facingLeft, 1, "ma_heavy", drawColor, now);
+    }
+    if (pState.punchSmoothP >= 1 && !isPunchAnimNow) pState.punchType = null;
+  }
+  const activePunchType = (!f.weapon && pState.punchType && (pState.punchSmoothP ?? 1) < 1)
+    ? pState.punchType
+    : (isPunchAnimNow ? f.anim : null);
+  const activePunchP = activePunchType ? Math.min(1, Math.max(0, pState.punchSmoothP ?? 0)) : 0;
+  // Full-body 2D keyframe pose for Sword, Javelin, Knife & Martial Artist!
+  let swordPose = null;
+  if (hasSwordWep && !f.emote) {
+    if (isSwordSwinging) {
+      const sw = Math.min(1, Math.max(0, pState.swordSmoothP || 0));
+      const keys = pState.comboStep === 1 ? _SWORD_SWEEP_KEYS : _SWORD_CHOP_KEYS;
+      swordPose = _evalSwordKeyframes(keys, sw);
+    }
+  } else if (hasJavWep && !f.emote) {
+    let jAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    jAimPitch = Math.max(-1.45, Math.min(1.45, Math.atan2(Math.sin(jAimPitch), Math.cos(jAimPitch))));
+    const jPoseRaw = isJavThrusting ? _evalSwordKeyframes(_JAV_THRUST_KEYS, javP) : {
+      hx: _JAV_IDLE.hx, hy: _JAV_IDLE.hy, ba: _JAV_IDLE.ba,
+      shiftX: 0, hipDrop: 0, torsoPitch: 0.04, headPitch: 0,
+      frontFootX: 4, backFootX: -4, backHandX: 14, backHandY: 0, blend: 0, backArmOnly: true
+    };
+    const jHand = _computeJavelinHandPose(jPoseRaw, crouchT, jAimPitch);
+    const supportOff = 13;
+    jPoseRaw.exactBackHand = true;
+    jPoseRaw.exactBackHandX = jHand.hx + Math.cos(jHand.bladeA) * supportOff;
+    jPoseRaw.exactBackHandY = jHand.hy + Math.sin(jHand.bladeA) * supportOff;
+    swordPose = jPoseRaw;
+  } else if (hasHammerWep && !f.emote) {
+    const isHamActive = (f.hammerCharge || 0) > 0 || !!activeHamType;
+    let hAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    hAimPitch = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(hAimPitch), Math.cos(hAimPitch)) * (isHamActive ? 0.80 : 0.30)));
+    let hPoseRaw;
+    if ((f.hammerCharge || 0) > 0) {
+      hPoseRaw = _computeHammerChargePose(f.hammerCharge, now);
+    } else if (activeHamType) {
+      const hKeys = activeHamType === "hammer_heavy" ? _HAM_HEAVY_KEYS : _HAM_LIGHT_KEYS;
+      const swingStartP = activeHamType === "hammer_heavy" ? 0.02 : 0.16;
+      const swingEndP = activeHamType === "hammer_heavy" ? 0.30 : 0.44;
+      const holdEndP = activeHamType === "hammer_heavy" ? 0.58 : 0.64;
+      // Check real-time hammer head contact with solid platforms during the downswing and STOP right at the impact point!
+      if (pState.hamBlockedP == null && activeHamP >= swingStartP && activeHamP <= swingEndP && typeof gameState !== "undefined" && gameState && gameState.platforms) {
+        const probePose = _evalSwordKeyframes(hKeys, activeHamP);
+        const probeHand = _computeHammerHandPose(probePose, crouchT, hAimPitch);
+        const hSc = f.jg ? 1.5 : 1;
+        const fSign = facingLeft ? -1 : 1;
+        const wx = centerX + fSign * (probePose.shiftX + probeHand.hx + Math.cos(probeHand.bladeA) * 51) * hSc;
+        const wy = centerY + (probePose.hipDrop + probeHand.hy + Math.sin(probeHand.bladeA) * 51) * hSc;
+        const stopR = 14 * hSc;
+        const platsC = gameState.platforms;
+        for (let pi = 0; pi < platsC.length; pi++) {
+          const pl = platsC[pi];
+          if (!pl || pl._broken || pl._hidden || pl.isGhost || pl.breakable || pl.type === "glass" || pl.type === "lava" || pl.type === "water" || pl.type === "bounce") continue;
+          const cx = Math.max(pl.x, Math.min(wx, pl.x + (pl.w || 50)));
+          const cy = Math.max(pl.y, Math.min(wy, pl.y + (pl.h || 20)));
+          if ((cx - wx) * (cx - wx) + (cy - wy) * (cy - wy) <= stopR * stopR) {
+            pState.hamBlockedP = activeHamP;
+            pState.hamBlockedAt = now;
+            break;
+          }
+        }
+      }
+      if (pState.hamBlockedP != null) {
+        const bp = pState.hamBlockedP;
+        const blockedPose = _evalSwordKeyframes(hKeys, bp);
+        if (activeHamP <= holdEndP) {
+          // Held right at the impact angle with a crisp tiny metallic recoil bounce!
+          const sinceHit = Math.max(0, (now - (pState.hamBlockedAt || now)) / 1000);
+          const bounce = -0.10 * Math.sin(Math.min(1, sinceHit * 18) * Math.PI) * Math.exp(-sinceHit * 8);
+          hPoseRaw = Object.assign({}, blockedPose, { ba: blockedPose.ba + bounce });
+        } else {
+          // Smoothly hoist back from the exact blocked impact pose onto the shoulder
+          const u = Math.min(1, (activeHamP - holdEndP) / (1 - holdEndP));
+          const e = u * u * (3 - 2 * u);
+          hPoseRaw = {
+            hx: blockedPose.hx + (_HAM_IDLE.hx - blockedPose.hx) * e,
+            hy: blockedPose.hy + (_HAM_IDLE.hy - blockedPose.hy) * e,
+            ba: blockedPose.ba + (_HAM_IDLE.ba - blockedPose.ba) * e,
+            shiftX: blockedPose.shiftX * (1 - e),
+            hipDrop: blockedPose.hipDrop * (1 - e),
+            torsoPitch: blockedPose.torsoPitch + (_HAM_IDLE.tp - blockedPose.torsoPitch) * e,
+            headPitch: blockedPose.headPitch * (1 - e),
+            frontFootX: blockedPose.frontFootX + (_HAM_IDLE.ff - blockedPose.frontFootX) * e,
+            backFootX: blockedPose.backFootX + (_HAM_IDLE.bf - blockedPose.backFootX) * e,
+            backHandX: blockedPose.backHandX,
+            backHandY: blockedPose.backHandY,
+            blend: blockedPose.blend * (1 - e)
+          };
+        }
+      } else {
+        hPoseRaw = _evalSwordKeyframes(hKeys, activeHamP);
+      }
+    } else {
+      // Shoulder-rested idle: front hand holds handle in front of chest while hammer head rests behind shoulder; back arm relaxes naturally
+      hPoseRaw = {
+        hx: _HAM_IDLE.hx, hy: _HAM_IDLE.hy, ba: _HAM_IDLE.ba,
+        shiftX: 0, hipDrop: 0, torsoPitch: -0.04, headPitch: 0,
+        frontFootX: 5, backFootX: -5, backHandX: -4, backHandY: 8, blend: 0
+      };
+    }
+    if (isHamActive) {
+      const hHand = _computeHammerHandPose(hPoseRaw, crouchT, hAimPitch);
+      const supportOff = 14;
+      hPoseRaw.exactBackHand = true;
+      hPoseRaw.exactBackHandX = hHand.hx + Math.cos(hHand.bladeA) * supportOff;
+      hPoseRaw.exactBackHandY = hHand.hy + Math.sin(hHand.bladeA) * supportOff;
+    }
+    swordPose = hPoseRaw;
+  } else if (hasKnifeWep && !f.emote && activePunchType) {
+    const kKeys = activePunchType === "heavy_punch"
+      ? _KNIFE_HEAVY_KEYS
+      : (pState.comboStep === 1 ? _KNIFE_SLASH2_KEYS : _KNIFE_SLASH1_KEYS);
+    swordPose = _evalSwordKeyframes(kKeys, activePunchP);
+  } else if (hasMaUnarmed && !f.emote) {
+    let maAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    maAimPitch = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(maAimPitch), Math.cos(maAimPitch)) * 0.90));
+    if (activePunchType) {
+      const maKeys = activePunchType === "heavy_punch"
+        ? _MA_HEAVY_KEYS
+        : (pState.comboStep === 1 ? _MA_CROSS_KEYS : _MA_JAB_KEYS);
+      swordPose = _evalSwordKeyframes(maKeys, activePunchP);
+      swordPose.aimPitch = maAimPitch;
+    } else {
+      // Idle martial arts guard: keep back fist raised cleanly without overriding legs
+      swordPose = {
+        shiftX: 0, hipDrop: 0, torsoPitch: 0.03, headPitch: 0,
+        frontFootX: 4, backFootX: -4, backHandX: 4, backHandY: 3, blend: 0, backArmOnly: true, aimPitch: maAimPitch
+      };
+    }
+  }
+  f._swordPose = swordPose;
+  // Subtle natural torso lean for non-sword melee
+  let meleeLean = 0;
+  if (isJavThrusting) {
+    meleeLean = javP < 0.16 ? -0.06 * (javP / 0.16) : javP < 0.36 ? -0.06 + 0.18 * ((javP - 0.16) / 0.20) : 0.12 * (1 - (javP - 0.36) / 0.64);
+  } else if (activePunchType === "heavy_punch") {
+    meleeLean = activePunchP < 0.24 ? -0.08 * (activePunchP / 0.24) : activePunchP < 0.40 ? -0.08 + 0.22 * ((activePunchP - 0.24) / 0.16) : 0.14 * (1 - (activePunchP - 0.40) / 0.60);
+  } else if (activePunchType === "punch") {
+    meleeLean = activePunchP < 0.26 ? 0.08 * Math.sin((activePunchP / 0.26) * Math.PI * 0.5) : 0.08 * (1 - (activePunchP - 0.26) / 0.74);
+  }
+  f._meleeTorsoLean = meleeLean;
   const curBowCharge = f.weapon && f.weapon.type === "bow" ? f.bowCharge || 0 : 0;
   if ((pState.lastBowCharge || 0) > 0.05 && curBowCharge <= 0.01) {
     pState.bowReleaseTime = now;
@@ -1152,7 +2690,7 @@ function drawCharacter(x, y, f, now) {
   pState.lastLightCharge = curLightCharge;
   pState.lastAnim = f.anim;
   pState.lastAnimT = f.animT || 0;
-  const comboStep = 0;
+  const comboStep = pState.comboStep || 0;
   let bowVib = 0;
   let bowRecoil = 0;
   if (pState.bowReleaseTime && now - pState.bowReleaseTime < 240) {
@@ -1240,6 +2778,10 @@ function drawCharacter(x, y, f, now) {
   ctx.rotate(emoteRot);
   ctx.scale(emoteScaleX, emoteScaleY);
   ctx.translate(0, -pivotY);
+  if (swordPose) {
+    const sDir = facingLeft ? -1 : 1;
+    ctx.translate(swordPose.shiftX * sDir, swordPose.hipDrop);
+  }
   if (f._fireKick && !(f.weapon && f.weapon.type === "laser") && !_ALL_EM.includes(f.emote)) {
     const kickDir = facingLeft ? -1 : 1;
     ctx.translate(-kickDir * f._fireKick * 2.2, -f._fireKick * 0.6);
@@ -1261,7 +2803,7 @@ function drawCharacter(x, y, f, now) {
   pState.lastWepType = _curWepPre;
   pState.wasHidden = !!_hideWepPre;
   // Draw back/off-hand weapon arm BEHIND the torso so it never overlaps the chest!
-  if ((!_hideWepPre || f._isCatchingPickup && !_ALL_EM.includes(f.emote)) && f.weapon && typeof getWeaponGrip === "function") {
+  if ((!_hideWepPre || f._isCatchingPickup && !_ALL_EM.includes(f.emote)) && f.weapon && !hasHammerWep && typeof getWeaponGrip === "function") {
     let _preEquipAnim = null;
     let _preSpecialRot = 0;
     let _preSpecialOffX = 0;
@@ -1299,7 +2841,7 @@ function drawCharacter(x, y, f, now) {
       if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
       ctx.rotate(effAimAngle);
       if (facingLeft) ctx.scale(1, -1);
-      drawPremiumWeaponArm(ctx, _armLenPre, isCrouching, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, _preSpecialRot, f._fireKick || 0, _preEquipAnim, "back", absFace);
+      drawPremiumWeaponArm(ctx, _armLenPre, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, _preSpecialRot, f._fireKick || 0, _preEquipAnim, "back", absFace);
       ctx.restore();
     }
   }
@@ -1307,42 +2849,97 @@ function drawCharacter(x, y, f, now) {
   const baseScaleX = pState.faceLerp >= 0 ? 1 : -1;
   const shoulderTurn = 0.88 + 0.12 * absFace;
   ctx.scale(baseScaleX * shoulderTurn, 1);
+  const _cBody0 = window.SS_PERF_LOG ? performance.now() : 0;
   drawPremiumCharacterBody(ctx, f, animNow, x, y, drawColor);
+  if (_cBody0 && window._charProf) window._charProf.body += performance.now() - _cBody0;
   ctx.restore();
+  const _cWep0 = window.SS_PERF_LOG ? performance.now() : 0;
+  // Dedicated 2D keyframe melee renderer for Sword, Javelin, Warhammer, Knife & Martial Artist
+  if (hasSwordWep && !_ALL_EM.includes(f.emote) && !f._hideWeapon) {
+    ctx.save();
+    if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
+    let localAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    localAimPitch = Math.atan2(Math.sin(localAimPitch), Math.cos(localAimPitch));
+    const swOpts = { accent: drawColor, ammo: f.weapon ? f.weapon.ammo : 1 };
+    _drawGoblinSwordArm(ctx, f, pState, swordPose || _SWORD_IDLE, facingLeft, crouchT, localAimPitch * 0.85, drawColor, swOpts, now, isSwordSwinging, pState.swordSmoothP || 0);
+    ctx.restore();
+  } else if (hasJavWep && !_ALL_EM.includes(f.emote) && !f._hideWeapon) {
+    ctx.save();
+    if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
+    let localAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    localAimPitch = Math.atan2(Math.sin(localAimPitch), Math.cos(localAimPitch));
+    const jOpts = { accent: drawColor, ammo: f.weapon ? f.weapon.ammo : 1 };
+    _drawJavelinArm(ctx, f, pState, swordPose || _JAV_IDLE, facingLeft, crouchT, localAimPitch, drawColor, jOpts, now, isJavThrusting, javP);
+    ctx.restore();
+  } else if (hasHammerWep && !_ALL_EM.includes(f.emote) && !f._hideWeapon) {
+    ctx.save();
+    if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
+    const isHamActive = (f.hammerCharge || 0) > 0 || !!activeHamType;
+    let localAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    localAimPitch = Math.atan2(Math.sin(localAimPitch), Math.cos(localAimPitch));
+    const hChargeVis = (f.hammerCharge || 0) > 0 ? f.hammerCharge : (activeHamType === "hammer_heavy" ? Math.max(0, 1 - activeHamP * 1.3) : 0);
+    const hOpts = { accent: drawColor, charge: hChargeVis };
+    _drawHammerArm(ctx, f, pState, swordPose || _HAM_IDLE, facingLeft, crouchT, localAimPitch * (isHamActive ? 0.80 : 0.30), drawColor, hOpts, now, activeHamType, activeHamP);
+    ctx.restore();
+  } else if (hasKnifeWep && !_ALL_EM.includes(f.emote) && !f._hideWeapon) {
+    ctx.save();
+    if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
+    let localAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    localAimPitch = Math.atan2(Math.sin(localAimPitch), Math.cos(localAimPitch));
+    const knOpts = { accent: drawColor };
+    _drawKnifeArm(ctx, f, pState, swordPose || _KNIFE_IDLE, facingLeft, crouchT, localAimPitch, drawColor, knOpts, now, activePunchType, activePunchP);
+    ctx.restore();
+  } else if (hasMaUnarmed && !_ALL_EM.includes(f.emote) && !f._hideWeapon) {
+    ctx.save();
+    if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
+    let localAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
+    localAimPitch = Math.atan2(Math.sin(localAimPitch), Math.cos(localAimPitch));
+    _drawMartialArtistArm(ctx, f, pState, (activePunchType ? swordPose : _MA_IDLE), facingLeft, crouchT, localAimPitch * 0.90, drawColor, now, activePunchType, activePunchP);
+    ctx.restore();
+  } else {
   ctx.save();
   if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
-  const swordSwingP = f.anim === "sword_swing" ? Math.min(1, Math.max(0, pState.swordSmoothP || 0)) : 0;
+  const swordSwingP = isSwordSwinging ? Math.min(1, Math.max(0, pState.swordSmoothP || 0)) : 0;
   let activeWeaponRot = 0;
-  if (f.anim === "sword_swing") {
+  let meleeWristRot = 0;
+  if (isSwordSwinging) {
+    // Full-body synced sword swing: high-back coil -> explosive forward cleave -> extended follow-through hold -> return!
     ctx.rotate(f.angle);
     const swing = swordSwingP;
+    const swDir = comboStep === 1 ? -1 : 1;
     let rot = 0;
-    if (swing < 0.1) {
-      const u = swing / 0.1;
-      rot = -0.35 - 0.9 * u;
-    } else if (swing < 0.44) {
-      const u = (swing - 0.1) / 0.34;
-      rot = -1.25 + 2.4 * (1 - Math.pow(1 - u, 3));
-    } else if (swing < 0.58) {
-      rot = 1.15;
+    let wrist = 0;
+    if (swing < 0.18) {
+      const u = swing / 0.18;
+      const e = 1 - Math.pow(1 - u, 2);
+      rot = -0.78 * swDir * e;
+      wrist = -0.68 * swDir * e;
+    } else if (swing < 0.34) {
+      const u = (swing - 0.18) / 0.16;
+      const e = 1 - Math.pow(1 - u, 4);
+      rot = (-0.78 + 1.56 * e) * swDir;
+      wrist = (-0.68 + 1.38 * e) * swDir;
+    } else if (swing < 0.64) {
+      const u = (swing - 0.34) / 0.30;
+      rot = (0.78 - 0.10 * u) * swDir;
+      wrist = (0.70 - 0.14 * u) * swDir;
     } else {
-      const u = (swing - 0.58) / 0.42;
-      rot = 1.15 * (1 - u * u * (3 - 2 * u));
+      const u = (swing - 0.64) / 0.36;
+      const e = 1 - (u * u * (3 - 2 * u));
+      rot = 0.68 * swDir * e;
+      wrist = 0.56 * swDir * e;
     }
     activeWeaponRot = rot;
+    meleeWristRot = wrist;
     ctx.rotate(rot * (facingLeft ? -1 : 1));
-  } else if (f.anim === "javelin_thrust") {
+  } else if (isJavThrusting) {
+    // Crisp straight polearm thrust: minimal tilt, clean pull-back -> rocket thrust -> retract
     ctx.rotate(f.angle);
-    const jp = Math.min(1, Math.max(0, (12 - smoothAnimT) / 12));
-    const isRising = comboStep === 1;
+    const jp = javP;
+    const jDir = comboStep === 1 ? -1 : 1;
     let rot = 0;
-    if (!isRising) {
-      rot = jp < 0.25 ? -0.14 * (jp / 0.25) : -0.14 * Math.max(0, 1 - (jp - 0.25) / 0.35);
-    } else {
-      if (jp < 0.22) rot = 0.15 * (jp / 0.22);
-      else if (jp < 0.62) rot = 0.15 - 0.41 * (1 - Math.pow(1 - (jp - 0.22) / 0.4, 3));
-      else rot = -0.26 * (1 - (jp - 0.62) / 0.38);
-    }
+    if (jp < 0.16) rot = -0.07 * jDir * (jp / 0.16);
+    else if (jp < 0.36) rot = -0.07 * jDir * (1 - (jp - 0.16) / 0.20);
     activeWeaponRot = rot;
     ctx.rotate(rot * (facingLeft ? -1 : 1));
   } else if (f.emote === "wave") {
@@ -1359,29 +2956,37 @@ function drawCharacter(x, y, f, now) {
   } else if (f.emote === "dance") {
     const en = (typeof window !== "undefined" && window._emoteAnimTime) || now;
     ctx.rotate(-Math.PI * 0.12 + Math.sin(en * 0.016) * 0.25);
-  } else if (f.anim === "punch" || f.anim === "heavy_punch") {
-    const isHeavy = f.anim === "heavy_punch";
-    const duration = isHeavy ? 30 : 15;
+  } else if (activePunchType === "punch" || activePunchType === "heavy_punch") {
+    const isHeavy = activePunchType === "heavy_punch";
     ctx.rotate(f.angle);
-    const punchT = Math.min(1, Math.max(0, (duration - smoothAnimT) / duration));
+    const punchT = activePunchP;
     let rot = 0;
+    let wrist = 0;
     if (isHeavy) {
-      if (punchT < 0.25) rot = -0.12 * (punchT / 0.25);
-      else if (punchT < 0.55) rot = -0.12 * (1 - (punchT - 0.25) / 0.3);
-      else rot = 0;
+      // Clean straight heavy stab: zero arm spinning, crisp slight wrist cock on windup
+      if (punchT < 0.24) wrist = -0.12 * (punchT / 0.24);
+      else if (punchT < 0.38) wrist = -0.12 * (1 - (punchT - 0.24) / 0.14);
     } else {
-      const isUp = comboStep === 1;
-      if (!isUp) {
-        if (punchT < 0.22) rot = -0.8 * (punchT / 0.22);
-        else if (punchT < 0.58) rot = -0.8 + 1.9 * (1 - Math.pow(1 - (punchT - 0.22) / 0.36, 3));
-        else rot = 1.1 * (1 - Math.pow((punchT - 0.58) / 0.42, 2));
+      // Fast forward-back jab + tiny crisp diagonal flick (no giant arm rotation!)
+      const kDir = comboStep === 1 ? -1 : 1;
+      if (punchT < 0.08) {
+        const u = punchT / 0.08;
+        rot = -0.18 * kDir * u;
+        wrist = -0.22 * kDir * u;
+      } else if (punchT < 0.30) {
+        const u = (punchT - 0.08) / 0.22;
+        const e = 1 - Math.pow(1 - u, 3);
+        rot = (-0.18 + 0.42 * e) * kDir;
+        wrist = (-0.22 + 0.54 * e) * kDir;
       } else {
-        if (punchT < 0.18) rot = 0.85 * (punchT / 0.18);
-        else if (punchT < 0.58) rot = 0.85 - 1.8 * (1 - Math.pow(1 - (punchT - 0.18) / 0.4, 3));
-        else rot = -0.95 * (1 - Math.pow((punchT - 0.58) / 0.42, 2));
+        const u = (punchT - 0.30) / 0.70;
+        const e = 1 - (u * u * (3 - 2 * u));
+        rot = 0.24 * kDir * e;
+        wrist = 0.32 * kDir * e;
       }
     }
     activeWeaponRot = rot;
+    meleeWristRot = wrist;
     ctx.rotate(rot * (facingLeft ? -1 : 1));
   } else {
     ctx.rotate(effAimAngle);
@@ -1391,27 +2996,34 @@ function drawCharacter(x, y, f, now) {
   if (f.weapon && f.weapon.type === "bow") {
     recoil = bowRecoil;
   }
-  if (!f.weapon && (f.anim === "punch" || f.anim === "heavy_punch")) {
-    const isHeavy = f.anim === "heavy_punch";
-    const duration = isHeavy ? 30 : 15;
-    const punchT = Math.min(1, Math.max(0, (duration - smoothAnimT) / duration));
+  if (!f.weapon && (activePunchType === "punch" || activePunchType === "heavy_punch")) {
+    const isHeavy = activePunchType === "heavy_punch";
+    const punchT = activePunchP;
     if (isHeavy) {
-      if (punchT < 0.26) recoil = -9 * (punchT / 0.26);
-      else if (punchT < 0.56) recoil = -9 + 33 * (1 - Math.pow(1 - (punchT - 0.26) / 0.3, 3));
-      else recoil = 24 * (1 - Math.pow((punchT - 0.56) / 0.44, 2));
+      if (punchT < 0.24) recoil = -10 * (1 - Math.pow(1 - punchT / 0.24, 2));
+      else if (punchT < 0.38) recoil = -10 + 34 * (1 - Math.pow(1 - (punchT - 0.24) / 0.14, 4));
+      else if (punchT < 0.58) recoil = 24 - 3 * ((punchT - 0.38) / 0.20);
+      else recoil = 21 * (1 - Math.pow((punchT - 0.58) / 0.42, 2));
     } else {
-      if (punchT < 0.22) recoil = -3 * (punchT / 0.22);
-      else if (punchT < 0.58) recoil = -3 + 11 * Math.sin((punchT - 0.22) / 0.36 * Math.PI);
-      else recoil = 0;
+      if (punchT < 0.08) recoil = -3 * (punchT / 0.08);
+      else if (punchT < 0.30) recoil = -3 + 15 * (1 - Math.pow(1 - (punchT - 0.08) / 0.22, 3));
+      else recoil = 12 * (1 - Math.pow((punchT - 0.30) / 0.70, 2));
     }
   }
-  if (f.anim === "javelin_thrust") {
-    const jp = Math.min(1, Math.max(0, (12 - smoothAnimT) / 12));
-    if (jp < 0.22) recoil = -8 * (jp / 0.22);
-    else if (jp < 0.58) recoil = -8 + 32 * (1 - Math.pow(1 - (jp - 0.22) / 0.36, 3));
-    else recoil = 24 * (1 - Math.pow((jp - 0.58) / 0.42, 2));
+  if (isJavThrusting) {
+    const jp = javP;
+    if (jp < 0.16) recoil = -10 * (1 - Math.pow(1 - jp / 0.16, 2));
+    else if (jp < 0.34) recoil = -10 + 36 * (1 - Math.pow(1 - (jp - 0.16) / 0.18, 4));
+    else if (jp < 0.52) recoil = 26 - 3 * ((jp - 0.34) / 0.18);
+    else recoil = 23 * (1 - Math.pow((jp - 0.52) / 0.48, 2));
   }
-  if (f.anim === "sword_swing") recoil = 4;
+  if (isSwordSwinging) {
+    const sw = swordSwingP;
+    if (sw < 0.18) recoil = -5 * (1 - Math.pow(1 - sw / 0.18, 2));
+    else if (sw < 0.34) recoil = -5 + 16 * (1 - Math.pow(1 - (sw - 0.18) / 0.16, 4));
+    else if (sw < 0.64) recoil = 11 - 2.5 * ((sw - 0.34) / 0.30);
+    else recoil = 8.5 * (1 - Math.pow((sw - 0.64) / 0.36, 2));
+  }
   const hideWeapon = f._hideWeapon || _ALL_EM.includes(f.emote);
   let fireRecoilX = 0, fireRecoilAngle = 0;
   const isMeleeWep = f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword" || f.weapon.type === "javelin" || f.weapon.type === "melee_javelin" || f.weapon.type === "hammer" || f.weapon.type === "lightning_staff" || f.weapon.type === "rocket");
@@ -1422,7 +3034,7 @@ function drawCharacter(x, y, f, now) {
     fireRecoilX = f.weapon && f.weapon.type === "laser" ? -1.5 * recoilIntensity : -10 * recoilIntensity;
     fireRecoilAngle = f.weapon && f.weapon.type === "laser" ? 0 : -0.06 * recoilIntensity;
   }
-  let specialRot = 0;
+  let specialRot = meleeWristRot || 0;
   let specialOffX = 0;
   let specialOffY = 0;
   let hammerGhost = null;
@@ -1563,151 +3175,26 @@ function drawCharacter(x, y, f, now) {
   const armLen = (hideWeapon ? 12 : (isSwordOrJav ? 11 : 15) + recoil + fireRecoilX * 0.65 + specialOffX * 0.5) * wepTurnPull;
   const armKick = f.weapon && f.weapon.type === "laser" ? 0 : Math.max(f._fireKick || 0, Math.abs(fireRecoilX) * 0.09);
   if (!hideWeapon) {
-    const weaponY = isCrouching ? 8 : -2;
+    const weaponY = -2 + crouchT * 10;
     let wX = (15 + recoil) * wepTurnPull;
     if (isSwordOrJav) {
       wX = (f.weapon.type === "sword" || f.weapon.type === "melee_sword" ? 16 : 11) + recoil;
-      if (f.anim === "sword_swing" && f.weapon.type === "sword") {
+      if (isSwordSwinging && f.weapon.type === "sword") {
         const swing = swordSwingP;
-        if (swing > 0.08 && swing < 0.56) {
-          wX += Math.sin((swing - 0.08) / 0.48 * Math.PI) * 7;
+        if (swing > 0.10 && swing < 0.52) {
+          wX += Math.sin((swing - 0.10) / 0.42 * Math.PI) * 7;
         }
       }
     }
     ctx.translate(wX, weaponY);
-    if (f.anim === "sword_swing" && f.animT > 0 && f.weapon && f.weapon.type === "sword") {
-      const swing = swordSwingP;
-      if (swing > 0.08 && swing < 0.58) {
-        const u = (swing - 0.08) / 0.5;
-        const cleaveProg = Math.min(1, u * 1.45);
-        const cleaveAlpha = u < 0.18 ? u / 0.18 : 1 - (u - 0.18) / 0.82;
-        ctx.save();
-        ctx.translate(-wX, -weaponY);
-        ctx.rotate(-activeWeaponRot);
-        const aStart = -1.16 + 0.55 * cleaveProg;
-        const aEnd = -1.12 + 2.24 * cleaveProg;
-        const span = aEnd - aStart;
-        if (span > 0.06) {
-          ctx.globalAlpha = cleaveAlpha * 0.52;
-          ctx.fillStyle = drawColor;
-          _drawTaperedCrescent(ctx, 10, 0, 52, 15, aStart, aEnd, 16);
-          ctx.globalAlpha = cleaveAlpha * 0.82;
-          ctx.fillStyle = "#bae6fd";
-          _drawTaperedCrescent(ctx, 10, 0, 52, 9, aStart + span * 0.18, aEnd, 14);
-          ctx.globalAlpha = cleaveAlpha;
-          ctx.fillStyle = "#ffffff";
-          _drawTaperedCrescent(ctx, 10, 0, 52, 4.5, aStart + span * 0.36, aEnd, 12);
-          if (span > 0.14) {
-            ctx.lineCap = "round";
-            ctx.globalAlpha = cleaveAlpha * 0.85;
-            ctx.strokeStyle = "#ffffff";
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(10, 0, 56, aStart + span * 0.25, aEnd, false);
-            ctx.stroke();
-          }
-          if (typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
-            ctx.globalAlpha = cleaveAlpha;
-            ctx.fillStyle = "#fef08a";
-            Cosmetics._drawStar4(ctx, 10 + Math.cos(aEnd) * 52, Math.sin(aEnd) * 52, 4.4, 1.3, cleaveProg * 8);
-          }
-        }
-        ctx.restore();
-      }
-      if (swing > 0.1 && swing < 0.46 && typeof drawWeaponModel === "function") {
-        for (let g = 1; g <= 2; g++) {
-          ctx.save();
-          ctx.globalAlpha = 0.26 - g * 0.09;
-          ctx.translate(-wX, -weaponY);
-          ctx.rotate(-g * 0.28);
-          ctx.translate(wX, weaponY);
-          drawWeaponModel("sword", { accent: drawColor });
-          ctx.restore();
-        }
-      }
-    }
-    if (f.anim === "javelin_thrust" && f.animT > 0 && f.weapon && ["javelin", "melee_javelin", "melee_javelin_throw"].includes(f.weapon.type)) {
-      const jp = Math.min(1, Math.max(0, (12 - smoothAnimT) / 12));
-      if (jp > 0.2 && jp < 0.72) {
-        const u = (jp - 0.2) / 0.52;
-        const thrustAlpha = Math.sin(u * Math.PI);
-        ctx.save();
-        ctx.globalAlpha = thrustAlpha * 0.85;
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(46 + u * 12, 0, 2.8 + u * 2.5, 6 + u * 9, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = thrustAlpha * 0.72;
-        ctx.fillStyle = drawColor;
-        _drawSpeedNeedle(ctx, 32, 0, 82 + u * 10, 0, 5.2);
-        ctx.globalAlpha = thrustAlpha;
-        ctx.fillStyle = "#ffffff";
-        _drawSpeedNeedle(ctx, 40, 0, 79 + u * 10, 0, 2.4);
-        ctx.globalAlpha = thrustAlpha * 0.88;
-        ctx.fillStyle = "#e0f2fe";
-        _drawSpeedNeedle(ctx, 18 - u * 6, -8, 62 + u * 6, -4.5, 1.3);
-        _drawSpeedNeedle(ctx, 14 - u * 4, 8.5, 60 + u * 8, 4.8, 1.3);
-        ctx.fillStyle = "#ffffff";
-        _drawSpeedNeedle(ctx, 28, -12, 56 + u * 10, -8.5, 0.9);
-        _drawSpeedNeedle(ctx, 26, 12, 54 + u * 10, 8.5, 0.9);
-        ctx.restore();
-      }
-    }
-    if (!f.weapon && (f.anim === "punch" || f.anim === "heavy_punch") && f.animT > 0) {
-      const isHeavy = f.anim === "heavy_punch";
-      const duration = isHeavy ? 30 : 15;
-      const punchT = Math.min(1, Math.max(0, (duration - smoothAnimT) / duration));
-      if (!isHeavy && punchT > 0.18 && punchT < 0.72) {
-        const u = (punchT - 0.18) / 0.54;
-        const slashProg = Math.min(1, u * 1.3);
-        const slashAlpha = Math.sin(u * Math.PI);
-        const isUp = comboStep === 1;
-        const dir = isUp ? -1 : 1;
-        ctx.save();
-        ctx.rotate(-activeWeaponRot);
-        const aStart = -1 + 0.35 * slashProg;
-        const aEnd = -0.9 + 2.15 * slashProg;
-        const kSpan = aEnd - aStart;
-        if (kSpan > 0.06) {
-          ctx.globalAlpha = slashAlpha * 0.68;
-          ctx.fillStyle = drawColor;
-          _drawTaperedCrescent(ctx, 0, 0, 28, 7.8, aStart, aEnd, 14);
-          ctx.globalAlpha = slashAlpha;
-          ctx.fillStyle = "#ffffff";
-          _drawTaperedCrescent(ctx, 0, 0, 28, 3.8, aStart + kSpan * 0.2, aEnd, 12);
-          if (kSpan > 0.14) {
-            ctx.globalAlpha = slashAlpha * 0.78;
-            ctx.strokeStyle = "#e0f2fe";
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.arc(0, 0, 32, aStart + kSpan * 0.28, aEnd, false);
-            ctx.stroke();
-          }
-        }
-        ctx.restore();
-      } else if (isHeavy && punchT > 0.24 && punchT < 0.66) {
-        const u = (punchT - 0.24) / 0.42;
-        const stabAlpha = Math.sin(u * Math.PI);
-        ctx.save();
-        ctx.globalAlpha = stabAlpha * 0.85;
-        ctx.strokeStyle = "#e0f2fe";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(12 + u * 6, 0, 2.2 + u * 2, 5 + u * 7, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = stabAlpha * 0.8;
-        ctx.fillStyle = drawColor;
-        _drawSpeedNeedle(ctx, 2, 0, 36 + u * 6, 0, 4.5);
-        ctx.globalAlpha = stabAlpha;
-        ctx.fillStyle = "#ffffff";
-        _drawSpeedNeedle(ctx, 6, 0, 34 + u * 6, 0, 2);
-        ctx.globalAlpha = stabAlpha * 0.85;
-        ctx.fillStyle = "#e0f2fe";
-        _drawSpeedNeedle(ctx, -6, -6.5, 24 + u * 5, -3.5, 1);
-        _drawSpeedNeedle(ctx, -8, 6.5, 22 + u * 6, 3.5, 1);
-        ctx.restore();
-      }
+    // Slash & thrust VFX are now drawn in world-space via renderMeleeSlashes() so they stay where you struck!
+    if (!f.weapon && activePunchType === "heavy_punch" && activePunchP > 0.10 && activePunchP < 0.24 && typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
+      const gAlpha = Math.sin(((activePunchP - 0.10) / 0.14) * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = gAlpha * 0.9;
+      ctx.fillStyle = "#ffffff";
+      Cosmetics._drawStar4(ctx, 16, 0, 5.2 * gAlpha, 1.4 * gAlpha, activePunchP * 10);
+      ctx.restore();
     }
     const wepCharge = f.weapon && f.weapon.type === "hammer" ? (f.hammerCharge || 0) : f.weapon && f.weapon.type === "lightning_staff" ? (f.lightningCharge || 0) : curBowCharge;
     const wepOpts = {
@@ -1747,7 +3234,8 @@ function drawCharacter(x, y, f, now) {
       ctx.rotate(-(fireRecoilAngle + specialRot));
       ctx.translate(-(fireRecoilX + specialOffX) - wX, -specialOffY - weaponY);
       const exactFrontArmX = wX + fireRecoilX + specialOffX;
-      drawPremiumWeaponArm(ctx, exactFrontArmX, isCrouching, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, fireRecoilAngle + specialRot, armKick, equipAnim, "front", absFace, specialOffY);
+      const armTotalAngle = effAimAngle + activeWeaponRot * (facingLeft ? -1 : 1);
+      drawPremiumWeaponArm(ctx, exactFrontArmX, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, armTotalAngle, f.emote, fireRecoilAngle + specialRot, armKick, equipAnim, "front", absFace, specialOffY);
       ctx.restore();
       if (typeof drawWeaponGripHands === "function") {
         ctx.save();
@@ -1763,7 +3251,8 @@ function drawCharacter(x, y, f, now) {
       ctx.save();
       ctx.rotate(-(fireRecoilAngle + specialRot));
       ctx.translate(-(fireRecoilX + specialOffX) - wX, -specialOffY - weaponY);
-      drawPremiumWeaponArm(ctx, armLen, isCrouching, drawColor, f.perk || "none", null, facingLeft, f.angle, f.emote, specialRot, armKick, equipAnim, "front", absFace);
+      const knifeArmAngle = effAimAngle + activeWeaponRot * (facingLeft ? -1 : 1);
+      drawPremiumWeaponArm(ctx, armLen, crouchT, drawColor, f.perk || "none", null, facingLeft, knifeArmAngle, f.emote, specialRot, armKick, equipAnim, "front", absFace);
       ctx.restore();
       if (typeof drawWeaponGripHands === "function") {
         ctx.save();
@@ -1775,7 +3264,8 @@ function drawCharacter(x, y, f, now) {
       ctx.save();
       ctx.rotate(-(fireRecoilAngle + specialRot));
       ctx.translate(-(fireRecoilX + specialOffX) - wX, -specialOffY - weaponY);
-      drawPremiumWeaponArm(ctx, armLen, isCrouching, drawColor, f.perk || "none", null, facingLeft, f.angle, f.emote, specialRot, armKick, equipAnim, "front", absFace);
+      const unarmedArmAngle = effAimAngle + activeWeaponRot * (facingLeft ? -1 : 1);
+      drawPremiumWeaponArm(ctx, armLen, crouchT, drawColor, f.perk || "none", null, facingLeft, unarmedArmAngle, f.emote, specialRot, armKick, equipAnim, "front", absFace);
       ctx.restore();
     }
     let nozzleX = 0, hasMuzzleFlash = false, muzzleInfo = null;
@@ -1870,8 +3360,8 @@ function drawCharacter(x, y, f, now) {
       fp._drawnInChar = true;
     }
     const _catchWX = (isSwordOrJav ? (f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword") ? 16 : 11) : 15 * wepTurnPull);
-    const _catchWY = isCrouching ? 8 : -2;
-    drawPremiumWeaponArm(ctx, _catchWX, isCrouching, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, 0, 0, null, "front", absFace, 0);
+    const _catchWY = -2 + crouchT * 10;
+    drawPremiumWeaponArm(ctx, _catchWX, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, 0, 0, null, "front", absFace, 0);
     if (typeof drawWeaponGripHands === "function" && f.weapon) {
       ctx.save();
       ctx.translate(_catchWX, _catchWY);
@@ -1881,6 +3371,7 @@ function drawCharacter(x, y, f, now) {
     }
   }
   ctx.restore();
+  }
   if (isPhantom) {
     const shimmerStrength = isMe ? 0.32 : Math.min(0.5, (phantomAlpha - 0.04) * 1.15);
     if (shimmerStrength > 0.02) {
@@ -1903,8 +3394,11 @@ function drawCharacter(x, y, f, now) {
       ctx.restore();
     }
   }
+  if (_cWep0 && window._charProf) window._charProf.wep += performance.now() - _cWep0;
   if (_aurasOn && !isEnemyPhantom && typeof Cosmetics !== "undefined" && Cosmetics.drawAuraFront && f.aura && f.aura !== "none") {
+    const _cAu1 = window.SS_PERF_LOG ? performance.now() : 0;
     Cosmetics.drawAuraFront(ctx, f.aura, now);
+    if (_cAu1 && window._charProf) window._charProf.aura += performance.now() - _cAu1;
   }
   const _showStatusFx = !isEnemyPhantom || phantomAlpha >= 0.16;
   if (_showStatusFx && f.aegis) {

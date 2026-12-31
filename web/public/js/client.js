@@ -2201,10 +2201,15 @@ socket.on("vfx", (data) => {
     window._specialVfx.push(Object.assign({}, data, { startMs: performance.now(), durMs }));
     if (data.type === "hammer_impact") {
       const hk = data.k || 0;
-      shake = Math.max(shake, 8 + hk * 14);
-      if (typeof spawnSparks === "function") spawnSparks(data.x || 0, data.y || 0, "#fb923c", 10 + Math.round(hk * 8), 1.15);
-      if (hk >= 0.4) {
-        window._impactFlash = Math.max(window._impactFlash || 0, 0.14);
+      if (data.wall) {
+        shake = Math.max(shake, 3 + hk * 5);
+        if (typeof spawnSparks === "function") spawnSparks(data.x || 0, data.y || 0, "#fbbf24", 6 + Math.round(hk * 6), 0.95);
+      } else {
+        shake = Math.max(shake, 8 + hk * 14);
+        if (typeof spawnSparks === "function") spawnSparks(data.x || 0, data.y || 0, "#fb923c", 10 + Math.round(hk * 8), 1.15);
+        if (hk >= 0.4) {
+          window._impactFlash = Math.max(window._impactFlash || 0, 0.14);
+        }
       }
     }
     if (data.type === "harpoon_snap" && typeof spawnSparks === "function") {
@@ -2362,7 +2367,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 const COSMETIC_EMOJI = {
-  hats: { none: "NONE", cap: "CAP", cowboy: "COWBOY", halo: "HALO", mohawk: "MOHAWK", afro: "AFRO", tophat: "TOP HAT", ninja: "NINJA", cat: "CAT EARS", astronaut: "ASTRONAUT", duck: "DUCK", propeller: "PROPELLER", pumpkin: "PUMPKIN", knight: "CRUSADER" },
+  hats: { none: "NONE", cap: "CAP", cowboy: "COWBOY", halo: "HALO", rgb: "HEADSET", afro: "AFRO", crown: "CROWN", wizard: "WIZARD", tophat: "TOP HAT", kabuto: "KABUTO", cat: "CAT EARS", duck: "DUCK", propeller: "PROPELLER", knight: "CRUSADER" },
   auras: { none: "NONE", smoke: "SMOKE", fire: "FIRE", frost: "FROST", nature: "NATURE", sparkle: "SPARKLE", hearts: "HEARTS", money: "MONEY", shadow: "SHADOW", void: "VOID", glitch: "GLITCH", matrix: "MATRIX", rainbow: "RAINBOW", electric: "ELECTRIC" },
   perks: { none: "NONE", vampire: "VAMPIRE", scavenger: "SCAVENGER", tank: "TANK", ninja: "NINJA", assassin: "ASSASSIN", acrobat: "ACROBAT", sprinter: "SPRINTER", martial_artist: "MARTIAL ARTIST", demolition: "DEMOLITION" }
 };
@@ -2387,8 +2392,9 @@ function renderCosmeticThumb(type, id) {
   sc.height = 240;
   const g = sc.getContext("2d");
   if (type === "hats" && typeof Cosmetics !== "undefined" && Cosmetics.drawHat) {
-    const hatY = (id === "halo" || id === "afro") ? 198 : 162;
-    const hatS = (id === "halo" || id === "afro") ? 3.0 : 3.6;
+    const isTall = (id === "halo" || id === "afro" || id === "wizard" || id === "crown" || id === "kabuto");
+    const hatY = isTall ? 196 : 168;
+    const hatS = isTall ? 3.0 : 3.4;
     g.save();
     g.translate(120, hatY);
     g.scale(hatS, hatS);
@@ -4036,7 +4042,8 @@ function stepLocalGuestPhysics(f, dt) {
       _localPhys.onWall = touchedWall;
       _localPhys.wallDir = wallSide;
     }
-    if (inDown && grounded && _localPhys.dashTimer <= 0) {
+    if (_localPhys.crouchCd > 0) _localPhys.crouchCd--;
+    if (inDown && grounded && _localPhys.dashTimer <= 0 && (_localPhys.isCrouching || !(_localPhys.crouchCd > 0))) {
       if (!_localPhys.isCrouching) {
         _localPhys.isCrouching = true;
         _localPhys.y += f.jg ? 28 : 20;
@@ -4047,6 +4054,7 @@ function stepLocalGuestPhysics(f, dt) {
       _localPhys.isCrouching = false;
       _localPhys.y -= f.jg ? 28 : 20;
       _localPhys.h = f.jg ? 84 : 56;
+      _localPhys.crouchCd = 14;
     }
   }
   const subAlpha = Math.max(0, Math.min(1, _localPhys.acc / FIXED_DT));
@@ -4208,7 +4216,11 @@ function applySnapshotInterpolation(now) {
         pr.y = a.y + dy * alpha;
         let da = b.a - a.a;
         da = Math.atan2(Math.sin(da), Math.cos(da));
-        pr.angle = Math.atan2(Math.sin(a.a + da * alpha), Math.cos(a.a + da * alpha));
+        if (Math.abs(da) > 0.42) {
+          pr.angle = alpha < 0.5 ? a.a : b.a;
+        } else {
+          pr.angle = Math.atan2(Math.sin(a.a + da * alpha), Math.cos(a.a + da * alpha));
+        }
       }
       pr._interpolated = true;
     } else if (b) {
@@ -5016,6 +5028,8 @@ function draw() {
   let dt = (now - lastDrawTime) / 1e3;
   lastDrawTime = now;
   dt = Math.min(dt, 0.1);
+  const _profOn = !!window.SS_PERF_LOG;
+  const _p0 = _profOn ? performance.now() : 0;
   applySnapshotInterpolation(now);
   if (!window._fpsSamples) {
     window._fpsSamples = [];
@@ -5233,9 +5247,21 @@ function draw() {
   mousePos.y = (mouseScreenY - offsetY) / scale + (camY - VIEW_H / 2);
   ctx.clearRect(0, 0, uiW, uiH);
   const _pRef = myPlayer && !myPlayer.isDead ? myPlayer : null;
-  const _bgX = camX + (_pRef ? ((_pRef.x || 0) - VIEW_W * 0.5) * 0.45 : 0);
-  const _bgY = camY + (_pRef ? ((_pRef.y || 0) - VIEW_H * 0.5) * 0.30 : 0);
+  const _tgtBgX = camX + (_pRef ? ((_pRef.x || 0) - VIEW_W * 0.5) * 0.45 : 0);
+  const _tgtBgY = camY + (_pRef ? ((_pRef.y || 0) - VIEW_H * 0.5) * 0.30 : 0);
+  if (typeof window._smoothBgX !== "number" || Math.abs(_tgtBgX - window._smoothBgX) > 400) {
+    window._smoothBgX = _tgtBgX;
+    window._smoothBgY = _tgtBgY;
+  } else {
+    const _bgA = 1 - Math.exp(-16 * dt);
+    window._smoothBgX += (_tgtBgX - window._smoothBgX) * _bgA;
+    window._smoothBgY += (_tgtBgY - window._smoothBgY) * _bgA;
+  }
+  const _bgX = window._smoothBgX;
+  const _bgY = window._smoothBgY;
+  const _pBg0 = _profOn ? performance.now() : 0;
   drawBackgroundFullScreen(ctx, gameState.stageTheme, uiW, uiH, _bgX, _bgY, gameState.stageId);
+  const _pBg1 = _profOn ? performance.now() : 0;
   const fairViewW = VIEW_W * baseScale;
   const fairViewH = VIEW_H * baseScale;
   const fairViewX = (uiW - fairViewW) * 0.5;
@@ -6347,6 +6373,7 @@ function draw() {
       _fpByTarget.set(fp.targetId, fp);
     }
   }
+  const _pChar0 = _profOn ? performance.now() : 0;
   for (let i = 0; i < gameState.fighters.length; i++) {
     const f = gameState.fighters[i];
     if (f.isDead || f.spec) continue;
@@ -6392,6 +6419,7 @@ function draw() {
     if (f.x + 140 < cullLeft || f.x - 140 > cullRight || f.y + 140 < cullTop || f.y - 140 > cullBottom) continue;
     drawCharacter(f.x, f.y, f, frameNow);
   }
+  if (typeof renderMeleeSlashes === "function") renderMeleeSlashes(ctx, frameNow);
   if (gameState.stageHazard === "poison_rise" && gameState.hazards && gameState.hazards.poisonY !== void 0) {
     const py = gameState.hazards.poisonY;
     const dw = WORLD_W || 1600;
@@ -6409,7 +6437,9 @@ function draw() {
       ctx.fill();
     }
   }
+  const _pPart0 = _profOn ? performance.now() : 0;
   renderParticles(ctx, particles, _cullBox);
+  const _pPart1 = _profOn ? performance.now() : 0;
   if (typeof renderExplosions !== "undefined") renderExplosions(ctx, explosions);
   for (let i = 0; i < flyingPickups.length; i++) {
     const fp = flyingPickups[i];
@@ -6968,7 +6998,8 @@ function draw() {
       }
       const dispA = f._dispLaserA;
       const lFacingLeft = Math.abs(dispA) > Math.PI / 2;
-      const lWeaponY = (f.isCrouching ? 8 : -2) * sc * (lFacingLeft ? -1 : 1);
+      const lCrouchT = typeof f._smoothCrouchT === "number" ? f._smoothCrouchT : (f.isCrouching ? 1 : 0);
+      const lWeaponY = (-2 + lCrouchT * 10) * sc * (lFacingLeft ? -1 : 1);
       const lCos = Math.cos(dispA), lSin = Math.sin(dispA);
       const lBaseX = (f.jg ? f.x + 24 : f.x + 12) - lSin * lWeaponY;
       const lBaseY = ((f.jg ? f.y + 38 : f.y + 25) - (f.isCrouching ? (f.jg ? 28 : 20) : 0) + (f._weaponBobY || 0) * sc) + lCos * lWeaponY;
@@ -7120,7 +7151,8 @@ function draw() {
     const facingLeft = Math.abs(baseAng) > Math.PI / 2;
     const flipY = facingLeft ? -1 : 1;
     const pivLocalX = (15 + (awpF._awpLaserOffX || 0)) * sc;
-    const pivLocalY = ((isCrouch ? 8 : -2) + (awpF._awpLaserOffY || 0)) * sc * flipY;
+    const awpCrouchT = typeof awpF._smoothCrouchT === "number" ? awpF._smoothCrouchT : (isCrouch ? 1 : 0);
+    const pivLocalY = ((-2 + awpCrouchT * 10) + (awpF._awpLaserOffY || 0)) * sc * flipY;
     const ox = fcx + bCos * pivLocalX - bSin * pivLocalY;
     const oy = fcy + bSin * pivLocalX + bCos * pivLocalY;
     const ang = baseAng + (awpF._awpLaserRot || 0);
@@ -7364,37 +7396,21 @@ function draw() {
       if (p < 0) continue;
       ctx.save();
       if (v.type === "hammer_swing") {
-        const fade = Math.pow(1 - p, 1.4);
-        const span = (v.k || 0) >= 0.35 ? 2.4 : 1.7;
-        const sweepP = Math.min(1, p * 2.2);
-        const startA = v.angle - (v.dir >= 0 ? span * 0.72 : -span * 0.72);
-        const endA = startA + (v.dir >= 0 ? 1 : -1) * span * sweepP;
-        const aMin = Math.min(startA, endA);
-        const aMax = Math.max(startA, endA);
-        ctx.lineCap = "round";
-        ctx.strokeStyle = `rgba(255,130,30,${(0.55 * fade).toFixed(2)})`;
-        ctx.lineWidth = (12 + (v.k || 0) * 14) * fade;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, 48, aMin, aMax);
-        ctx.stroke();
-        ctx.strokeStyle = `rgba(255,244,200,${(0.9 * fade).toFixed(2)})`;
-        ctx.lineWidth = (4 + (v.k || 0) * 3) * fade;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, 55, aMin, aMax);
-        ctx.stroke();
+        // Replaced by hammerhead-locked 3-layer smear ribbon in renderer/character.js (keep entry for blackout light)
       } else if (v.type === "hammer_impact") {
         const fade = 1 - p;
-        if (p < 0.16) {
+        const isWall = !!v.wall;
+        if (p < 0.15) {
           ctx.save();
           ctx.translate(v.x, v.y);
           ctx.fillStyle = "#fff3c0";
           ctx.strokeStyle = "#0d0f17";
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          const sr = 24 + (v.k || 0) * 22;
-          for (let j = 0; j < 14; j++) {
-            const a = j * Math.PI * 2 / 14;
-            const r = j % 2 ? sr * 0.38 : sr;
+          const sr = isWall ? (12 + (v.k || 0) * 10) : (20 + (v.k || 0) * 18);
+          for (let j = 0; j < 10; j++) {
+            const a = j * Math.PI * 2 / 10;
+            const r = j % 2 ? sr * 0.36 : sr;
             if (j === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
             else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
           }
@@ -7403,19 +7419,13 @@ function draw() {
           ctx.stroke();
           ctx.restore();
         }
-        for (const m of [1, 0.6]) {
-          ctx.strokeStyle = `rgba(230,210,175,${(fade * 0.9).toFixed(2)})`;
-          ctx.lineWidth = 5 * m * fade + 1;
-          ctx.beginPath();
-          ctx.ellipse(v.x, v.y + 18, (75 + (v.k || 0) * 45) * p * m, 16 * p * m, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
         ctx.fillStyle = `rgba(255,211,77,${fade.toFixed(2)})`;
-        for (let j = 0; j < 12; j++) {
-          const a = j * 0.523 + 0.2;
-          const r = 14 + p * (45 + (v.k || 0) * 35);
+        const spCount = isWall ? 7 : 10;
+        for (let j = 0; j < spCount; j++) {
+          const a = j * (Math.PI * 2 / spCount) + 0.2;
+          const r = (isWall ? 6 : 12) + p * ((isWall ? 22 : 38) + (v.k || 0) * (isWall ? 16 : 28));
           ctx.beginPath();
-          ctx.arc(v.x + Math.cos(a) * r, v.y + Math.sin(a) * r + p * p * 18, 3.6 * fade, 0, Math.PI * 2);
+          ctx.arc(v.x + Math.cos(a) * r, v.y + Math.sin(a) * r + p * p * 14, (isWall ? 2.4 : 3.2) * fade, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (v.type === "lightning_cast") {
@@ -7652,6 +7662,7 @@ function draw() {
     ctx.restore();
   }
   ctx.restore();
+  const _pHud0 = _profOn ? performance.now() : 0;
   if (hasWideClip || hasTallClip) {
     ctx.save();
     ctx.fillStyle = "rgba(6, 9, 16, 0.62)";
@@ -8602,10 +8613,22 @@ function draw() {
     displayPing = Math.round(ping);
     lastPingUIDraw = performance.now();
   }
+  if (_profOn && window.SSPerf) {
+    window.SSPerf.recordFrame(_p0, _pBg0, _pBg1, _pChar0, _pPart0, _pPart1, _pHud0, performance.now());
+  }
   frameCount++;
   const _fpsElapsed = performance.now() - lastFpsUpdate;
   if (_fpsElapsed >= 1e3) {
     fps = Math.round(frameCount * 1e3 / _fpsElapsed);
+    if (window.SSPerf && lobby && lobby.classList.contains("hidden") && !window._isMenuDemo) {
+      window.SSPerf.flushSecond(
+        fps,
+        gameState.stageId,
+        gameState.fighters ? gameState.fighters.length : 0,
+        particles.length,
+        gameState.projectiles ? gameState.projectiles.length : 0
+      );
+    }
     frameCount = 0;
     lastFpsUpdate = performance.now();
     const inGameNow = lobby && lobby.classList.contains("hidden");

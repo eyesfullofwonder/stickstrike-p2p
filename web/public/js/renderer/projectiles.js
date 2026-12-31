@@ -28,7 +28,12 @@ function renderProjectiles(ctx, projectiles, dt) {
       if (p.targetAngle !== void 0) {
         let da = p.targetAngle - (p.angle || 0);
         da = Math.atan2(Math.sin(da), Math.cos(da));
-        p.angle = Math.atan2(Math.sin((p.angle || 0) + da * 0.5), Math.cos((p.angle || 0) + da * 0.5));
+        if (Math.abs(da) > 0.42) {
+          p.angle = p.targetAngle;
+        } else {
+          const aLerp = 1 - Math.exp(-30 * safeDt);
+          p.angle = Math.atan2(Math.sin((p.angle || 0) + da * aLerp), Math.cos((p.angle || 0) + da * aLerp));
+        }
       }
     }
     ctx.save();
@@ -61,44 +66,72 @@ function renderProjectiles(ctx, projectiles, dt) {
         ctx.fill();
       }
     } else if (p.type === "pellet") {
-      ctx.fillStyle = "#0b0d14";
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle || 0);
+      const pg = ctx.createLinearGradient(-12, 0, 2, 0);
+      pg.addColorStop(0, "rgba(249, 115, 22, 0)");
+      pg.addColorStop(0.55, "rgba(251, 146, 60, 0.72)");
+      pg.addColorStop(1, "#fef08a");
+      ctx.fillStyle = pg;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 5.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fbbf24";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (p.type === "bullet" || p.type === "bolt") {
-      ctx.translate(p.x + (p.type === "bolt" ? 4 : 5), p.y + (p.type === "bolt" ? 1.5 : 2));
-      ctx.rotate(p.angle);
-      const traceLength = p.type === "bolt" ? 76 : 48;
-      const bg = ctx.createLinearGradient(-traceLength, 0, 0, 0);
-      bg.addColorStop(0, "rgba(255, 220, 130, 0)");
-      bg.addColorStop(0.55, p.type === "bolt" ? "rgba(56, 189, 248, 0.55)" : (p.col || "rgba(250, 204, 21, 0.65)"));
-      bg.addColorStop(1, "#ffffff");
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.moveTo(5, 0);
-      ctx.lineTo(-traceLength, p.type === "bolt" ? -3.4 : -2.6);
-      ctx.lineTo(-traceLength, p.type === "bolt" ? 3.4 : 2.6);
+      ctx.moveTo(2.5, 0);
+      ctx.lineTo(-12, -2.0);
+      ctx.lineTo(-12, 2.0);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#0b0d14";
       ctx.beginPath();
-      ctx.roundRect(-8, -3.6, 15, 7.2, 3.5);
+      ctx.arc(0, 0, 3.9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = p.type === "bolt" ? "#38bdf8" : "#facc15";
+      ctx.fillStyle = "#fb923c";
       ctx.beginPath();
-      ctx.roundRect(-6.5, -2.4, 12.5, 4.8, 2.4);
+      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fffbeb";
+      ctx.beginPath();
+      ctx.arc(0.7, 0, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === "bullet" || p.type === "bolt") {
+      const isBolt = p.type === "bolt";
+      ctx.translate(p.x + (isBolt ? 4 : 5), p.y + (isBolt ? 1.5 : 2));
+      ctx.rotate(p.angle);
+      const traceLength = isBolt ? 56 : 28;
+      const bg = ctx.createLinearGradient(-traceLength, 0, 3, 0);
+      bg.addColorStop(0, isBolt ? "rgba(56, 189, 248, 0)" : "rgba(249, 115, 22, 0)");
+      bg.addColorStop(0.5, isBolt ? "rgba(56, 189, 248, 0.65)" : "rgba(250, 204, 21, 0.55)");
+      bg.addColorStop(1, "#ffffff");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(4, 0);
+      ctx.lineTo(-traceLength, isBolt ? -2.2 : -1.7);
+      ctx.lineTo(-traceLength, isBolt ? 2.2 : 1.7);
+      ctx.closePath();
+      ctx.fill();
+      // Compact tapered tracer slug (no chunky pill!)
+      const noseX = isBolt ? 6.5 : 4.8;
+      const tailX = isBolt ? -5.5 : -4.2;
+      const halfH = isBolt ? 2.1 : 2.3;
+      ctx.fillStyle = "#0b0d14";
+      ctx.beginPath();
+      ctx.moveTo(noseX + 1.4, 0);
+      ctx.quadraticCurveTo(noseX * 0.3, -halfH - 1.0, tailX, -halfH * 0.65 - 0.6);
+      ctx.lineTo(tailX - 0.8, 0);
+      ctx.lineTo(tailX, halfH * 0.65 + 0.6);
+      ctx.quadraticCurveTo(noseX * 0.3, halfH + 1.0, noseX + 1.4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = isBolt ? "#38bdf8" : "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(noseX, 0);
+      ctx.quadraticCurveTo(noseX * 0.25, -halfH, tailX + 0.4, -halfH * 0.55);
+      ctx.lineTo(tailX, 0);
+      ctx.lineTo(tailX + 0.4, halfH * 0.55);
+      ctx.quadraticCurveTo(noseX * 0.25, halfH, noseX, 0);
+      ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.roundRect(-3, -1.3, 8, 2.6, 1.3);
+      ctx.ellipse(noseX * 0.35, 0, isBolt ? 3.2 : 2.3, isBolt ? 0.95 : 1.05, 0, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.type === "missile") {
       ctx.translate(p.x + 15, p.y + 7.5);
@@ -189,8 +222,10 @@ function renderProjectiles(ctx, projectiles, dt) {
       ig.addColorStop(0.4, "#aaffff");
       ig.addColorStop(0.8, "#00aaff");
       ig.addColorStop(1, "rgba(0, 170, 255, 0)");
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = "#00ffff";
+      ctx.fillStyle = "rgba(0, 229, 255, 0.28)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = ig;
       ctx.beginPath();
       ctx.arc(0, 0, 9, 0, Math.PI * 2);
@@ -211,8 +246,6 @@ function renderProjectiles(ctx, projectiles, dt) {
       gg.addColorStop(0, "#2ecc71");
       gg.addColorStop(0.6, "#27ae60");
       gg.addColorStop(1, "#145a32");
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
       ctx.fillStyle = gg;
       ctx.beginPath();
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
@@ -230,8 +263,10 @@ function renderProjectiles(ctx, projectiles, dt) {
     } else if (p.type === "shrapnel") {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.spinAngle || p.angle);
-      ctx.shadowBlur = 10;
-      ctx.shadowColor = "#ff6b35";
+      ctx.fillStyle = "rgba(255, 107, 53, 0.35)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#ffb347";
       ctx.beginPath();
       ctx.moveTo(0, -5);
@@ -248,8 +283,6 @@ function renderProjectiles(ctx, projectiles, dt) {
       metal.addColorStop(0.5, "#aaaaaa");
       metal.addColorStop(1, "#555555");
       ctx.fillStyle = metal;
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = "rgba(0,0,0,0.5)";
       for (let n = 0; n < 4; n++) {
         ctx.rotate(Math.PI / 2);
         ctx.beginPath();

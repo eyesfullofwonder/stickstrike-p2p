@@ -1418,7 +1418,7 @@
         pointer-events: none !important;
         cursor: default !important;
     }
-    body.menu-demo-active #game-container > *:not(#bgCanvas):not(#gameCanvas),
+    body.menu-demo-active #game-container > *:not(#bgCanvas):not(#bgParallaxWrap):not(#gameCanvas),
     body.menu-demo-active #room-lobby-overlay,
     body.menu-demo-active #matchOverModal {
         display: none !important;
@@ -3102,6 +3102,7 @@
 
 <!-- " "  SCRIPTS " "  -->
 <script type="module" src="./src/main.js"></script>
+<script defer src="js/perf_prof.js"></script>
 <script defer src="js/cosmetics.js"></script>
 <script defer src="js/renderer/shared.js"></script>
 <script defer src="js/renderer/weapons.js"></script>

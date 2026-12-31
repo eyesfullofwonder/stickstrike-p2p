@@ -758,7 +758,8 @@ function getWeaponPickupDelayMs(wType) {
       this.jumping = true;
     }
     this.lastRestingAngle = restingOn ? restingOn.parentAngle : void 0;
-    if (this.input.down && grounded && this.dashTimer <= 0) {
+    if (this._crouchCd > 0) this._crouchCd--;
+    if (this.input.down && grounded && this.dashTimer <= 0 && (this.isCrouching || !(this._crouchCd > 0))) {
       if (!this.isCrouching) {
         this.isCrouching = true;
         this._crouchBaseY = this.y;
@@ -771,6 +772,7 @@ function getWeaponPickupDelayMs(wType) {
         this.isCrouching = false;
         this.y -= 20;
         this.h = 56;
+        this._crouchCd = 14;
       }
     }
     if (this.isJuggernaut && this.isCrouching && this.h !== 56) {
@@ -1763,80 +1765,145 @@ function getWeaponPickupDelayMs(wType) {
     }
     const isSpleef = room && room.currentStage && room.currentStage.mutator === "spleef";
     const isWarmup = room && (room.modeType === "ffa" || room.modeType === "deathmatch") && room.state === "WAITING_FOR_PLAYERS";
-    if (room && room.fighters) {
-      const hRewindMs = !this.isCPU && (this._rttMs || 0) >= 18 ? Math.min(150, Math.round(this._rttMs * 0.5 + 40)) : 0;
-      const hNowRew = hRewindMs > 0 ? performance.now() - hRewindMs : 0;
-      for (const f of room.fighters) {
-        if (f === this || f.isDead || f.isSpectator) continue;
-        if (room.modeType === "team" && f.team && f.team === this.team) continue;
-        if (room.isJuggernautRound && !this.isJuggernaut && !f.isJuggernaut) continue;
-        let fx = f.x, fy = f.y, fw = f.w || 32, fh = f.h || 50;
-        if (hRewindMs > 0 && f._posHist && f._posHist.length > 0) {
-          const hist = samplePosHistory(f._posHist, hNowRew);
-          if (hist) {
-            fx = hist.x;
-            fy = hist.y;
-            fw = hist.w;
-            fh = hist.h;
+    const sc = this.isJuggernaut ? 1.35 : 1;
+    let localAim = dir >= 0 ? (this.angle || 0) : Math.PI - (this.angle || 0);
+    localAim = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(localAim), Math.cos(localAim)) * 0.80));
+    const startA = (k >= 0.35 ? -1.75 : -1.55) + localAim;
+    const endA = (k >= 0.35 ? 0.44 : 0.34) + localAim;
+    const wallR = 14 * sc;
+    const hitR = 26 * sc;
+    const arcSteps = 12;
+    const hitFighters = new Set();
+    const hitBoxes = new Set();
+    const hitGlass = new Set();
+    let hitSoundPlayed = false;
+    let wallHitPt = null;
+    const hRewindMs = !this.isCPU && (this._rttMs || 0) >= 18 ? Math.min(150, Math.round(this._rttMs * 0.5 + 40)) : 0;
+    const hNowRew = hRewindMs > 0 ? performance.now() - hRewindMs : 0;
+    const plats = room && room.currentStage && room.currentStage.platforms ? room.currentStage.platforms : null;
+
+    // Step along the actual aimed hammer arc and STOP immediately if the hammer head hits a solid wall/platform!
+    for (let s = 0; s <= arcSteps; s++) {
+      const frac = s / arcSteps;
+      const a = startA + (endA - startA) * frac;
+      const hxOff = (4 + 9 * frac) + Math.cos(a) * 51;
+      const hyOff = (-10 + 14 * frac) + Math.sin(a) * 51;
+      const headX = centerX + dir * hxOff * sc;
+      const headY = centerY + hyOff * sc;
+
+      // 1. Check breakable glass first (shatters through) and solid walls/platforms (stops the swing!)
+      if (plats) {
+        let bestWallDistSq = Infinity;
+        for (const p of plats) {
+          if (!p || p._broken || p._hidden || p.isGhost || p.type === "lava" || p.type === "water" || p.type === "bounce") continue;
+          const pw = p.w || 50;
+          const ph = p.h || 20;
+          const cx = Math.max(p.x, Math.min(headX, p.x + pw));
+          const cy = Math.max(p.y, Math.min(headY, p.y + ph));
+          const dSq = (cx - headX) * (cx - headX) + (cy - headY) * (cy - headY);
+          if (p.breakable || p.type === "glass") {
+            if (!hitGlass.has(p) && dSq <= hitR * hitR) {
+              hitGlass.add(p);
+              hitAny = true;
+              hitSoundPlayed = true;
+              carveGlassPlatform(plats, p, headX, headY, 78, Math.max(38, dmg), room);
+            }
+          } else if (dSq <= wallR * wallR && dSq < bestWallDistSq) {
+            bestWallDistSq = dSq;
+            wallHitPt = { x: Math.round(cx), y: Math.round(cy) };
           }
         }
-        if (inOverheadSwingArc(centerX, centerY, dir, reach, fx, fy, fw, fh)) {
-          hitAny = true;
-          if (f.buffAegis) {
-            f.buffAegis = false;
+      }
+
+      // 2. Fighters hit at this point along the arc
+      if (room && room.fighters) {
+        for (const f of room.fighters) {
+          if (f === this || f.isDead || f.isSpectator || hitFighters.has(f)) continue;
+          if (room.modeType === "team" && f.team && f.team === this.team) continue;
+          if (room.isJuggernautRound && !this.isJuggernaut && !f.isJuggernaut) continue;
+          let fx = f.x, fy = f.y, fw = f.w || 32, fh = f.h || 50;
+          if (hRewindMs > 0 && f._posHist && f._posHist.length > 0) {
+            const hist = samplePosHistory(f._posHist, hNowRew);
+            if (hist) { fx = hist.x; fy = hist.y; fw = hist.w; fh = hist.h; }
+          }
+          const cx = Math.max(fx, Math.min(headX, fx + fw));
+          const cy = Math.max(fy, Math.min(headY, fy + fh));
+          if ((cx - headX) * (cx - headX) + (cy - headY) * (cy - headY) <= hitR * hitR) {
+            hitFighters.add(f);
+            hitAny = true;
+            if (f.buffAegis) {
+              f.buffAegis = false;
+              if (room.io) {
+                room.io.to(room.id).emit("sfx", { type: "aegis_break", x: Math.round(f.x + f.w * 0.5), y: Math.round(f.y + f.h * 0.5) });
+                room.io.to(room.id).emit("vfx", { type: "aegis_break", x: f.x + f.w * 0.5, y: f.y + f.h * 0.5 });
+              }
+              continue;
+            }
+            const finalDmg = isSpleef ? 0 : dmg;
+            const curHp = f.health || 0;
+            const newHp = Math.max(0, curHp - finalDmg);
+            f.health = newHp;
+            f._lastDamageTime = now;
+            f._revealUntil = now + 1e3;
+            if (!isWarmup && curHp > 0 && newHp <= 0 && finalDmg > 0) {
+              this.kills++;
+              if (typeof room.announceKill === "function") {
+                room.announceKill(this, f, { isHeadshot: false, isMelee: true });
+              }
+              if (this.perk === "vampire") {
+                this.health = Math.min(this.maxHealth, this.health + 15);
+              }
+            }
+            if (onEvent && finalDmg > 0) onEvent("dmg", Math.round(finalDmg), this.id);
+            const awayDir = (f.x + f.w * 0.5) >= centerX ? 1 : -1;
+            if (k < 0.15) {
+              applyFighterKnockback(f, awayDir * 2.2, -11.5, room, false);
+            } else {
+              const kbX = awayDir * (8 + k * 24);
+              const kbY = -(6.5 + k * 9.5);
+              applyFighterKnockback(f, kbX, kbY, room, false);
+            }
+            f._hammerLaunched = { ownerId: this.id, expiresAt: now + 1300, iceBonusUsed: false };
+            if (k >= 0.75) {
+              f._airDashLockUntil = Math.max(f._airDashLockUntil || 0, now + (w.airLockMs || 600));
+            }
             if (room.io) {
-              room.io.to(room.id).emit("sfx", { type: "aegis_break", x: Math.round(f.x + f.w * 0.5), y: Math.round(f.y + f.h * 0.5) });
-              room.io.to(room.id).emit("vfx", { type: "aegis_break", x: f.x + f.w * 0.5, y: f.y + f.h * 0.5 });
+              hitSoundPlayed = true;
+              room.io.to(room.id).emit("sfx", { type: "hammer_hit", x: Math.round(f.x), y: Math.round(f.y) });
+              room.io.to(room.id).emit("vfx", { type: "hammer_impact", x: Math.round(f.x + f.w * 0.5), y: Math.round(f.y + f.h * 0.5), k: +k.toFixed(2) });
+              room.io.to(room.id).emit("vfx", { type: "hit", x: Math.round(f.x + f.w * 0.5), y: Math.round(f.y + f.h * 0.5), dmg: finalDmg, col: "#ff8a1e", targetId: f.id });
             }
-            continue;
-          }
-          const finalDmg = isSpleef ? 0 : dmg;
-          const curHp = f.health || 0;
-          const newHp = Math.max(0, curHp - finalDmg);
-          f.health = newHp;
-          f._lastDamageTime = now;
-          f._revealUntil = now + 1e3;
-          if (!isWarmup && curHp > 0 && newHp <= 0 && finalDmg > 0) {
-            this.kills++;
-            if (typeof room.announceKill === "function") {
-              room.announceKill(this, f, { isHeadshot: false, isMelee: true });
-            }
-            if (this.perk === "vampire") {
-              this.health = Math.min(this.maxHealth, this.health + 15);
-            }
-          }
-          if (onEvent && finalDmg > 0) onEvent("dmg", Math.round(finalDmg), this.id);
-          const awayDir = (f.x + f.w * 0.5) >= centerX ? 1 : -1;
-          if (k < 0.15) {
-            applyFighterKnockback(f, awayDir * 2.2, -11.5, room, false);
-          } else {
-            const kbX = awayDir * (8 + k * 24);
-            const kbY = -(6.5 + k * 9.5);
-            applyFighterKnockback(f, kbX, kbY, room, false);
-          }
-          f._hammerLaunched = { ownerId: this.id, expiresAt: now + 1300, iceBonusUsed: false };
-          if (k >= 0.75) {
-            f._airDashLockUntil = Math.max(f._airDashLockUntil || 0, now + (w.airLockMs || 600));
-          }
-          if (room.io) {
-            room.io.to(room.id).emit("sfx", { type: "hammer_hit", x: Math.round(f.x), y: Math.round(f.y) });
-            room.io.to(room.id).emit("vfx", { type: "hammer_impact", x: Math.round(f.x + f.w * 0.5), y: Math.round(f.y + f.h * 0.5), k: +k.toFixed(2) });
-            room.io.to(room.id).emit("vfx", { type: "hit", x: Math.round(f.x + f.w * 0.5), y: Math.round(f.y + f.h * 0.5), dmg: finalDmg, col: "#ff8a1e", targetId: f.id });
           }
         }
       }
-    }
-    if (room && room.boxes) {
-      for (const b of room.boxes) {
-        if (!b || b.broken || b.hp <= 0) continue;
-        if (inOverheadSwingArc(centerX, centerY, dir, reach, b.x, b.y, b.w || 40, b.h || 40)) {
-          hitAny = true;
-          b.hp -= dmg;
-          b.dx = (b.dx || 0) + dir * (6 + k * 14);
-          b.dy = (b.dy || 0) - (4 + k * 6);
+
+      // 3. Boxes hit at this point along the arc (never hits boxes behind you or past a wall!)
+      if (room && room.boxes) {
+        for (const b of room.boxes) {
+          if (!b || b.broken || b.hp <= 0 || hitBoxes.has(b)) continue;
+          const bw = b.w || 40, bh = b.h || 40;
+          const cx = Math.max(b.x, Math.min(headX, b.x + bw));
+          const cy = Math.max(b.y, Math.min(headY, b.y + bh));
+          if ((cx - headX) * (cx - headX) + (cy - headY) * (cy - headY) <= hitR * hitR) {
+            hitBoxes.add(b);
+            hitAny = true;
+            b.hp -= dmg;
+            b.dx = (b.dx || 0) + dir * (6 + k * 14);
+            b.dy = (b.dy || 0) - (4 + k * 6);
+            if (room.io && !hitSoundPlayed) {
+              hitSoundPlayed = true;
+              const bx = Math.round(cx), by = Math.round(cy);
+              room.io.to(room.id).emit("sfx", { type: "hammer_hit", x: bx, y: by });
+              room.io.to(room.id).emit("vfx", { type: "hammer_impact", x: bx, y: by, k: +(k * 0.75).toFixed(2) });
+            }
+          }
         }
       }
+
+      // Stop the swing arc right at the wall/platform contact point so nothing behind it gets hit!
+      if (wallHitPt) break;
     }
+
     if (room && room.currentStage && room.currentStage._iceTerrain && room.currentStage._iceTerrain.hasIce) {
       const ice = room.currentStage._iceTerrain;
       const samples = [
@@ -1859,6 +1926,7 @@ function getWeaponPickupDelayMs(wType) {
               if (room.io) {
                 if (!shattered) {
                   shattered = true;
+                  hitSoundPlayed = true;
                   room.io.to(room.id).emit("sfx", { type: "ice_shatter", x: Math.round(sx), y: Math.round(sy) });
                 }
                 room.io.to(room.id).emit("vfx", { type: "ice_carve", x: Math.round(sx), y: Math.round(sy), r: rCarve, s: seed });
@@ -1867,14 +1935,10 @@ function getWeaponPickupDelayMs(wType) {
           }
         }
       }
-    } else if (room && room.currentStage && room.currentStage.platforms) {
-      for (const p of room.currentStage.platforms) {
-        if (!p || p._broken || p._hidden || !(p.breakable || p.type === "glass")) continue;
-        if (inOverheadSwingArc(centerX, centerY, dir, reach, p.x, p.y, p.w || 50, p.h || 20)) {
-          hitAny = true;
-          carveGlassPlatform(room.currentStage.platforms, p, centerX + dir * 48, centerY, 78, Math.max(38, dmg), room);
-        }
-      }
+    }
+    if (wallHitPt && room && room.io && !hitSoundPlayed) {
+      room.io.to(room.id).emit("sfx", { type: "hammer_hit", x: wallHitPt.x, y: wallHitPt.y });
+      room.io.to(room.id).emit("vfx", { type: "hammer_impact", x: wallHitPt.x, y: wallHitPt.y, k: +(Math.min(0.6, 0.12 + k * 0.48)).toFixed(2), wall: true });
     }
     if (!hitAny) {
       this._hammerMissLockUntil = now + (w.missLockMs || 500);
@@ -1946,9 +2010,9 @@ function getWeaponPickupDelayMs(wType) {
       const weaponY = (this.isCrouching ? 8 : -2) * scale;
       const isBareFist = this.perk === "martial_artist" || this.isJuggernaut;
       const isKnifeSlash = !isHeavy && !isBareFist;
-      const pw = isKnifeSlash ? 20 : 10;
-      const ph = isKnifeSlash ? 22 : 10;
-      const reach = isKnifeSlash ? 18 : 15;
+      const pw = isKnifeSlash ? 14 : 10;
+      const ph = isKnifeSlash ? 16 : 10;
+      const reach = isKnifeSlash ? 14 : 15;
       projectiles.push(new Projectile(this, {
         x: centerX + Math.cos(this.angle) * reach - Math.sin(this.angle) * weaponY - pw / 2,
         y: centerY + Math.sin(this.angle) * reach + Math.cos(this.angle) * weaponY - ph / 2,
@@ -2572,10 +2636,13 @@ class Projectile {
     this.isPunch = !!props.isPunch;
     this.isHeavy = !!props.isHeavy;
     this.hitKb = props.hitKb || 0;
+    this.upLift = props.upLift !== void 0 ? props.upLift : null;
+    this.noHeadshot = !!props.noHeadshot;
     this.ownerGrace = props.ownerGrace !== void 0 ? props.ownerGrace : 999;
     this.startX = props.startX !== void 0 ? props.startX : this.x;
     this.startY = props.startY !== void 0 ? props.startY : this.y;
     this.maxDist = props.maxDist || 0;
+    this._baseSpeed = Math.hypot(this.dx || 0, this.dy || 0);
     this._parried = false;
     this.hitTargets = props.hitTargets || null;
   }
@@ -2726,6 +2793,7 @@ class Projectile {
           }
           this.dx *= -1.5;
           this.dy *= -1.5;
+          this.angle = Math.atan2(this.dy, this.dx);
           this.owner = f;
           this.dmg *= 1.5;
           this._parried = true;
@@ -2737,7 +2805,7 @@ class Projectile {
         }
         let isHeadshot = false;
         let isLegshot = false;
-        const noHeadshot = this.type === "blood_bolt" || this.isPunch && this.owner && this.owner.perk === "martial_artist";
+        const noHeadshot = this.noHeadshot || this.type === "blood_bolt" || this.isPunch && this.owner && this.owner.perk === "martial_artist";
         const fH = fh || (f.isJuggernaut ? 84 : 56);
         const headH = f.isJuggernaut ? 22 : 15;
         const hitCenterY = this.y + (this.h || 0) * 0.5;
@@ -2905,19 +2973,52 @@ class Projectile {
         const py = this.y + (this.h || 4) / 2;
         const dist = Math.hypot(px - bx, py - by);
         if (dist <= br + 4 && dist > 0.01) {
+          if (this.type === "harpoon_hook") {
+            this.dead = true;
+            if (this.owner && this.owner._harpoon && this.owner._harpoon.projId === this.id) {
+              this.owner._harpoon = { phase: "missed", x: this.x, y: this.y, reelMs: 0 };
+            }
+            if (room && room.io) {
+              room.io.to(room.id).emit("sfx", { type: "bounce", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
+              room.io.to(room.id).emit("vfx", { type: "bumper_hit", x: bx, y: by, r: br, col: p.col || "#f43f5e" });
+            }
+            return true;
+          }
           const nx = (px - bx) / dist;
           const ny = (py - by) / dist;
           const dot = this.dx * nx + this.dy * ny;
-          this.dx = (this.dx - 2 * dot * nx) * 1.12;
-          this.dy = (this.dy - 2 * dot * ny) * 1.12;
-          this.x = bx + nx * (br + 7) - (this.w || 4) / 2;
-          this.y = by + ny * (br + 7) - (this.h || 4) / 2;
-          this.ownerGrace = 0;
-          if (room) {
-            room.io.to(room.id).emit("sfx", { type: "bounce", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
-            room.io.to(room.id).emit("vfx", { type: "bumper_hit", x: bx, y: by, r: br, col: p.col || "#f43f5e" });
+          if (dot < 0) {
+            let ndx = (this.dx - 2 * dot * nx) * 1.12;
+            let ndy = (this.dy - 2 * dot * ny) * 1.12;
+            const nSpd = Math.hypot(ndx, ndy);
+            const maxSpd = Math.min(38, Math.max(14, (this._baseSpeed || nSpd) * 1.5));
+            if (nSpd > maxSpd && nSpd > 0.01) {
+              const s = maxSpd / nSpd;
+              ndx *= s;
+              ndy *= s;
+            }
+            this.dx = ndx;
+            this.dy = ndy;
+            this.angle = Math.atan2(this.dy, this.dx);
+            this.x = bx + nx * (br + 7) - (this.w || 4) / 2;
+            this.y = by + ny * (br + 7) - (this.h || 4) / 2;
+            this.prevX = this.x;
+            this.prevY = this.y;
+            this.ownerGrace = 0;
+            this._bumperBounces = (this._bumperBounces || 0) + 1;
+            if (this._bumperBounces <= 2) {
+              if (this.type === "pellet") {
+                this.life = Math.max(this.life, 30);
+              } else if (this.type === "bullet" || this.type === "bolt" || this.type === "melee_bow_arrow") {
+                this.life = Math.max(this.life, 45);
+              }
+            }
+            if (room) {
+              room.io.to(room.id).emit("sfx", { type: "bounce", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
+              room.io.to(room.id).emit("vfx", { type: "bumper_hit", x: bx, y: by, r: br, col: p.col || "#f43f5e" });
+            }
+            return true;
           }
-          return false;
         }
         continue;
       }
@@ -3151,7 +3252,9 @@ class Projectile {
         else if (!kb && this.type === "melee_bow_arrow") kb = WEAPONS.bow && WEAPONS.bow.hitKb || 4.5;
         if (kb > 0) {
           const ang = this.angle || Math.atan2(this.dy || 0, this.dx || 1);
-          const upLift = this.type === "melee_sword" || this.type === "melee_javelin" ? -3 : kb >= 8 ? -2.2 : -0.8;
+          const upLift = this.upLift !== null && this.upLift !== void 0
+            ? this.upLift
+            : (this.type === "melee_sword" || this.type === "melee_javelin" ? -3 : kb >= 8 ? -2.2 : -0.8);
           applyFighterKnockback(target, Math.cos(ang) * kb, Math.sin(ang) * kb * 0.45 + upLift, room, false);
         }
       }

@@ -477,20 +477,36 @@ function _getProcTheme(key) {
   let entry = _procCache.get(k);
   if (!entry) {
     entry = _bakeThemeLayers(k);
+    entry.bitmaps = [null, null, null];
+    if (typeof createImageBitmap === "function" && typeof document !== "undefined") {
+      // Pre-upscale each 480x270 pixel-art layer 2x (960x540) with nearest-neighbor so sub-pixel scrolling never shimmers!
+      entry.layers.forEach((lc, idx) => {
+        const up = document.createElement("canvas");
+        up.width = PW * 2;
+        up.height = PH * 2;
+        const uctx = up.getContext("2d");
+        uctx.imageSmoothingEnabled = false;
+        uctx.drawImage(lc, 0, 0, PW * 2, PH * 2);
+        createImageBitmap(up).then((b) => { entry.bitmaps[idx] = b; }).catch(() => {});
+      });
+    }
     _procCache.set(k, entry);
   }
   return entry;
 }
 
 let _vignetteCanvas = null;
+let _vignetteBmp = null;
 let _vignetteKey = "";
 function _getVignetteCanvas(w, h) {
   const key = `${w}x${h}`;
-  if (_vignetteCanvas && _vignetteKey === key) return _vignetteCanvas;
+  if (_vignetteCanvas && _vignetteKey === key) return _vignetteBmp || _vignetteCanvas;
   if (!_vignetteCanvas) _vignetteCanvas = document.createElement("canvas");
   _vignetteCanvas.width = w;
   _vignetteCanvas.height = h;
   _vignetteKey = key;
+  if (_vignetteBmp && _vignetteBmp.close) _vignetteBmp.close();
+  _vignetteBmp = null;
   const vctx = _vignetteCanvas.getContext("2d");
   const r = Math.hypot(w, h) * 0.58;
   const grad = vctx.createRadialGradient(w * 0.5, h * 0.48, r * 0.42, w * 0.5, h * 0.5, r);
@@ -498,52 +514,166 @@ function _getVignetteCanvas(w, h) {
   grad.addColorStop(1, "rgba(2, 4, 10, 0.36)");
   vctx.fillStyle = grad;
   vctx.fillRect(0, 0, w, h);
+  if (typeof createImageBitmap === "function") {
+    const snapKey = key;
+    createImageBitmap(_vignetteCanvas).then((b) => {
+      if (_vignetteKey === snapKey) _vignetteBmp = b;
+      else if (b && b.close) b.close();
+    }).catch(() => {});
+  }
   return _vignetteCanvas;
 }
 
 let _bgLastCamX = -1e9;
 let _bgLastCamY = -1e9;
+let _bgDomLayers = null;
+
+function _ensureBgDomLayers(bgEl) {
+  if (_bgDomLayers && _bgDomLayers.wrap && _bgDomLayers.wrap.isConnected) return _bgDomLayers;
+  const parent = bgEl && bgEl.parentNode;
+  if (!parent || typeof document === "undefined") return null;
+  let wrap = document.getElementById("bgParallaxWrap");
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = "bgParallaxWrap";
+    wrap.style.cssText =
+      "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;";
+    const makeLayer = (z) => {
+      const c = document.createElement("canvas");
+      c.width = PW * 2;
+      c.height = PH;
+      c.style.cssText =
+        `position:absolute;top:0;left:0;z-index:${z};pointer-events:none;` +
+        "image-rendering:pixelated;will-change:transform;transform:translate3d(0,0,0);";
+      return c;
+    };
+    const farC = makeLayer(1);
+    const hazeDiv = document.createElement("div");
+    hazeDiv.style.cssText = "position:absolute;inset:0;z-index:2;pointer-events:none;";
+    const midC = makeLayer(3);
+    const vigDiv = document.createElement("div");
+    vigDiv.style.cssText =
+      "position:absolute;inset:0;z-index:4;pointer-events:none;" +
+      "background:radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 42%, rgba(2,4,10,0.36) 100%);";
+    wrap.appendChild(farC);
+    wrap.appendChild(hazeDiv);
+    wrap.appendChild(midC);
+    wrap.appendChild(vigDiv);
+    parent.insertBefore(wrap, bgEl.nextSibling);
+    _bgDomLayers = { wrap, farC, hazeDiv, midC, vigDiv, lastPack: "", lastTileW: 0, lastTileH: 0 };
+  }
+  return _bgDomLayers;
+}
 
 function drawBackgroundFullScreen(ctx, theme, w, h, camX, camY, stageId) {
-  // Source art is native 480x270 pixel-art: render bgCanvas at native 480px width (CSS pixelated upscales on GPU for free)
+  // Zero-redraw GPU-composited parallax: static sky on #bgCanvas + 2 tiled GPU layers shifted via translate3d (~0.01ms/frame!)
   const rawW = Math.max(1, Math.round(w));
   const rawH = Math.max(1, Math.round(h));
-  const bgScale = rawW > 480 ? 480 / rawW : 1;
-  const cw = Math.max(1, Math.round(rawW * bgScale));
-  const ch = Math.max(1, Math.round(rawH * bgScale));
   const packKey = (stageId && BG_STAGE_OVERRIDES[stageId]) || (PROC_THEMES[theme] ? theme : "urban");
   const showParallax = typeof window !== "undefined" ? window.SS_PARALLAX_BG !== false : true;
-  const enableMotion = showParallax;
   const cxNum = typeof camX === "number" ? camX : 0;
   const cyNum = typeof camY === "number" ? camY : 0;
-  const key = `proc2_${packKey}_${showParallax ? "p1" : "p0"}_${cw}x${ch}`;
   const bgEl = window._bgDomCanvas || (window._bgDomCanvas = document.getElementById("bgCanvas"));
 
   if (bgEl) {
-    // Mid layer speed is 0.16 in 480px space (~6 world px per 1px shift), so only redraw when shift is >= 1 visible pixel
-    const camMoved = Math.abs(cxNum - _bgLastCamX) >= 6 || Math.abs(cyNum - _bgLastCamY) >= 12;
-    if (window._bgCacheKey === key && bgEl.width === cw && bgEl.height === ch && (!enableMotion || !camMoved)) {
-      return;
+    const domL = _ensureBgDomLayers(bgEl);
+    const key = `proc3_${packKey}_${showParallax ? "p1" : "p0"}_${rawW}x${rawH}`;
+    if (window._bgCacheKey !== key) {
+      window._bgCacheKey = key;
+      const entry = _getProcTheme(packKey);
+      const { th, layers } = entry;
+      // 1. Static sky on #bgCanvas (drawn ONCE per theme/resize!)
+      if (bgEl.width !== PW || bgEl.height !== PH) {
+        bgEl.width = PW;
+        bgEl.height = PH;
+        bgEl.style.imageRendering = "pixelated";
+      }
+      const bctx = bgEl.getContext("2d", { alpha: false });
+      bctx.imageSmoothingEnabled = false;
+      if (!showParallax) {
+        const sky = th.sky || ["#141b2d", "#1e293b", "#2a3548"];
+        const grad = bctx.createLinearGradient(0, 0, 0, PH);
+        grad.addColorStop(0, sky[0]);
+        grad.addColorStop(0.55, sky[1]);
+        grad.addColorStop(1, sky[2]);
+        bctx.fillStyle = grad;
+        bctx.fillRect(0, 0, PW, PH);
+        if (domL) domL.wrap.style.display = "none";
+        return;
+      }
+      bctx.drawImage(layers[0], 0, 0, PW, PH);
+      if (domL) {
+        domL.wrap.style.display = "block";
+        if (domL.lastPack !== packKey) {
+          domL.lastPack = packKey;
+          const fctx = domL.farC.getContext("2d");
+          fctx.clearRect(0, 0, PW * 2, PH);
+          fctx.imageSmoothingEnabled = false;
+          fctx.drawImage(layers[1], 0, 0);
+          fctx.drawImage(layers[1], PW, 0);
+          const mctx = domL.midC.getContext("2d");
+          mctx.clearRect(0, 0, PW * 2, PH);
+          mctx.imageSmoothingEnabled = false;
+          mctx.drawImage(layers[2], 0, 0);
+          mctx.drawImage(layers[2], PW, 0);
+          domL.hazeDiv.style.background = th.haze || "transparent";
+        }
+        const coverScale = Math.max(rawW / PW, rawH / PH);
+        const tileW = Math.ceil(PW * coverScale);
+        const tileH = Math.ceil(PH * coverScale);
+        if (domL.lastTileW !== tileW || domL.lastTileH !== tileH) {
+          domL.lastTileW = tileW;
+          domL.lastTileH = tileH;
+          domL.coverScale = coverScale;
+          const cssW = (tileW * 2) + "px";
+          const cssH = tileH + "px";
+          domL.farC.style.width = cssW;
+          domL.farC.style.height = cssH;
+          domL.midC.style.width = cssW;
+          domL.midC.style.height = cssH;
+        }
+      }
+      _bgLastCamX = -1e9;
+      _bgLastCamY = -1e9;
     }
-    if (bgEl.width !== cw || bgEl.height !== ch) {
-      bgEl.width = cw;
-      bgEl.height = ch;
+
+    if (showParallax && domL && domL.lastTileW > 0) {
+      if (Math.abs(cxNum - _bgLastCamX) >= 0.05 || Math.abs(cyNum - _bgLastCamY) >= 0.05) {
+        _bgLastCamX = cxNum;
+        _bgLastCamY = cyNum;
+        const tileW = domL.lastTileW;
+        const tileH = domL.lastTileH;
+        const s = domL.coverScale || (tileW / PW);
+        const maxY = 16 * s;
+
+        // Far layer (0.06x)
+        const raw1 = -(cxNum * 0.06 * s);
+        const offX1 = ((raw1 % tileW) + tileW) % tileW - tileW;
+        const offY1 = Math.max(-maxY, Math.min(maxY, -cyNum * (0.06 * 0.12) * s));
+        domL.farC.style.transform = `translate3d(${offX1.toFixed(2)}px, ${(rawH - tileH + offY1).toFixed(2)}px, 0)`;
+
+        // Mid layer (0.16x)
+        const raw2 = -(cxNum * 0.16 * s);
+        const offX2 = ((raw2 % tileW) + tileW) % tileW - tileW;
+        const offY2 = Math.max(-maxY, Math.min(maxY, -cyNum * (0.16 * 0.12) * s));
+        domL.midC.style.transform = `translate3d(${offX2.toFixed(2)}px, ${(rawH - tileH + offY2).toFixed(2)}px, 0)`;
+      }
     }
-    window._bgCacheKey = key;
-    _bgLastCamX = cxNum;
-    _bgLastCamY = cyNum;
-    _renderProcToCtx(bgEl.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, enableMotion, showParallax);
     return;
   }
 
+  const bgScale = rawW > 480 ? 480 / rawW : 1;
+  const cw = Math.max(1, Math.round(rawW * bgScale));
+  const ch = Math.max(1, Math.round(rawH * bgScale));
+  const key = `proc2_${packKey}_${showParallax ? "p1" : "p0"}_${cw}x${ch}`;
   if (!window._bgCacheCanvas) window._bgCacheCanvas = document.createElement("canvas");
-  if (window._bgCacheKey !== key || window._bgCacheCanvas.width !== cw || window._bgCacheCanvas.height !== ch || (enableMotion && Math.abs(cxNum - _bgLastCamX) >= 0.25)) {
+  if (window._bgCacheKey !== key || window._bgCacheCanvas.width !== cw || window._bgCacheCanvas.height !== ch || (showParallax && Math.abs(cxNum - _bgLastCamX) >= 0.25)) {
     window._bgCacheCanvas.width = cw;
     window._bgCacheCanvas.height = ch;
     window._bgCacheKey = key;
     _bgLastCamX = cxNum;
     _bgLastCamY = cyNum;
-    _renderProcToCtx(window._bgCacheCanvas.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, enableMotion, showParallax);
+    _renderProcToCtx(window._bgCacheCanvas.getContext("2d", { alpha: false }), packKey, cw, ch, cxNum, cyNum, showParallax, showParallax);
   }
   ctx.drawImage(window._bgCacheCanvas, 0, 0, cw, ch);
 }
@@ -564,7 +694,8 @@ function _renderProcToCtx(bctx, packKey, cw, ch, camX, camY, enableMotion, showP
     bctx.restore();
     return;
   }
-  bctx.imageSmoothingEnabled = false;
+  // Layers are pre-upscaled 2x with nearest-neighbor, so bilinear here gives buttery smooth X/Y motion without pixel stretching
+  bctx.imageSmoothingEnabled = true;
   const scale = Math.max(cw / PW, ch / PH);
   const drawW = Math.ceil(PW * scale);
   const drawH = Math.ceil(PH * scale);
@@ -572,13 +703,14 @@ function _renderProcToCtx(bctx, packKey, cw, ch, camX, camY, enableMotion, showP
 
   for (let i = 0; i < layers.length; i++) {
     const sx = enableMotion ? speeds[i] : 0;
-    const raw = -(camX * sx);
+    const raw = -(camX * sx * scale);
     const offX = ((raw % drawW) + drawW) % drawW - drawW;
-    const offY = enableMotion && i > 0 ? Math.max(-16, Math.min(16, -camY * (sx * 0.12))) : 0;
-    const startX = Math.floor(offX);
-    const drawY = Math.round(ch - drawH + offY);
-    for (let dx = startX; dx < cw; dx += drawW) {
-      bctx.drawImage(layers[i], dx, drawY, drawW + 1, drawH);
+    const maxY = 16 * scale;
+    const offY = enableMotion && i > 0 ? Math.max(-maxY, Math.min(maxY, -camY * (sx * 0.12) * scale)) : 0;
+    const drawY = ch - drawH + offY;
+    const src = (entry.bitmaps && entry.bitmaps[i]) || layers[i];
+    for (let dx = offX; dx < cw; dx += drawW) {
+      bctx.drawImage(src, dx, drawY, drawW + 1, drawH);
     }
     // Misty atmospheric veil separates background from dark foreground platforms!
     if (i === 1 && th.haze) {
