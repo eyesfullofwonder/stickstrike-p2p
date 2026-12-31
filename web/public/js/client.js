@@ -5885,13 +5885,6 @@ function draw() {
     const r = bh.r || 30;
     ctx.save();
     ctx.translate(bh.x, bh.y);
-    ctx.strokeStyle = "rgba(192, 132, 252, 0.14)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 10]);
-    ctx.beginPath();
-    ctx.arc(0, 0, bh.pr || 460, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
     ctx.rotate(now * 3e-3);
     ctx.strokeStyle = "rgba(168, 85, 247, 0.42)";
     ctx.lineWidth = 10;

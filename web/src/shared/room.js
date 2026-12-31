@@ -1842,25 +1842,34 @@ class GameRoom {
               this.io.to(this.id).emit("vfx", { type: "mutator_toast", text: "BLACK HOLE \u2014 IT GROWS STRONGER!", col: "#c084fc" });
             }
             const bh = this._blackHole;
-            if (bh.r < 165) {
-              bh.r += 0.06;
-              bh.pullR = 480 + (bh.r - 30) * 1.65;
+            let aliveForBh = 0;
+            for (let i = 0; i < this.fighters.length; i++) {
+              const f = this.fighters[i];
+              if (f && !f.isDead && !f.isSpectator) aliveForBh++;
             }
-            const growthScale = 1 + (bh.r - 30) / 115;
+            const minAliveBh = this.modeType === "training" ? 1 : 2;
+            if (this.state === "PLAYING" && this.countdown <= 0 && aliveForBh >= minAliveBh && bh.r < 720) {
+              bh.r = Math.min(720, bh.r + 0.24);
+              bh.pullR = Math.min(1450, 480 + (bh.r - 30) * 1.65);
+            }
+            const g = Math.max(0, (bh.r - 30) / 100);
+            const growthScale = Math.min(9.5, 1 + g * 1.05 + g * g * 0.14);
+            const crouchAnchor = Math.min(0.92, 0.42 + g * 0.12);
             for (const f of this.fighters) {
               if (f.isDead || f.isSpectator) continue;
               const ddx = bh.x - (f.x + f.w / 2);
               const ddy = bh.y - (f.y + f.h / 2);
               const dist = Math.hypot(ddx, ddy);
-              if (dist < bh.r * 0.9) {
+              if (dist < bh.r + 12) {
                 f.health = 0;
                 this.io.to(this.id).emit("sfx", { type: "blackhole" });
               } else if (dist < bh.pullR && dist > 1) {
-                const pull = (1 - dist / bh.pullR) * 0.95 * growthScale * (f.isCrouching ? 0.42 : 1);
+                const distFactor = 0.22 + 0.78 * (1 - dist / bh.pullR);
+                const pull = distFactor * 0.95 * growthScale * (f.isCrouching ? crouchAnchor : 1);
                 f.dx += ddx / dist * pull;
-                const upPull = ddy / dist * pull * (ddy < 0 ? 1.2 : 1);
+                const upPull = ddy / dist * pull * (ddy < 0 ? 1.25 : 1);
                 f.dy += upPull;
-                if (upPull < -0.65) {
+                if (upPull < -0.55 || pull > 2.2) {
                   f.grounded = false;
                   f.jumping = true;
                 }
@@ -1870,7 +1879,7 @@ class GameRoom {
               if (b.broken || !b._p2body) continue;
               const ddx = bh.x - (b.x + b.w / 2), ddy = bh.y - (b.y + b.h / 2);
               const dist = Math.hypot(ddx, ddy);
-              if (dist < bh.r * 0.9) {
+              if (dist < bh.r + 14) {
                 b.hp = 0;
                 b.broken = true;
               } else if (dist < bh.pullR && dist > 1) {
