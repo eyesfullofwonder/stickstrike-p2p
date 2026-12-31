@@ -22,7 +22,7 @@ const WEAPONS = {
   ninjaStar: { name: "NINJA STAR", dmg: 15, fireRate: 260, speed: 18, ammo: 3, type: "melee_ninja_star", color: "#95a5a6", grav: 0.22, w: 16, h: 16, mass: 0.5 },
   harpoon: { name: "HARPOON", dmg: 12, fireRate: 300, speed: 28, ammo: 999, infiniteAmmo: true, type: "harpoon", color: "#f28c28", grav: 0, hitKb: 0, w: 60, h: 18, mass: 2.2, range: 450, windowMs: 2000, pullMaxMs: 800, reelMs: 1200, meetLockMs: 250, noScavBonus: true },
   hammer: { name: "WARHAMMER", dmg: 35, maxDmg: 60, fireRate: 900, speed: 0, ammo: 999, infiniteAmmo: true, type: "hammer", color: "#ff8a1e", grav: 0, hitKb: 22, w: 64, h: 34, mass: 4.2, chargeTicks: 90, missLockMs: 500, airLockMs: 600, iceBonusDmg: 10 },
-  lightning_staff: { name: "LIGHTNING STAFF", dmg: 50, fireRate: 500, speed: 0, ammo: 3, type: "lightning_staff", color: "#22d3ee", grav: 0, hitKb: 0, w: 66, h: 22, mass: 2, chargeTicks: 30, warnTicks: 54, radius: 58 },
+  lightning_staff: { name: "LIGHTNING STAFF", dmg: 50, fireRate: 1000, speed: 0, ammo: 3, type: "lightning_staff", color: "#22d3ee", grav: 0, hitKb: 0, w: 66, h: 22, mass: 2, chargeTicks: 0, warnTicks: 54, radius: 58 },
   blood_staff: { name: "BLOOD STAFF", dmg: 22, fireRate: 440, speed: 14, ammo: 12, type: "blood_staff", color: "#ff2b45", grav: 0, hitKb: 3.5, w: 62, h: 22, mass: 2, hpCost: 6, hpReturn: 10, frenzyMult: 1.35 },
   ice_staff: { name: "ICE STAFF", dmg: 0, fireRate: 800, speed: 0, ammo: 3, type: "ice_staff", color: "#7fe9ff", grav: 0, hitKb: 0, w: 64, h: 22, mass: 2, range: 400 },
   // --- PORTAL LAB DEVICES (single-use) ---

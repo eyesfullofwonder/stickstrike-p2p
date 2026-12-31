@@ -529,14 +529,37 @@ function getWeaponPickupDelayMs(wType) {
             const overlapLeft2 = this.x + this.w - ent.x;
             const overlapRight2 = ent.x + ew - this.x;
             const isDashing = this.dashTimer > 0 || Math.abs(this.dx) > 10;
-            if (overlapLeft2 < overlapRight2) {
-              this.x = isDashing ? ent.x - this.w : this.x - Math.min(10, overlapLeft2);
-              wallSide = -1;
-              ent.push(this.dx || -1, boxes);
+            const beforeBoxX = this.x;
+            const pushLeft = overlapLeft2 < overlapRight2;
+            const targetX = pushLeft ? ent.x - this.w : ent.x + ew;
+            wallSide = pushLeft ? -1 : 1;
+            let blockedByWall = !!(ice && ice.overlapsRect(targetX + 2, this.y + 4, this.w - 4, this.h - 14));
+            if (!blockedByWall) {
+              for (let ei = 0; ei < entities.length; ei++) {
+                const o = entities[ei];
+                if (!o || o === ent || (o.hp !== void 0 && typeof o.push === "function")) continue;
+                if (o.type === "thin" || o.type === "cloud" || o.type === "bounce" || o.type === "rotating" || o.type === "bumper") continue;
+                const ow = o.w || 50, oh = o.h || 50;
+                if (targetX + 2 < o.x + ow && targetX + this.w - 2 > o.x && this.y + 5 < o.y + oh && this.y + this.h - 14 > o.y) {
+                  blockedByWall = true;
+                  break;
+                }
+              }
+            }
+            if (blockedByWall) {
+              // Squeezed between a moving box and an ice/solid wall: pop cleanly onto top of the box instead of clipping!
+              const popY = ent.y - this.h;
+              if (!(ice && ice.overlapsRect(beforeBoxX + 2, popY + 4, this.w - 4, this.h - 10))) {
+                this.x = beforeBoxX;
+                this.y = popY;
+                this.dy = Math.min(this.dy, -3.5);
+              } else {
+                this.x = beforeBoxX;
+              }
+              ent.push(pushLeft ? 4 : -4, boxes);
             } else {
-              this.x = isDashing ? ent.x + ew : this.x + Math.min(10, overlapRight2);
-              wallSide = 1;
-              ent.push(this.dx || 1, boxes);
+              this.x = targetX;
+              ent.push(this.dx || (pushLeft ? -1 : 1), boxes);
             }
             if (this.dashTimer > 0) this.dashTimer = 0;
             if (room && Math.abs(this.dx) > 0.8 && (!ent._lastMoveSfx || now - ent._lastMoveSfx > 550)) {
@@ -560,6 +583,10 @@ function getWeaponPickupDelayMs(wType) {
           this.dx = 0;
         }
       }
+    }
+    if (ice && ice.overlapsRect(this.x + 2, this.y + 4, this.w - 4, this.h - 14) && !ice.overlapsRect(prevX + 2, this.y + 4, this.w - 4, this.h - 14)) {
+      this.x = prevX;
+      this.dx = 0;
     }
     const prevY = this.y;
     this.y += this.dy;
@@ -706,7 +733,12 @@ function getWeaponPickupDelayMs(wType) {
         }
       }
       if (restingOn.type === "conveyor" && restingOn.beltSpeed && (!room || room.countdown <= 0)) {
+        const prevBeltX = this.x;
         this.x += restingOn.beltSpeed * (this.isCrouching ? 0.45 : 1);
+        const beltIce = currentStage && currentStage._iceTerrain && currentStage._iceTerrain.hasIce ? currentStage._iceTerrain : null;
+        if (beltIce && beltIce.overlapsRect(this.x + 2, this.y + 4, this.w - 4, this.h - 10)) {
+          this.x = prevBeltX;
+        }
       }
     }
     this._rotSlope = restingOn && restingOn.type === "rotating" ? restingOn._rotAngle || 0 : 0;
@@ -859,7 +891,7 @@ function getWeaponPickupDelayMs(wType) {
         this._inToxic = false;
       }
       if (currentStage.hazard === "saws") {
-        if (this.x < hazards.wallL || this.x + this.w > hazards.wallR) {
+        if (this.x < hazards.wallL + 26 || this.x + this.w > hazards.wallR - 26) {
           this.health = 0;
           if (room) room.io.to(room.id).emit("sfx", { type: "punch", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
         }
@@ -897,29 +929,6 @@ function getWeaponPickupDelayMs(wType) {
             break;
           }
         }
-      }
-      let inToxic = false;
-      let toxicDamage = 1;
-      if (currentStage.traps) {
-        for (const t of currentStage.traps) {
-          const tw = t.w || 160;
-          const th = t.h || 100;
-          if (this.x < t.x + tw / 2 && this.x + this.w > t.x - tw / 2 && this.y + this.h > t.y - th / 2 && this.y < t.y + th / 2) {
-            inToxic = true;
-            toxicDamage = t.damage !== void 0 ? t.damage : 1;
-            break;
-          }
-        }
-      }
-      if (inToxic) {
-        this.toxicTimer = (this.toxicTimer || 0) + 1;
-        if (this.toxicTimer >= 60) {
-          this.toxicTimer = 0;
-          this.health -= toxicDamage;
-          if (room) room.io.to(room.id).emit("sfx", { type: "hit", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
-        }
-      } else {
-        this.toxicTimer = 0;
       }
     }
   }
@@ -1434,16 +1443,10 @@ function getWeaponPickupDelayMs(wType) {
       return;
     }
     if (this.weapon && this.weapon.type === "lightning_staff") {
-      const maxT = WEAPONS.lightning_staff.chargeTicks || 30;
+      this._lightningCharge = 0;
       const canUseStaff = !attackLocked && this.weapon.ammo > 0 && now >= (this.pickupDelay || 0) && now - this.lastFireTime >= WEAPONS.lightning_staff.fireRate;
-      if (this.input.attack && canUseStaff && !this._lightningNeedRelease) {
-        this._lightningCharge = Math.min(maxT, (this._lightningCharge || 0) + 1);
-      } else if ((this._lightningCharge || 0) > 0) {
-        const ready = this._lightningCharge >= maxT;
-        this._lightningCharge = 0;
-        if (ready && !attackLocked && this.weapon.ammo > 0) {
-          this._fireLightningStaff(room, now);
-        }
+      if (this.input.attack && canUseStaff) {
+        this._fireLightningStaff(room, now);
       }
       this._prevAttack = !!this.input.attack;
       return;
@@ -1881,7 +1884,6 @@ function getWeaponPickupDelayMs(wType) {
     const w = WEAPONS.lightning_staff;
     if (!room) return;
     this.lastFireTime = now;
-    this._lightningNeedRelease = true;
     const centerX = this.isJuggernaut ? this.x + 24 : this.x + 16;
     const centerY = (this.isJuggernaut ? this.y + 42 : this.y + 25) - (this.isCrouching ? 20 : 0);
     const mp = this.input && this.input.mousePos;
@@ -2387,7 +2389,7 @@ function getWeaponPickupDelayMs(wType) {
       kills: this.kills,
       deaths: this.deaths,
       lastFire: this.lastFireTime,
-      bowCharge: this.weapon && this.weapon.type === "bow" ? Math.min(1, (this._bowCharge || 0) / 90) : 0,
+      bowCharge: this.weapon && this.weapon.type === "bow" ? Math.min(1, (this._bowCharge || 0) / 45) : 0,
       isDashing: this.dashTimer > 0,
       emote: this.currentEmote,
       emoteT: this.emoteTimer,
@@ -3490,29 +3492,70 @@ class WeaponPickup {
         }
       }
       const pIce = currentStage && currentStage._iceTerrain && currentStage._iceTerrain.hasIce ? currentStage._iceTerrain : null;
-      if (pIce && this._p2body && pIce.overlapsRect(this.x + 2, this.y + this.h - 4, this.w - 4, 8)) {
-        for (let lift = 1; lift <= 36; lift++) {
-          if (!pIce.overlapsRect(this.x + 2, this.y - lift + this.h - 2, this.w - 4, 2)) {
-            this.y -= lift;
-            this._p2body.position[1] = this.y + this.h / 2;
-            break;
+      if (pIce && this._p2body) {
+        const vx0 = this._p2body.velocity[0];
+        const vy0 = this._p2body.velocity[1];
+        // Horizontal wall collision first (prevents thrown weapons entering vertical ice blocks)
+        const midY = this.y + 3;
+        const midH = Math.max(4, this.h - 8);
+        if (vx0 >= 0 && pIce.overlapsRect(this.x + this.w - 4, midY, 6, midH)) {
+          for (let push = 1; push <= 32; push++) {
+            if (!pIce.overlapsRect(this.x - push + this.w - 3, midY, 4, midH)) {
+              this.x -= push;
+              this._p2body.position[0] = this.x + this.w / 2;
+              break;
+            }
           }
+          this._p2body.velocity[0] = -Math.abs(vx0) * 0.35;
+          this.dx = this._p2body.velocity[0] / 60;
+        } else if (vx0 <= 0 && pIce.overlapsRect(this.x - 2, midY, 6, midH)) {
+          for (let push = 1; push <= 32; push++) {
+            if (!pIce.overlapsRect(this.x + push - 1, midY, 4, midH)) {
+              this.x += push;
+              this._p2body.position[0] = this.x + this.w / 2;
+              break;
+            }
+          }
+          this._p2body.velocity[0] = Math.abs(vx0) * 0.35;
+          this.dx = this._p2body.velocity[0] / 60;
         }
-        const vy = this._p2body.velocity[1];
-        if (vy > 140) {
-          this._p2body.velocity[1] = -vy * 0.28;
-          this._p2body.angularVelocity += this._p2body.velocity[0] * 4e-3 + (Math.random() - 0.5) * 1.2;
-        } else if (vy > 0) {
-          this._p2body.velocity[1] = 0;
-          const a = this._p2body.angle || 0;
-          const targetA = Math.round(a / Math.PI) * Math.PI;
-          const diff = targetA - a;
-          this._p2body.angle = a + diff * 0.18;
-          this._p2body.angularVelocity *= 0.85;
+        // Ceiling collision
+        if (vy0 < 0 && pIce.overlapsRect(this.x + 2, this.y - 2, this.w - 4, 6)) {
+          for (let drop = 1; drop <= 24; drop++) {
+            if (!pIce.overlapsRect(this.x + 2, this.y + drop, this.w - 4, 2)) {
+              this.y += drop;
+              this._p2body.position[1] = this.y + this.h / 2;
+              break;
+            }
+          }
+          this._p2body.velocity[1] = Math.abs(vy0) * 0.25;
+          this.dy = this._p2body.velocity[1] / 60;
         }
-        this._p2body.velocity[0] *= 0.94;
-        this.dx = this._p2body.velocity[0] / 60;
-        this.dy = this._p2body.velocity[1] / 60;
+        // Floor collision (resting on top of ice)
+        if (pIce.overlapsRect(this.x + 2, this.y + this.h - 4, this.w - 4, 8)) {
+          for (let lift = 1; lift <= 24; lift++) {
+            if (!pIce.overlapsRect(this.x + 2, this.y - lift + this.h - 2, this.w - 4, 2)) {
+              this.y -= lift;
+              this._p2body.position[1] = this.y + this.h / 2;
+              break;
+            }
+          }
+          const vy = this._p2body.velocity[1];
+          if (vy > 140) {
+            this._p2body.velocity[1] = -vy * 0.28;
+            this._p2body.angularVelocity += this._p2body.velocity[0] * 4e-3 + (Math.random() - 0.5) * 1.2;
+          } else if (vy > 0) {
+            this._p2body.velocity[1] = 0;
+            const a = this._p2body.angle || 0;
+            const targetA = Math.round(a / Math.PI) * Math.PI;
+            const diff = targetA - a;
+            this._p2body.angle = a + diff * 0.18;
+            this._p2body.angularVelocity *= 0.85;
+          }
+          this._p2body.velocity[0] *= 0.94;
+          this.dx = this._p2body.velocity[0] / 60;
+          this.dy = this._p2body.velocity[1] / 60;
+        }
       }
       if (this.y > FLOOR_Y + 1500) {
         this.grace = -999;
@@ -3582,8 +3625,13 @@ class Box {
   }
   push(force, allBoxes) {
     if (this._p2body) {
-      this._p2body.velocity[0] += force * 18;
-      this._p2body.angularVelocity += force * 0.25;
+      const isDash = Math.abs(force) >= 10;
+      const maxVx = isDash ? 460 : 210;
+      const nextVx = this._p2body.velocity[0] + force * (isDash ? 20 : 11);
+      this._p2body.velocity[0] = Math.max(-maxVx, Math.min(maxVx, nextVx));
+      const maxAv = isDash ? 4.2 : 1.8;
+      const nextAv = this._p2body.angularVelocity + force * (isDash ? 0.11 : 0.045);
+      this._p2body.angularVelocity = Math.max(-maxAv, Math.min(maxAv, nextAv));
     } else {
       this.dx += force / (this.mass * 1.6);
       this.da += force * 6e-4;
@@ -3656,7 +3704,7 @@ class Box {
       this.hp = 0;
       return;
     }
-    if (currentStage.hazard === "saws" && (this.x < hazards.wallL || this.x + this.w > hazards.wallR)) {
+    if (currentStage.hazard === "saws" && (this.x < hazards.wallL + 26 || this.x + this.w > hazards.wallR - 26)) {
       this.hp = 0;
       return;
     }
@@ -3665,21 +3713,69 @@ class Box {
         for (const plat of currentStage.platforms) {
           if (plat.type === "conveyor" && plat.beltSpeed) {
             if (this.x + this.w > plat.x && this.x < plat.x + plat.w && Math.abs(this.y + this.h - plat.y) <= 14) {
-              this._p2body.velocity[0] = plat.beltSpeed * 58;
+              const targetVx = plat.beltSpeed * 58;
+              this._p2body.velocity[0] += (targetVx - this._p2body.velocity[0]) * 0.22;
               break;
             }
+          }
+        }
+      }
+      // Gently settle nearly-resting boxes to a clean 90-degree angle so stacks stay neat & upright
+      if (this._p2body) {
+        const bvx = this._p2body.velocity[0];
+        const bvy = this._p2body.velocity[1];
+        const bav = this._p2body.angularVelocity;
+        if (Math.abs(bvx) < 40 && Math.abs(bvy) < 40 && Math.abs(bav) < 0.9) {
+          const curA = this._p2body.angle || 0;
+          const snapA = Math.round(curA / (Math.PI / 2)) * (Math.PI / 2);
+          const diffA = snapA - curA;
+          if (Math.abs(diffA) < 0.35) {
+            this._p2body.angle = curA + diffA * 0.14;
+            this._p2body.angularVelocity *= 0.82;
           }
         }
       }
       const bIce = currentStage && currentStage._iceTerrain && currentStage._iceTerrain.hasIce ? currentStage._iceTerrain : null;
       if (bIce && this._p2body) {
         const a = this._p2body.angle || 0;
+        const rotHalfW = (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) * (this.w * 0.5);
         const rotHalfH = (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) * (this.h * 0.5);
-        const centerY = this._p2body.position[1];
+        let centerX = this._p2body.position[0];
+        let centerY = this._p2body.position[1];
+        // Horizontal ice-wall collision first (stops conveyor boxes from pushing through ice_staff walls!)
+        const sideY = centerY - rotHalfH + 6;
+        const sideH = Math.max(8, rotHalfH * 2 - 14);
+        const vxB = this._p2body.velocity[0];
+        const hitRightIce = bIce.overlapsRect(centerX + rotHalfW - 4, sideY, 7, sideH);
+        const hitLeftIce = bIce.overlapsRect(centerX - rotHalfW - 3, sideY, 7, sideH);
+        if (hitRightIce && (!hitLeftIce || vxB >= 0)) {
+          for (let push = 1; push <= 40; push++) {
+            if (!bIce.overlapsRect(centerX - push + rotHalfW - 3, sideY, 4, sideH)) {
+              centerX -= push;
+              this._p2body.position[0] = centerX;
+              this.x = centerX - this.w / 2;
+              break;
+            }
+          }
+          if (this._p2body.velocity[0] > 0) this._p2body.velocity[0] = 0;
+          this.dx = this._p2body.velocity[0] / 60;
+        } else if (hitLeftIce) {
+          for (let push = 1; push <= 40; push++) {
+            if (!bIce.overlapsRect(centerX + push - rotHalfW - 1, sideY, 4, sideH)) {
+              centerX += push;
+              this._p2body.position[0] = centerX;
+              this.x = centerX - this.w / 2;
+              break;
+            }
+          }
+          if (this._p2body.velocity[0] < 0) this._p2body.velocity[0] = 0;
+          this.dx = this._p2body.velocity[0] / 60;
+        }
+        // Floor collision (resting on top of horizontal ice)
         const botY = centerY + rotHalfH;
-        if (bIce.overlapsRect(this.x + 2, botY - 4, this.w - 4, 8)) {
-          for (let lift = 1; lift <= 38; lift++) {
-            if (!bIce.overlapsRect(this.x + 2, botY - lift - 2, this.w - 4, 2)) {
+        if (bIce.overlapsRect(this.x + 4, botY - 4, Math.max(4, this.w - 8), 8)) {
+          for (let lift = 1; lift <= 26; lift++) {
+            if (!bIce.overlapsRect(this.x + 4, botY - lift - 2, Math.max(4, this.w - 8), 2)) {
               this._p2body.position[1] -= lift;
               this.y = this._p2body.position[1] - this.h / 2;
               break;

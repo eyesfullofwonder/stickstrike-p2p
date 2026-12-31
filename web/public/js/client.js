@@ -1090,7 +1090,7 @@ function drawPreview() {
 
   const heroScale = 4.25 * pdpr * (0.94 + 0.06 * heroEase);
   const heroX = tw * _heroXFrac;
-  const heroY = th * 0.785 - 29 * heroScale + (1 - heroEase) * 20 * pdpr;
+  const heroY = th * 0.678 - 29 * heroScale + (1 - heroEase) * 20 * pdpr;
   pctx.save();
   const spotG = pctx.createRadialGradient(heroX, heroY - 12 * heroScale, 10 * pdpr, heroX, heroY - 12 * heroScale, 175 * pdpr);
   spotG.addColorStop(0, `rgba(56, 189, 248, ${(0.16 * heroEase).toFixed(3)})`);
@@ -2193,6 +2193,7 @@ socket.on("vfx", (data) => {
     _lightningBolts.push({ xs: data.xs, warn: false, life: 26, maxLife: 26 });
     shake = Math.max(shake, 22);
     window._lightningFlash = 0.42;
+    window._lightningLiftUntil = Date.now() + 450;
   }
   if (data.type === "hammer_swing" || data.type === "hammer_impact" || data.type === "lightning_cast" || data.type === "blood_cost" || data.type === "blood_return" || data.type === "ice_cast" || data.type === "harpoon_snap") {
     if (!window._specialVfx) window._specialVfx = [];
@@ -2368,35 +2369,35 @@ const COSMETIC_EMOJI = {
 let _csSelectedChar = selectedPerk || "none";
 function renderCosmeticThumb(type, id) {
   const out = document.createElement("canvas");
-  out.width = 64;
-  out.height = 64;
+  out.width = 128;
+  out.height = 128;
   const octx = out.getContext("2d");
   if (id === "none") {
     octx.strokeStyle = "#64748b";
-    octx.lineWidth = 3;
+    octx.lineWidth = 5;
     octx.beginPath();
-    octx.arc(32, 32, 14, 0, Math.PI * 2);
-    octx.moveTo(22, 22);
-    octx.lineTo(42, 42);
+    octx.arc(64, 64, 26, 0, Math.PI * 2);
+    octx.moveTo(46, 46);
+    octx.lineTo(82, 82);
     octx.stroke();
     return out.toDataURL();
   }
   const sc = document.createElement("canvas");
-  sc.width = 160;
-  sc.height = 160;
+  sc.width = 240;
+  sc.height = 240;
   const g = sc.getContext("2d");
   if (type === "hats" && typeof Cosmetics !== "undefined" && Cosmetics.drawHat) {
-    const hatY = (id === "halo" || id === "afro") ? 132 : 108;
-    const hatS = (id === "halo" || id === "afro") ? 2.0 : 2.4;
+    const hatY = (id === "halo" || id === "afro") ? 198 : 162;
+    const hatS = (id === "halo" || id === "afro") ? 3.0 : 3.6;
     g.save();
-    g.translate(80, hatY);
+    g.translate(120, hatY);
     g.scale(hatS, hatS);
     Cosmetics.drawHat(g, id, "#ed4245", false, 1200);
     g.restore();
   } else if (type === "auras" && typeof Cosmetics !== "undefined") {
     g.save();
-    g.translate(80, 80);
-    g.scale(1.6, 1.6);
+    g.translate(120, 120);
+    g.scale(2.4, 2.4);
     const tmpP = [];
     for (let step = 0; step < 26; step++) {
       const simT = 1000 + step * 55;
@@ -2416,11 +2417,11 @@ function renderCosmeticThumb(type, id) {
     if (Cosmetics.drawAuraFront) Cosmetics.drawAuraFront(g, id, 2400);
     g.restore();
   }
-  const imgData = g.getImageData(0, 0, 160, 160).data;
-  let minX = 160, minY = 160, maxX = -1, maxY = -1;
-  for (let y = 0; y < 160; y++) {
-    for (let x = 0; x < 160; x++) {
-      if (imgData[(y * 160 + x) * 4 + 3] > 12) {
+  const imgData = g.getImageData(0, 0, 240, 240).data;
+  let minX = 240, minY = 240, maxX = -1, maxY = -1;
+  for (let y = 0; y < 240; y++) {
+    for (let x = 0; x < 240; x++) {
+      if (imgData[(y * 240 + x) * 4 + 3] > 12) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -2431,10 +2432,10 @@ function renderCosmeticThumb(type, id) {
   if (maxX >= minX && maxY >= minY) {
     const bw = maxX - minX + 1;
     const bh = maxY - minY + 1;
-    const fit = Math.min(50 / bw, 50 / bh);
+    const fit = Math.min(110 / bw, 110 / bh);
     const dw = bw * fit;
     const dh = bh * fit;
-    octx.drawImage(sc, minX, minY, bw, bh, (64 - dw) / 2, (64 - dh) / 2, dw, dh);
+    octx.drawImage(sc, minX, minY, bw, bh, (128 - dw) / 2, (128 - dh) / 2, dw, dh);
   }
   return out.toDataURL();
 }
@@ -3503,7 +3504,6 @@ socket.on("stageUpdate", (data) => {
   }
   gameState.platforms = data.platforms || [];
   gameState.spikes = data.spikes || [];
-  gameState.traps = data.traps || [];
   gameState.decors = data.decors || [];
   if (data.mode) {
     gameState.mode = { type: data.mode };
@@ -5761,7 +5761,8 @@ function draw() {
   }
   if (window._clientIce && window._clientIce.hasIce && window._clientIce.canvas) {
     const ic = window._clientIce;
-    if (typeof createImageBitmap === "function" && ic._bmpVer !== ic._ver && !ic._bmpPending && (!ic._bmp || frameNow - (ic._lastBmpAt || 0) > 120)) {
+    // Debounce ImageBitmap rebuild until carving settles (avoids GPU stalls during rapid fire/laser)
+    if (typeof createImageBitmap === "function" && ic._bmpVer !== ic._ver && !ic._bmpPending && frameNow - (ic._lastCarveAt || 0) > 350) {
       ic._bmpPending = true;
       ic._lastBmpAt = frameNow;
       const reqVer = ic._ver;
@@ -5774,16 +5775,32 @@ function draw() {
         ic._bmpVer = reqVer;
       }).catch(() => { ic._bmpPending = false; });
     }
-    const srcIce = ic._bmp || ic.canvas;
+    const srcIce = (ic._bmp && ic._bmpVer === ic._ver) ? ic._bmp : ic.canvas;
     const iw = srcIce.width || 0;
     const ih = srcIce.height || 0;
-    const sx = Math.max(0, Math.floor(cullLeft - 32));
-    const sw = Math.min(iw - sx, Math.ceil((cullRight - cullLeft) + 64));
+    const vx0 = Math.max(0, Math.floor(cullLeft - 32));
+    const vx1 = Math.min(iw, Math.ceil(cullRight + 32));
     const halfViewH = (uiH / Math.max(0.25, scale)) * 0.5;
-    const sy = Math.max(0, Math.floor(camY - halfViewH - 32));
-    const sh = Math.min(ih - sy, Math.ceil(halfViewH * 2 + 64));
-    if (sw > 0 && sh > 0) {
-      ctx.drawImage(srcIce, sx, sy, sw, sh, sx, sy, sw, sh);
+    const vy0 = Math.max(0, Math.floor(camY - halfViewH - 32));
+    const vy1 = Math.min(ih, Math.ceil(camY + halfViewH + 32));
+    if (vx1 > vx0 && vy1 > vy0) {
+      const regions = ic.regions;
+      if (regions && regions.length > 0) {
+        for (let ri = 0; ri < regions.length; ri++) {
+          const r = regions[ri];
+          const rx0 = r.x > vx0 ? r.x : vx0;
+          const ry0 = r.y > vy0 ? r.y : vy0;
+          const rx1 = r.x2 < vx1 ? r.x2 : vx1;
+          const ry1 = r.y2 < vy1 ? r.y2 : vy1;
+          const rw = rx1 - rx0;
+          const rh = ry1 - ry0;
+          if (rw > 0 && rh > 0) {
+            ctx.drawImage(srcIce, rx0, ry0, rw, rh, rx0, ry0, rw, rh);
+          }
+        }
+      } else {
+        ctx.drawImage(srcIce, vx0, vy0, vx1 - vx0, vy1 - vy0, vx0, vy0, vx1 - vx0, vy1 - vy0);
+      }
     }
   }
   if (gameState.spikes) {
@@ -5846,38 +5863,6 @@ function draw() {
         ctx.lineTo(txMid + glintHalf, -h + 5);
       }
       ctx.stroke();
-      ctx.restore();
-    });
-  }
-  if (gameState.traps) {
-    const time = Date.now();
-    gameState.traps.forEach((t) => {
-      const tw = t.w || 160;
-      const th = t.h || 100;
-      ctx.save();
-      ctx.translate(t.x, t.y);
-      const layers = tw > 200 || th > 200 ? 1 : 2;
-      for (let i = 0; i < layers; i++) {
-        const offsetX2 = Math.sin(time / 800 + i * 1.5) * (tw * 0.1);
-        const offsetY2 = Math.cos(time / 600 + i * 2) * (th * 0.1);
-        const pulse = Math.sin(time / 400 + i) * (th * 0.08);
-        const grad = ctx.createRadialGradient(offsetX2, offsetY2, 0, offsetX2, offsetY2, Math.max(10, th / 2 + pulse));
-        grad.addColorStop(0, "rgba(168, 85, 247, 0.45)");
-        grad.addColorStop(0.5, "rgba(168, 85, 247, 0.15)");
-        grad.addColorStop(1, "rgba(168, 85, 247, 0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(offsetX2, offsetY2, tw / 2 + pulse, th / 2 + pulse, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = "rgba(216, 180, 254, 0.6)";
-      for (let i = 0; i < 3; i++) {
-        const bx = (time / 20 + i * 30) % tw - tw / 2;
-        const by = th / 2 - (time / 30 + i * 40) % th;
-        ctx.beginPath();
-        ctx.arc(bx, by, 3 + i % 2 * 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
       ctx.restore();
     });
   }
@@ -8149,7 +8134,7 @@ function draw() {
     if (window._impactFlash < 0.01) window._impactFlash = 0;
   }
   if (gameState.stageTheme === "dark" || gameState.stageHazard === "lights_out") {
-    renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, effDpr, myPlayer, gameState.projectiles, explosions);
+    renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, effDpr, myPlayer, gameState.projectiles, explosions, gameState.fighters, frameNow, particles);
   }
   if (myPlayer && !myPlayer.isDead && !myPlayer.spec && myPlayer.health > 0) {
     const hpRatio = myPlayer.health / (myPlayer.maxHealth || 100);
@@ -9410,6 +9395,7 @@ function showConfirm(title, text, onOk) {
     ictx.fill();
     ictx.restore();
     iceState._ver++;
+    iceState._lastCarveAt = Date.now();
     const gw = iceState.gw;
     const gh = iceState.gh;
     const mask = iceState.mask;
@@ -9443,9 +9429,12 @@ function showConfirm(title, text, onOk) {
     const sy0 = Math.max(0, y0 - 6);
     const sx1 = Math.min(gw - 1, x1 + 6);
     const sy1 = Math.min(gh - 1, y1 + 6);
-    // state: 0 = unvisited, 1 = in current BFS, 2 = confirmed big component
-    const state = new Uint8Array(gw * gh);
-    const queue = [];
+    // state: 0 = unvisited, 1 = in current BFS, 2 = confirmed big component (reused buffer to avoid GC)
+    const needLen = gw * gh;
+    if (!iceState._bfsBuf || iceState._bfsBuf.length !== needLen) iceState._bfsBuf = new Uint8Array(needLen);
+    else iceState._bfsBuf.fill(0);
+    const state = iceState._bfsBuf;
+    const queue = iceState._bfsQueue || (iceState._bfsQueue = []);
     for (let gy = sy0; gy <= sy1; gy++) {
       const row = gy * gw;
       for (let gx = sx0; gx <= sx1; gx++) {
@@ -9523,10 +9512,34 @@ function showConfirm(title, text, onOk) {
       }
     }
   };
+  const _addIceRegion = (regions, x, y, pw, ph, maxW, maxH) => {
+    let rx0 = Math.max(0, Math.floor(x - 8));
+    let ry0 = Math.max(0, Math.floor(y - 8));
+    let rx1 = Math.min(maxW, Math.ceil(x + pw + 8));
+    let ry1 = Math.min(maxH, Math.ceil(y + ph + 8));
+    if (rx1 <= rx0 || ry1 <= ry0) return;
+    let merged = true;
+    while (merged) {
+      merged = false;
+      for (let i = regions.length - 1; i >= 0; i--) {
+        const b = regions[i];
+        if (rx0 <= b.x2 && rx1 >= b.x && ry0 <= b.y2 && ry1 >= b.y) {
+          if (b.x < rx0) rx0 = b.x;
+          if (b.y < ry0) ry0 = b.y;
+          if (b.x2 > rx1) rx1 = b.x2;
+          if (b.y2 > ry1) ry1 = b.y2;
+          regions.splice(i, 1);
+          merged = true;
+        }
+      }
+    }
+    regions.push({ x: rx0, y: ry0, x2: rx1, y2: ry1 });
+  };
   window._initClientIce = function(worldW, worldH, platforms, iceCarves) {
     const icePlats = Array.isArray(platforms) ? platforms.filter((p) => p && (p.type === "glass" || p.breakable) && !p._broken) : [];
     if (icePlats.length === 0) {
       iceState.hasIce = false;
+      iceState.regions = [];
       return;
     }
     const w = worldW || 1600;
@@ -9534,6 +9547,7 @@ function showConfirm(title, text, onOk) {
     iceState.gw = Math.ceil(w / CELL);
     iceState.gh = Math.ceil(h / CELL);
     iceState.mask = new Uint8Array(iceState.gw * iceState.gh);
+    iceState.regions = [];
     if (!iceState.canvas) iceState.canvas = document.createElement("canvas");
     if (iceState.canvas.width !== w || iceState.canvas.height !== h) {
       iceState.canvas.width = w;
@@ -9544,6 +9558,7 @@ function showConfirm(title, text, onOk) {
     ictx.clearRect(0, 0, w, h);
     iceState.hasIce = true;
     iceState._ver++;
+    iceState._lastCarveAt = 0;
     if (iceState._bmp) {
       try { iceState._bmp.close(); } catch {}
       iceState._bmp = null;
@@ -9551,6 +9566,7 @@ function showConfirm(title, text, onOk) {
     }
     for (const p of icePlats) {
       const pw = p.w || 60, ph = p.h || 20;
+      _addIceRegion(iceState.regions, p.x, p.y, pw, ph, w, h);
       const x0 = Math.max(0, Math.floor(p.x / CELL));
       const y0 = Math.max(0, Math.floor(p.y / CELL));
       const x1 = Math.min(iceState.gw - 1, Math.floor((p.x + pw - 1) / CELL));
@@ -9605,6 +9621,7 @@ function showConfirm(title, text, onOk) {
         window._carveClientIce(c.x, c.y, c.r, c.s || 1);
       }
     }
+    iceState._lastCarveAt = 0;
   };
   window._addClientIceRect = function(x, y, pw, ph) {
     const w = WORLD_W || 1600;
@@ -9613,6 +9630,7 @@ function showConfirm(title, text, onOk) {
       iceState.gw = Math.ceil(w / CELL);
       iceState.gh = Math.ceil(h / CELL);
       iceState.mask = new Uint8Array(iceState.gw * iceState.gh);
+      iceState.regions = [];
       if (!iceState.canvas) iceState.canvas = document.createElement("canvas");
       iceState.canvas.width = w;
       iceState.canvas.height = h;
@@ -9620,6 +9638,8 @@ function showConfirm(title, text, onOk) {
       iceState.ctx.clearRect(0, 0, w, h);
       iceState.hasIce = true;
     }
+    if (!iceState.regions) iceState.regions = [];
+    _addIceRegion(iceState.regions, x, y, pw, ph, w, h);
     const ictx = iceState.ctx;
     const x0 = Math.max(0, Math.floor(x / CELL));
     const y0 = Math.max(0, Math.floor(y / CELL));
@@ -9665,6 +9685,7 @@ function showConfirm(title, text, onOk) {
     ictx.strokeRect(x + 1, y + 1, pw - 2, ph - 2);
     ictx.restore();
     iceState._ver++;
+    iceState._lastCarveAt = 0;
     iceState._lastBmpAt = 0;
     if (iceState._bmp) {
       try { iceState._bmp.close(); } catch {}

@@ -92,6 +92,9 @@ window.openLobbyDrawer = function(panel) {
   document.querySelectorAll(".b-drawer-panel").forEach((p) => {
     p.classList.toggle("open", p.id === "drawer-" + panel);
   });
+  document.querySelectorAll("#lobby-left-rail .b-nav-item[data-nav]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.nav === panel);
+  });
   if (titleEl) titleEl.textContent = titles[panel] || "MENU";
   lobbyEl.classList.add("drawer-open");
   window._lobbyDrawerOpen = true;
@@ -116,6 +119,7 @@ window.closeLobbyDrawer = function() {
   if (lobbyEl) lobbyEl.classList.remove("drawer-open");
   window._lobbyDrawerOpen = false;
   window._lobbyDrawerPanel = null;
+  document.querySelectorAll("#lobby-left-rail .b-nav-item.active").forEach((b) => b.classList.remove("active"));
   const lobbyElClose = document.getElementById("lobby");
   if (lobbyElClose) lobbyElClose.classList.remove("hero-focus");
 };
@@ -201,6 +205,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const maps = window.CustomMaps.listMaps();
     if (pillEl) pillEl.textContent = maps.length > 0 ? `${maps.length} SAVED` : "MY MAPS";
     if (!listEl) return;
+    listEl.classList.toggle("scrollable", maps.length > 5);
     if (maps.length === 0) {
       listEl.innerHTML = `<div class="mm-empty">No saved maps yet.<br>Click <b>+ NEW MAP</b> to create your first arena, or import a friend's map code!</div>`;
       return;

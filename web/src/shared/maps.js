@@ -473,10 +473,6 @@ const STAGES = [
       { x: 660, y: 290, w: 280, h: 20, type: "thin" },
       { x: 680, y: 170, w: 240, h: 18, type: "thin", dx: 1.8, minX: 380, maxX: 980 }
     ],
-    traps: [
-      { x: 490, y: 430, w: 220, h: 80, damage: 2 },
-      { x: 1110, y: 430, w: 220, h: 80, damage: 2 }
-    ],
     boxes: [
       { x: 700, y: 420 },
       { x: 900, y: 420 }
@@ -711,10 +707,6 @@ const STAGES = [
       { x: 940, y: 330, w: 360, h: 20, type: "glass", breakable: true, hp: 40 },
       { x: 480, y: 220, w: 640, h: 20, type: "thin" },
       { x: 750, y: 462, w: 100, h: 18, type: "bounce" }
-    ],
-    traps: [
-      { x: 480, y: 435, w: 340, h: 85, damage: 2 },
-      { x: 1120, y: 435, w: 340, h: 85, damage: 2 }
     ],
     boxes: [
       { x: 800, y: 170 }
@@ -1959,8 +1951,7 @@ const TEAM_STAGES = [
       { x: 2380, y: 460 },
       { x: 2620, y: 460 }
     ],
-    capsules: [],
-    traps: []
+    capsules: []
   }
 ];
 const WARMUP_STAGE = {

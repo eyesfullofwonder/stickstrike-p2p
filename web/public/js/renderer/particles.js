@@ -260,9 +260,14 @@ function spawnDashGhost(x, y, w, h, color, direction) {
   }
 }
 function spawnGlassShatter(x, y, w = 70, h = 20, crackOnly = false) {
-  if (typeof particles === "undefined" || particles.length > 350) return;
+  if (typeof window !== "undefined" && window.SS_EFFECTS === "clean") return;
+  const qScale = typeof window !== "undefined" && typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1;
+  if (qScale <= 0) return;
+  const maxP = Math.max(40, Math.round(350 * qScale));
+  if (typeof particles === "undefined" || particles.length > maxP) return;
   if (crackOnly) {
-    for (let i = 0; i < 6; i++) {
+    const cCnt = Math.max(1, Math.round(6 * qScale));
+    for (let i = 0; i < cCnt; i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 1.2 + Math.random() * 2.5;
       particles.push({
@@ -281,7 +286,7 @@ function spawnGlassShatter(x, y, w = 70, h = 20, crackOnly = false) {
     }
     return;
   }
-  const shardCount = 12;
+  const shardCount = Math.max(2, Math.round(12 * qScale));
   for (let i = 0; i < shardCount; i++) {
     const sx = x + (Math.random() - 0.5) * Math.min(w, 90);
     const sy = y + (Math.random() - 0.5) * Math.min(h, 24);
@@ -301,7 +306,8 @@ function spawnGlassShatter(x, y, w = 70, h = 20, crackOnly = false) {
       type: "glass_shard"
     });
   }
-  for (let i = 0; i < 8; i++) {
+  const sparkCount = Math.max(1, Math.round(8 * qScale));
+  for (let i = 0; i < sparkCount; i++) {
     particles.push({
       x: x + (Math.random() - 0.5) * Math.min(w, 80),
       y: y + (Math.random() - 0.5) * 16,

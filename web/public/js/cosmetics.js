@@ -38,10 +38,13 @@ const Cosmetics = {
   // HATS (13 total — anchored for Tactical Chibi head top at y = -26)
   // =====================================================================
   _hatSpriteCache: new Map(),
-  _ANIMATED_HATS: new Set(["halo", "propeller", "rgb", "wizard", "crown", "demon"]),
+  _ANIMATED_HATS: new Set(["rgb", "wizard", "crown", "demon"]),
   drawHat: function(ctx, hatType, color, facingLeft, time) {
     if (!hatType || hatType === "none") return;
-    if (!this._ANIMATED_HATS.has(hatType) && typeof document !== "undefined") {
+    // Use crisp raw vector when magnified (Customize preview / thumbnails) and 2x sprite cache in-game for 144 FPS
+    const tr = ctx.getTransform ? ctx.getTransform() : null;
+    const drawScale = tr ? Math.hypot(tr.a, tr.b) : 1;
+    if (drawScale <= 2.2 && !this._ANIMATED_HATS.has(hatType) && typeof document !== "undefined") {
       const key = `${hatType}|${color || "#ed4245"}|${facingLeft ? 1 : 0}`;
       let spr = this._hatSpriteCache.get(key);
       if (!spr) {
@@ -191,7 +194,7 @@ const Cosmetics = {
       ctx.fillStyle = "#291408";
       ctx.fillRect(3.2, -28.2, 2.4, 2.4);
     } else if (hatType === "halo") {
-      const floatY = -41.5 + Math.sin(t * 3.5) * 2.2;
+      const floatY = -41.5;
       ctx.save();
       ctx.strokeStyle = "rgba(253, 224, 71, 0.28)";
       ctx.lineWidth = 9.5;
@@ -218,9 +221,9 @@ const Cosmetics = {
       ctx.ellipse(0, floatY - 0.6, 12.5, 3.2, 0, -Math.PI * 0.85, -Math.PI * 0.15);
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
-      this._drawStar4(ctx, Math.cos(t * 2.4) * 14, floatY + Math.sin(t * 2.4) * 4.4, 3.8, 1.1, t);
+      this._drawStar4(ctx, 11.5, floatY - 2.6, 3.6, 1.1, 0.4);
       ctx.fillStyle = "#fef08a";
-      this._drawStar4(ctx, Math.cos(t * 2.4 + Math.PI) * 14, floatY + Math.sin(t * 2.4 + Math.PI) * 4.4, 2.6, 0.8, -t);
+      this._drawStar4(ctx, -11.5, floatY + 2.4, 2.5, 0.8, -0.4);
       ctx.restore();
     } else if (hatType === "mohawk") {
       const darkC = typeof shadeColor === "function" ? shadeColor(accent, -0.4) : "#7f1d1d";
@@ -899,8 +902,7 @@ const Cosmetics = {
       this._roundRect(ctx, -12.4, -24.2, 24.8, 3.2, 1.5);
       ctx.fill();
       ctx.stroke();
-      const spin = Math.cos(t * 24);
-      const bladeW = Math.max(2.4, Math.abs(spin) * 14.5);
+      const bladeW = 14.5;
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 2.4;
       ctx.beginPath();

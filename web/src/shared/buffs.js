@@ -169,8 +169,6 @@ function tickBuffs(fighter, room) {
   if (fighter.trapConfusion > 0) fighter.trapConfusion--;
   if (fighter.trapDisarm > 0) {
     fighter.trapDisarm--;
-    if (fighter.trapDisarm > 0) fighter.throwCooldown = Math.max(fighter.throwCooldown, 999);
-    else fighter.throwCooldown = 0;
   }
   if (fighter.trapJackTimer > 0) {
     fighter.trapJackTimer--;

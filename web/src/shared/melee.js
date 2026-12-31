@@ -37,10 +37,10 @@ const MELEE_WEAPONS = {
     grav: 0,
     minDmg: 10,
     maxDmg: 60,
-    chargeTime: 90,
-    // 1.5sn @ 60fps
-    minSpeed: 8,
-    maxSpeed: 24
+    chargeTime: 45,
+    // 0.75sn @ 60fps
+    minSpeed: 10,
+    maxSpeed: 27
   },
   ninjaStar: {
     name: "NINJA STAR",
@@ -182,7 +182,7 @@ function fireBow(fighter, projectiles, room, now, Projectile) {
   const t = charge / w.chargeTime;
   const dmg = Math.round(w.minDmg + (w.maxDmg - w.minDmg) * t);
   const speed = w.minSpeed + (w.maxSpeed - w.minSpeed) * t;
-  const arrowGrav = 0.65 - t * 0.35;
+  const arrowGrav = 0.50 - t * 0.30;
   const centerX = fighter.x + 16;
   const centerY = fighter.y + 25;
   projectiles.push(new Projectile(fighter, {

@@ -1006,6 +1006,7 @@ class GameRoom {
       }
     }
     if (this.physicsWorld && this.currentStage.platforms) {
+      const mats = this._ensureP2Materials();
       for (const plat of this.currentStage.platforms) {
         if (plat._broken || plat._hidden || plat.type === "bumper" || plat.type === "glass" || plat.breakable) continue;
         const pw = plat.w || 50, ph = plat.h || 10;
@@ -1017,6 +1018,7 @@ class GameRoom {
         const shape = new p2.Box({ width: pw, height: ph });
         shape.collisionGroup = 1;
         shape.collisionMask = 3;
+        if (mats) shape.material = mats.platMat;
         body.addShape(shape);
         this.physicsWorld.addBody(body);
         Object.defineProperty(plat, "_p2body", { value: body, enumerable: false, writable: true, configurable: true });
@@ -1051,21 +1053,43 @@ class GameRoom {
       }
     }
   }
+  _ensureP2Materials() {
+    if (!this.physicsWorld) return null;
+    if (this.physicsWorld._stickMats) return this.physicsWorld._stickMats;
+    const boxMat = new p2.Material();
+    const platMat = new p2.Material();
+    this.physicsWorld.addContactMaterial(new p2.ContactMaterial(boxMat, platMat, {
+      friction: 0.42,
+      restitution: 0.08,
+      stiffness: 1e6,
+      relaxation: 4
+    }));
+    this.physicsWorld.addContactMaterial(new p2.ContactMaterial(boxMat, boxMat, {
+      friction: 0.58,
+      restitution: 0.04,
+      stiffness: 1e6,
+      relaxation: 4
+    }));
+    const mats = { boxMat, platMat };
+    this.physicsWorld._stickMats = mats;
+    return mats;
+  }
   _createP2BodyForBox(box) {
     if (!this.physicsWorld) return;
+    const mats = this._ensureP2Materials();
     box.w = box.w || 50;
     box.h = box.h || 50;
     const body = new p2.Body({
       mass: 12,
       position: [box.x + box.w / 2, box.y + box.h / 2],
       angle: box.angle || 0,
-      angularDamping: 0.5,
-      damping: 0.1
+      angularDamping: 0.78,
+      damping: 0.14
     });
     const shape = new p2.Box({ width: box.w, height: box.h });
     shape.collisionGroup = 1;
     shape.collisionMask = 3;
-    shape.material = new p2.Material();
+    if (mats) shape.material = mats.boxMat;
     body.addShape(shape);
     this.physicsWorld.addBody(body);
     Object.defineProperty(box, "_p2body", { value: body, enumerable: false, writable: true, configurable: true });
@@ -1126,7 +1150,6 @@ class GameRoom {
       platforms: this.currentStage.platforms,
       iceCarves: this.currentStage.iceCarves || null,
       spikes: this.currentStage.spikes,
-      traps: this.currentStage.traps,
       decors: this.currentStage.decors
     };
     if (targetSocket) targetSocket.emit("stageUpdate", payload);
@@ -1520,14 +1543,27 @@ class GameRoom {
             this.tickFadeablePlatforms();
           }
         }
-        if (this.currentStage.hazard === "lava") {
-          this.hazards.lavaY -= 0.5;
-        } else if (this.currentStage.hazard === "poison_rise" && this.countdown <= 0) {
-          if (this.hazards.poisonY === void 0) this.hazards.poisonY = 720;
-          if (this.hazards.poisonY > 155) this.hazards.poisonY -= 0.34;
-        } else if (this.currentStage.hazard === "saws") {
-          this.hazards.wallL += 0.8;
-          this.hazards.wallR -= 0.8;
+        if (this.state === "PLAYING" && this.countdown <= 0) {
+          let aliveForHazard = 0;
+          for (let i = 0; i < this.fighters.length; i++) {
+            const f = this.fighters[i];
+            if (f && !f.isDead && !f.isSpectator) aliveForHazard++;
+          }
+          const minAlive = this.modeType === "training" ? 1 : 2;
+          if (aliveForHazard >= minAlive) {
+            if (this.currentStage.hazard === "lava") {
+              if (this.hazards.lavaY > 160) this.hazards.lavaY = Math.max(160, this.hazards.lavaY - 0.5);
+            } else if (this.currentStage.hazard === "poison_rise") {
+              if (this.hazards.poisonY === void 0) this.hazards.poisonY = 720;
+              if (this.hazards.poisonY > 155) this.hazards.poisonY -= 0.34;
+            } else if (this.currentStage.hazard === "saws") {
+              const ww = this.worldW || (this.currentStage && this.currentStage.width) || WORLD_W || 1600;
+              const maxL = ww * 0.5 - 110;
+              const minR = ww * 0.5 + 110;
+              if (this.hazards.wallL < maxL) this.hazards.wallL = Math.min(maxL, this.hazards.wallL + 0.8);
+              if (this.hazards.wallR > minR) this.hazards.wallR = Math.max(minR, this.hazards.wallR - 0.8);
+            }
+          }
         }
         if (this.state === "PLAYING" && this.countdown <= 0 && this.currentStage && (this.currentStage.id === "snow_fort" || this.currentStage.id === "grenade_pit")) {
           this._snowRainTick = (this._snowRainTick || 0) + 1;
@@ -2559,7 +2595,7 @@ class GameRoom {
       if (f.anim) o.an = f.anim;
       if (f.animT) o.at = f.animT | 0;
       if (f.weapon) o.w = { t: f.weapon.type, a: f.weapon.ammo };
-      if (f.weapon && f.weapon.type === "bow" && f._bowCharge) o.bc = +Math.min(1, f._bowCharge / 90).toFixed(2);
+      if (f.weapon && f.weapon.type === "bow" && f._bowCharge) o.bc = +Math.min(1, f._bowCharge / 45).toFixed(2);
       if (f.weapon && f.weapon.type === "hammer" && f._hammerCharge) o.hc = +Math.min(1, f._hammerCharge / 90).toFixed(2);
       if (f.weapon && f.weapon.type === "lightning_staff" && f._lightningCharge) o.lc = +Math.min(1, f._lightningCharge / 30).toFixed(2);
       if (f.weapon && f.weapon.type === "laser" && f._laserState) {

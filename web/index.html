@@ -662,14 +662,14 @@
     .dm-res-foot { margin-top:14px; text-align:center; font-size:11px; font-weight:700; letter-spacing:1px; color:#7dd3fc; }
     /* Hero-flanking Fighter Cycle Arrows (centered at left:41% between left rail & right drawer) */
     #hero-fighter-nav {
-        position:absolute; left:41%; top:61%; transform:translate(-50%, -50%);
+        position:absolute; left:41%; top:49%; transform:translate(-50%, -50%);
         z-index:25; width:310px; pointer-events:none;
         display:flex; align-items:center; justify-content:space-between;
         opacity:0; transition:opacity 0.22s ease;
     }
     #lobby.hero-focus #hero-fighter-nav { opacity:1; }
     .hero-nav-arrow {
-        pointer-events:auto;
+        pointer-events:none;
         width:44px; height:44px; border-radius:50%;
         border:1px solid rgba(255, 255, 255, 0.22);
         background:rgba(10, 14, 26, 0.68);
@@ -678,6 +678,7 @@
         transition:all 0.14s ease;
         box-shadow:0 6px 20px rgba(0, 0, 0, 0.45);
     }
+    #lobby.hero-focus .hero-nav-arrow { pointer-events:auto; }
     .hero-nav-arrow:hover {
         border-color:#38bdf8; background:rgba(56, 189, 248, 0.28);
         color:#fff; transform:scale(1.08);
@@ -714,7 +715,7 @@
     .key-slot.listening { border-color:#38bdf8; background:rgba(56, 189, 248, 0.24); color:#fde047; box-shadow:0 0 12px rgba(56, 189, 248, 0.35); border-style:solid; }
     /* Hero Stat Bars Card directly beneath the live character */
     #hero-fighter-stats {
-        position:absolute; left:41%; top:84.5%; transform:translate(-50%, -50%);
+        position:absolute; left:41%; top:73.5%; transform:translate(-50%, -50%);
         z-index:24; width:290px; pointer-events:none;
         padding:10px 14px; border-radius:11px;
         background:rgba(10, 14, 24, 0.78);
@@ -1185,7 +1186,7 @@
         letter-spacing: 0.8px; cursor: pointer; transition: 0.18s;
     }
     .armory-tab:hover:not(.active) { color: #e2e8f0; }
-    .armory-tab.active { background: #5865F2; color: #fff; box-shadow: 0 2px 10px rgba(88,101,242,0.35); }
+    .armory-tab.active { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a; font-weight: 900; box-shadow: 0 2px 14px rgba(245,158,11,0.38); }
     .armory-list-wrap { overflow: visible; display: flex; flex-direction: column; }
     .armory-list-wrap .armory-tab-content { max-height: none !important; overflow: visible !important; }
     /* 14 hats & 14 auras = 7x2 exact full rows, zero orphans, zero scrollbar */
@@ -1353,12 +1354,13 @@
     body.menu-demo-active #lobby {
         display: block !important;
         z-index: 20 !important;
-        background: rgba(6, 9, 18, 0.36) !important;
+        background: rgba(6, 9, 18, 0.38) !important;
         transition: background 0.35s ease, backdrop-filter 0.25s ease;
     }
+    body.menu-demo-active #lobby.drawer-open,
     body.menu-demo-active #lobby.hero-focus {
-        background: rgba(6, 9, 18, 0.62) !important;
-        backdrop-filter: blur(4px);
+        background: rgba(6, 9, 18, 0.68) !important;
+        backdrop-filter: blur(6px);
     }
     #ss-demo-audio-btn {
         position: fixed;
@@ -1396,6 +1398,20 @@
     }
     body.menu-demo-active:not(.in-game) #ss-demo-audio-btn {
         display: inline-flex;
+    }
+    #lobby-version-tag {
+        position: fixed;
+        bottom: 14px;
+        right: 18px;
+        z-index: 25;
+        font-family: 'Orbitron', sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        color: rgba(203, 213, 225, 0.55);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+        pointer-events: none;
+        user-select: none;
     }
     body.menu-demo-active #game-container {
         z-index: 1 !important;
@@ -1997,17 +2013,29 @@
     .b-nav-item:hover { color: #ffffff; padding-left: 30px; background: rgba(255,255,255,0.06); }
     .b-nav-item:hover::before { height: 68%; }
     .b-nav-item.primary {
-        color: #fde047; font-size: 24px; padding-top: 15px; padding-bottom: 15px;
+        font-size: 24px; padding-top: 15px; padding-bottom: 15px;
+    }
+    #lobby:not(.drawer-open) .b-nav-item.primary,
+    .b-nav-item.active {
+        color: #fde047;
         text-shadow: 0 0 22px rgba(245, 158, 11, 0.35);
     }
-    .b-nav-item.primary::before { height: 78%; background: linear-gradient(180deg, #fde047, #ef4444); }
+    .b-nav-item.active {
+        padding-left: 28px;
+        background: rgba(245, 158, 11, 0.09);
+    }
+    #lobby:not(.drawer-open) .b-nav-item.primary::before,
+    .b-nav-item.active::before {
+        height: 78%; background: linear-gradient(180deg, #fde047, #f59e0b);
+    }
     .b-nav-pill {
         font-family: 'Orbitron', sans-serif; font-size: 9.5px; font-weight: 800; letter-spacing: 1px;
         padding: 4px 9px; border-radius: 999px;
         background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
         color: #7dd3fc; white-space: nowrap;
     }
-    .b-nav-item.primary .b-nav-pill {
+    #lobby:not(.drawer-open) .b-nav-item.primary .b-nav-pill,
+    .b-nav-item.active .b-nav-pill {
         background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); color: #fde68a;
     }
 
@@ -2094,26 +2122,28 @@
     .b-drawer .cs-card-name { font-family: 'Orbitron', sans-serif; font-size: 12.5px !important; font-weight: 800; letter-spacing: 0.8px; color: #e2e8f0; }
     .cs-thumb { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; image-rendering: auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
 
-    .b-drawer .armory-list-wrap { flex: none !important; overflow-y: auto; max-height: 540px; }
+    .b-drawer .armory-list-wrap { flex: none !important; overflow: visible !important; max-height: none !important; }
     .b-drawer .armory-list-wrap .item-list {
         display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px;
     }
     .b-drawer .item-row { margin: 0; border: none !important; background: transparent !important; border-radius: 0 !important; overflow: visible !important; }
     .b-drawer .item-row.active { border: none !important; background: transparent !important; }
     .b-drawer .item-btn {
-        width: 100%; padding: 9px 14px; border-radius: 12px;
+        width: 100%; height: 52px; padding: 0 14px; border-radius: 12px;
         background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);
         display: flex; align-items: center; gap: 12px; justify-content: flex-start;
-        min-height: 52px; transition: all 0.16s ease;
+        transition: all 0.16s ease; overflow: visible;
     }
     .b-drawer .item-btn:hover { background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.25); }
     .b-drawer .item-row.active .item-btn,
     .b-drawer .item-btn.active {
-        background: rgba(99, 102, 241, 0.24); border-color: #818cf8;
-        box-shadow: 0 0 16px rgba(99,102,241,0.3); color: #fff;
+        background: linear-gradient(135deg, #fbbf24, #f59e0b); border-color: #fde047;
+        box-shadow: 0 0 18px rgba(245, 158, 11, 0.36); color: #0f172a;
     }
     .b-drawer .item-name { font-family: 'Orbitron', sans-serif; font-size: 13px !important; font-weight: 800; letter-spacing: 1px; color: #e2e8f0; }
-    .cos-thumb { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+    .b-drawer .item-row.active .item-name,
+    .b-drawer .item-btn.active .item-name { color: #0f172a !important; font-weight: 900; }
+    .cos-thumb { width: 54px; height: 54px; margin: -1px 0; object-fit: contain; flex-shrink: 0; }
     .q-seg-group {
         display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%;
     }
@@ -2130,8 +2160,8 @@
     }
     .q-seg-btn:hover:not(.active) { border-color: rgba(255,255,255,0.26); color: #e2e8f0; }
     .q-seg-btn.active {
-        background: rgba(88,101,242,0.26); border-color: #818cf8; color: #fff;
-        box-shadow: 0 0 12px rgba(99,102,241,0.28);
+        background: linear-gradient(135deg, #fbbf24, #f59e0b); border-color: #fde047; color: #0f172a; font-weight: 900;
+        box-shadow: 0 0 12px rgba(245,158,11,0.34);
     }
     .b-setting-row {
         display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -2294,11 +2324,12 @@
 </script>
 
 <div id="lobby">
+    <div id="lobby-version-tag">v%APP_VERSION%</div>
     <div class="lobby-stage-16x9" id="lobby-stage">
     <canvas id="previewCanvas"></canvas>
     <div id="hero-fighter-nav">
-        <button type="button" class="hero-nav-arrow" onclick="window.cycleLobbyFighter && window.cycleLobbyFighter(-1)" title="Previous Fighter">◀</button>
-        <button type="button" class="hero-nav-arrow" onclick="window.cycleLobbyFighter && window.cycleLobbyFighter(1)" title="Next Fighter">▶</button>
+        <button type="button" class="hero-nav-arrow" onclick="window.cycleLobbyFighter && window.cycleLobbyFighter(-1)" aria-label="Previous Fighter">◀</button>
+        <button type="button" class="hero-nav-arrow" onclick="window.cycleLobbyFighter && window.cycleLobbyFighter(1)" aria-label="Next Fighter">▶</button>
     </div>
     <div id="hero-fighter-stats" class="inline-stats">
         <div class="inline-stat-row"><span class="inline-stat-label">HEALTH</span><div class="inline-stat-bar"><div class="inline-stat-fill hp" id="cs-hp" style="width:67%"></div></div></div>
@@ -2316,26 +2347,26 @@
     <aside class="b-left-rail" id="lobby-left-rail">
 
         <nav class="b-nav">
-            <button type="button" class="b-nav-item primary" onclick="openLobbyDrawer('play')">
+            <button type="button" class="b-nav-item primary" data-nav="play" onclick="openLobbyDrawer('play')">
                 <span>PLAY</span>
                 <span class="b-nav-pill">FFA · TEAM · DM</span>
             </button>
-            <button type="button" class="b-nav-item" onclick="openLobbyDrawer('join')">
+            <button type="button" class="b-nav-item" data-nav="join" onclick="openLobbyDrawer('join')">
                 <span>JOIN WITH CODE</span>
             </button>
             <button type="button" class="b-nav-item" id="directTrainingBtn" onclick="startDirectTraining()">
                 <span>TRAINING</span>
                 <span class="b-nav-pill">SOLO</span>
             </button>
-            <button type="button" class="b-nav-item" onclick="openLobbyDrawer('customize')">
+            <button type="button" class="b-nav-item" data-nav="customize" onclick="openLobbyDrawer('customize')">
                 <span>CUSTOMIZE</span>
                 <span class="b-nav-pill">HATS · AURAS</span>
             </button>
-            <button type="button" class="b-nav-item" onclick="openLobbyDrawer('maps')">
+            <button type="button" class="b-nav-item" data-nav="maps" onclick="openLobbyDrawer('maps')">
                 <span>MAP EDITOR</span>
                 <span class="b-nav-pill" id="nav-maps-pill">MY MAPS</span>
             </button>
-            <button type="button" class="b-nav-item" onclick="openLobbyDrawer('settings')">
+            <button type="button" class="b-nav-item" data-nav="settings" onclick="openLobbyDrawer('settings')">
                 <span>SETTINGS</span>
             </button>
         </nav>
@@ -2478,7 +2509,7 @@
                 <button class="armory-tab active" data-armory-tab="hats">HATS</button>
                 <button class="armory-tab" data-armory-tab="auras">AURAS</button>
             </div>
-            <div class="armory-list-wrap" style="flex:1;overflow-y:auto;">
+            <div class="armory-list-wrap">
                 <div class="armory-tab-content" id="tab-hats">
                     <div class="item-list" id="hat-list"></div>
                 </div>
@@ -2549,7 +2580,7 @@
                         <div class="q-seg-group" id="lobbyFpsSeg">
                             <button type="button" class="q-seg-btn fps-seg-btn" data-fps="60" onclick="window.setFpsLimit && window.setFpsLimit(60)">60</button>
                             <button type="button" class="q-seg-btn fps-seg-btn" data-fps="120" onclick="window.setFpsLimit && window.setFpsLimit(120)">120</button>
-                            <button type="button" class="q-seg-btn fps-seg-btn active" data-fps="0" onclick="window.setFpsLimit && window.setFpsLimit(0)">MAX</button>
+                            <button type="button" class="q-seg-btn fps-seg-btn active" data-fps="0" onclick="window.setFpsLimit && window.setFpsLimit(0)">VSYNC</button>
                         </div>
                     </div>
                     <div class="b-setting-row">
