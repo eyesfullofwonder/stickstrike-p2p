@@ -2010,9 +2010,10 @@ function getWeaponPickupDelayMs(wType) {
       const weaponY = (this.isCrouching ? 8 : -2) * scale;
       const isBareFist = this.perk === "martial_artist" || this.isJuggernaut;
       const isKnifeSlash = !isHeavy && !isBareFist;
+      const isMaLight = !isHeavy && this.perk === "martial_artist";
       const pw = isKnifeSlash ? 14 : 10;
       const ph = isKnifeSlash ? 16 : 10;
-      const reach = isKnifeSlash ? 14 : 15;
+      const reach = isMaLight ? 10 : (isKnifeSlash ? 14 : 15);
       projectiles.push(new Projectile(this, {
         x: centerX + Math.cos(this.angle) * reach - Math.sin(this.angle) * weaponY - pw / 2,
         y: centerY + Math.sin(this.angle) * reach + Math.cos(this.angle) * weaponY - ph / 2,
