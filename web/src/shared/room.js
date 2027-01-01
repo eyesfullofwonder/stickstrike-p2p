@@ -1944,7 +1944,7 @@ class GameRoom {
               for (const of2 of this.fighters) {
                 if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
               }
-              this.io.to(this.id).emit("sfx", { type: "portal_warp" });
+              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(po.x), y: Math.round(po.y) });
             } else if (Math.hypot(fcx - po.x, fcy - po.y) < 34) {
               f.x = pb.x - f.w / 2;
               f.y = pb.y - f.h / 2;
@@ -1954,7 +1954,7 @@ class GameRoom {
               for (const of2 of this.fighters) {
                 if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
               }
-              this.io.to(this.id).emit("sfx", { type: "portal_warp" });
+              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(pb.x), y: Math.round(pb.y) });
             }
           }
         }

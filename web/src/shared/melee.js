@@ -72,7 +72,7 @@ function fireSword(fighter, projectiles, room, now, Projectile) {
   if (fighter.input.attack2) {
     fighter.parryTimer = 18;
     fighter.lastFireTime = now;
-    if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash" });
+    if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     return;
   }
   fighter.lastFireTime = now;
@@ -126,7 +126,7 @@ function fireSword(fighter, projectiles, room, now, Projectile) {
       hitTargets: sharedHits
     }));
   }
-  if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash" });
+  if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash", x: Math.round(centerX), y: Math.round(centerY) });
   fighter.weapon.ammo = 999;
 }
 function fireJavelin(fighter, projectiles, room, now, Projectile) {
@@ -160,7 +160,7 @@ function fireJavelin(fighter, projectiles, room, now, Projectile) {
     }));
     fighter.weapon.ammo--;
     if (fighter.weapon.ammo <= 0) fighter.weapon = null;
-    if (room) room.io.to(room.id).emit("sfx", { type: "javelin_throw" });
+    if (room) room.io.to(room.id).emit("sfx", { type: "javelin_throw", x: Math.round(centerX), y: Math.round(centerY) });
   } else {
     const sc = fighter.isJuggernaut ? 1.35 : 1;
     const hitY = fighter.y + (fighter.isCrouching ? 16 : 25);
@@ -189,7 +189,7 @@ function fireJavelin(fighter, projectiles, room, now, Projectile) {
         hitTargets: sharedHits
       }));
     }
-    if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash" });
+    if (room) room.io.to(room.id).emit("sfx", { type: "sword_slash", x: Math.round(centerX), y: Math.round(hitY) });
   }
 }
 function fireBow(fighter, projectiles, room, now, Projectile) {
@@ -233,7 +233,7 @@ function fireBow(fighter, projectiles, room, now, Projectile) {
     // Tam şarj parlıyor
   }));
   fighter.weapon.ammo--;
-  if (room) room.io.to(room.id).emit("sfx", { type: "bow_release" });
+  if (room) room.io.to(room.id).emit("sfx", { type: "bow_release", x: Math.round(centerX), y: Math.round(centerY) });
 }
 function fireNinjaStar(fighter, projectiles, room, now, Projectile) {
   const w = MELEE_WEAPONS.ninjaStar;
@@ -258,7 +258,7 @@ function fireNinjaStar(fighter, projectiles, room, now, Projectile) {
     spin: true
   }));
   fighter.weapon.ammo--;
-  if (room) room.io.to(room.id).emit("sfx", { type: "ninjastar_throw" });
+  if (room) room.io.to(room.id).emit("sfx", { type: "ninjastar_throw", x: Math.round(centerX), y: Math.round(centerY) });
   if (fighter.weapon.ammo <= 0) fighter.weapon = null;
 }
 function checkParry(fighter, projectile) {

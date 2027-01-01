@@ -497,6 +497,14 @@ let dpr = 1;
       b.classList.toggle("active", b.dataset.debris === (on ? "on" : "off"));
     });
   };
+  window.setSpatialAudio = function(enabled) {
+    const on = !!enabled;
+    window.SS_SPATIAL_AUDIO = on;
+    try { localStorage.setItem("ss_spatial_audio", on ? "1" : "0"); } catch {}
+    document.querySelectorAll(".spatial-seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.spatial === (on ? "on" : "off"));
+    });
+  };
   const savedFps = Number(localStorage.getItem("ss_fps_limit"));
   window.setFpsLimit(savedFps === 60 || savedFps === 120 ? savedFps : 0);
   const savedFx = localStorage.getItem("ss_effects");
@@ -504,6 +512,7 @@ let dpr = 1;
   window.setParallaxBg(localStorage.getItem("ss_parallax_bg") !== "0");
   window.setShowAuras(localStorage.getItem("ss_show_auras") !== "0");
   window.setShowDebris(localStorage.getItem("ss_show_debris") !== "0");
+  window.setSpatialAudio(localStorage.getItem("ss_spatial_audio") !== "0");
   window.setGameQuality(initial, false, !saved);
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".q-seg-btn[data-q]").forEach((b) => {
@@ -520,6 +529,9 @@ let dpr = 1;
     });
     document.querySelectorAll(".debris-seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.debris === (window.SS_SHOW_DEBRIS !== false ? "on" : "off"));
+    });
+    document.querySelectorAll(".spatial-seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.spatial === (window.SS_SPATIAL_AUDIO !== false ? "on" : "off"));
     });
     const sel = document.getElementById("qualitySelect");
     if (sel) {
@@ -1796,42 +1808,93 @@ function playSound(type, loop = false, sx, sy, opts) {
     const isQuietSfx = type === "step" || type === "lava" || type === "thorns";
     let baseVol = isAmbientLoop ? ambientVolume * 0.45 : globalVolume * (type === "headshot" || type === "knife_stab" ? 1 : type === "bow_cast" ? 0.15 : type === "ninjastar_throw" ? 0.3 : isQuietSfx ? 0.3 : type === "menu_ui" ? 0.45 : 0.6);
     let panVal = 0;
-    if (!loop && typeof sx === "number" && typeof gameState !== "undefined" && gameState.mode && typeof camX === "number") {
-      if (gameState.mode.type === "deathmatch") {
-        // Distance-based spatial attenuation & stereo panning across the whole 3400px DM arena (even on-screen!)
-        const ry = typeof sy === "number" && typeof camY === "number" ? (sy - camY) : 0;
-        const rx = sx - camX;
-        const dist = Math.hypot(rx, ry);
+    let lowpassFreq = 0;
+    const spatialOn = typeof window === "undefined" || window.SS_SPATIAL_AUDIO !== false;
+    const isMonoSfx = type === "menu_ui" || type === "round_end" || type === "portal_invalid" || (typeof type === "string" && type.startsWith("ut_"));
+    if (!loop && !isMonoSfx && typeof sx === "number" && typeof camX === "number") {
+      const modeType = (typeof gameState !== "undefined" && gameState.mode && gameState.mode.type) || "classic";
+      const halfVis = (typeof VIEW_W === "number" && VIEW_W > 0) ? VIEW_W * 0.5 : 600;
+      const dx = sx - camX;
+      if (modeType === "deathmatch") {
+        // Distance-based spatial attenuation, stereo panning, and far low-pass across the 3400px DM arena
+        const dy = typeof sy === "number" && typeof camY === "number" ? (sy - camY) : 0;
+        const dist = Math.hypot(dx, dy);
         if (dist > 1450) return;
         const falloff = dist <= 180 ? 1 : Math.max(0.06, Math.pow(1 - (dist - 180) / 1270, 1.75));
         baseVol *= falloff;
-        panVal = Math.max(-0.92, Math.min(0.92, rx / 900));
-      } else if (gameState.mode.type === "team") {
-        const halfVis = typeof VIEW_W === "number" ? VIEW_W * 0.44 : 700;
-        const dx = sx - camX;
-        if (Math.abs(dx) > halfVis) {
-          const over = Math.abs(dx) - halfVis;
-          panVal = Math.sign(dx) * Math.min(0.92, over / 650);
-          baseVol *= Math.max(0.18, 1 - over / 1700);
+        if (spatialOn) {
+          if (Math.abs(dx) <= halfVis) {
+            panVal = (dx / halfVis) * 0.78;
+          } else {
+            panVal = Math.sign(dx) * Math.min(0.92, 0.78 + ((Math.abs(dx) - halfVis) / 500) * 0.14);
+          }
+          if (dist > 550) {
+            const lpT = Math.min(1, (dist - 550) / 850);
+            lowpassFreq = 7000 - lpT * 5600;
+          }
         }
+      } else if (modeType === "team") {
+        if (Math.abs(dx) <= halfVis) {
+          if (spatialOn) panVal = (dx / halfVis) * 0.75;
+        } else {
+          const over = Math.abs(dx) - halfVis;
+          baseVol *= Math.max(0.16, 1 - over / 1600);
+          if (spatialOn) {
+            panVal = Math.sign(dx) * Math.min(0.92, 0.75 + (over / 550) * 0.17);
+            if (over > 120) {
+              const lpT = Math.min(1, (over - 120) / 1100);
+              lowpassFreq = 6500 - lpT * 5000;
+            }
+          }
+        }
+      } else if (spatialOn) {
+        // Full-screen fixed-camera modes (Classic / 1v1 / FFA): pure on-screen stereo panning, no distance filter
+        panVal = Math.max(-0.78, Math.min(0.78, (dx / halfVis) * 0.78));
       }
     }
     const sfxMult = typeof SOUND_GAIN[type] === "number" ? SOUND_GAIN[type] : 1;
     gain.gain.value = baseVol * sfxMult * masterVolume;
-    if (panVal !== 0 && typeof audioCtx.createStereoPanner === "function") {
-      const panner = audioCtx.createStereoPanner();
-      panner.pan.value = panVal;
-      source.connect(gain);
-      gain.connect(panner);
-      panner.connect(audioCtx.destination);
-    } else {
-      source.connect(gain);
-      gain.connect(audioCtx.destination);
+    let lastNode = source;
+    if (lowpassFreq > 0 && typeof audioCtx.createBiquadFilter === "function") {
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = lowpassFreq;
+      lp.Q.value = 0.7;
+      lastNode.connect(lp);
+      lastNode = lp;
     }
+    lastNode.connect(gain);
+    lastNode = gain;
+    const trackProj = spatialOn && !loop && !isMonoSfx && typeof sx === "number" && (
+      type === "ak47" || type === "m4" || type === "awp" || type === "rocket" || type === "laser" ||
+      type === "shotgun" || type === "pistol" || type === "revolver" || type === "smg_m45" ||
+      type === "smg_ppsh" || type === "lever" || type === "silenced" || type === "sks" ||
+      type === "bow_release" || type === "arrow" || type === "javelin" || type === "javelin_throw" || type === "ninjastar_throw" ||
+      type === "grenade_throw" || type === "freezer_throw" || type === "harpoon_fire" || type === "portal_shoot"
+    );
+    let pannerNode = null;
+    if ((Math.abs(panVal) > 0.01 || trackProj) && typeof audioCtx.createStereoPanner === "function") {
+      pannerNode = audioCtx.createStereoPanner();
+      pannerNode.pan.value = panVal;
+      lastNode.connect(pannerNode);
+      lastNode = pannerNode;
+    }
+    lastNode.connect(audioCtx.destination);
     if (!loop) {
       activeSoundCount++;
       if (isEmoteSfx) activeEmoteSfx = true;
-      const entry = !isAmbientLoop ? { source, isEmoteSfx } : null;
+      const entry = !isAmbientLoop ? {
+        source,
+        isEmoteSfx,
+        panner: pannerNode,
+        trackProj: !!(trackProj && pannerNode),
+        startX: sx,
+        startY: sy,
+        lastX: sx,
+        lastY: sy,
+        startedAt: nowMs,
+        projId: 0
+      } : null;
       if (entry) _activeSfxSources.push(entry);
       source.onended = () => {
         activeSoundCount = Math.max(0, activeSoundCount - 1);
@@ -1848,14 +1911,26 @@ function playSound(type, loop = false, sx, sy, opts) {
     }
     const skipCycle = !!(opts && opts.lastShot);
     if (!skipCycle) {
+      const ownerId = opts && opts.ownerId;
+      const playTrackedCycle = (cycleType) => {
+        let cx = sx, cy = sy;
+        if (ownerId && typeof gameState !== "undefined" && Array.isArray(gameState.fighters)) {
+          const owner = gameState.fighters.find((ft) => ft && ft.id === ownerId);
+          if (owner) {
+            cx = owner.x + (owner.jg ? 24 : 16);
+            cy = owner.y + (owner.jg ? 42 : 25);
+          }
+        }
+        playSound(cycleType, false, cx, cy);
+      };
       if (type === "awp") {
-        setTimeout(() => playSound("awp_bolt", false, sx, sy), 650);
+        setTimeout(() => playTrackedCycle("awp_bolt"), 650);
       }
       if (type === "shotgun") {
-        setTimeout(() => playSound("shotgun_pump", false, sx, sy), 450);
+        setTimeout(() => playTrackedCycle("shotgun_pump"), 450);
       }
       if (type === "lever") {
-        setTimeout(() => playSound("lever_cycle", false, sx, sy), 240);
+        setTimeout(() => playTrackedCycle("lever_cycle"), 240);
       }
     }
   } else {
@@ -2039,7 +2114,9 @@ function tryPredictGuestFire(myPlayer, now) {
   if (typeof spawnWeaponFireVfx === "function") spawnWeaponFireVfx(myPlayer);
   if (typeof window._applyFireFeel === "function") window._applyFireFeel(myPlayer);
   const sfxKey = wt === "grenade" ? "grenade_throw" : wt === "freeze" ? "freezer_throw" : wt === "ninjaStar" ? "ninjastar_throw" : wt;
-  playSound(sfxKey, false, void 0, void 0, (myPlayer.weapon.ammo || 0) <= 1 ? { lastShot: true } : null);
+  const selfSx = myPlayer.x + (myPlayer.jg ? 24 : 16);
+  const selfSy = myPlayer.y + (myPlayer.jg ? 42 : 25);
+  playSound(sfxKey, false, selfSx, selfSy, { lastShot: (myPlayer.weapon.ammo || 0) <= 1, ownerId: myId });
   _predFire = { sfx: sfxKey, at: now, vfxUsed: false };
 }
 socket.on("sfx", (data) => {
@@ -2054,7 +2131,8 @@ socket.on("sfx", (data) => {
     playAnnouncer(data.type);
   } else {
     const sfxKey = data.type.startsWith("pickup_") && !SOUND_PATHS[data.type] ? "pickup" : data.type;
-    playSound(sfxKey, false, data.x, data.y, data.lastShot ? { lastShot: true } : null);
+    const sfxOpts = (data.lastShot || data.ownerId) ? { lastShot: !!data.lastShot, ownerId: data.ownerId } : null;
+    playSound(sfxKey, false, data.x, data.y, sfxOpts);
   }
 });
 socket.on("vfx", (data) => {
@@ -3851,7 +3929,7 @@ function stepLocalGuestPhysics(f, dt) {
           _localPhys.grounded = false;
           _localPhys.jumping = true;
           _localPhys.jumpCount = 1;
-          if (typeof playSound === "function") playSound("bounce");
+          if (typeof playSound === "function") playSound("bounce", false, _localPhys.x + _localPhys.w * 0.5, _localPhys.y + _localPhys.h * 0.5);
         }
         continue;
       }
@@ -3897,7 +3975,7 @@ function stepLocalGuestPhysics(f, dt) {
               _localPhys.jumping = true;
               _localPhys.jumpCount = 1;
               localResting = null;
-              if (typeof playSound === "function") playSound("bounce");
+              if (typeof playSound === "function") playSound("bounce", false, _localPhys.x + _localPhys.w * 0.5, _localPhys.y + _localPhys.h * 0.5);
             }
           }
         } else {
@@ -5202,6 +5280,49 @@ function draw() {
       const e = _activeSfxSources[i];
       const rate = isSlowMoActive ? (e.isEmoteSfx ? 0.68 : 0.58) : 1.0;
       try { e.source.playbackRate.setTargetAtTime(rate, tNow, tc); } catch (_) {}
+    }
+  }
+  if (_activeSfxSources.length > 0 && typeof audioCtx !== "undefined" && audioCtx && typeof camX === "number") {
+    const projs = gameState.projectiles;
+    const halfVisPan = (typeof VIEW_W === "number" && VIEW_W > 0) ? VIEW_W * 0.5 : 600;
+    const tAud = audioCtx.currentTime;
+    const pNow = performance.now();
+    for (let i = 0; i < _activeSfxSources.length; i++) {
+      const e = _activeSfxSources[i];
+      if (!e || !e.trackProj || !e.panner) continue;
+      if (projs && projs.length > 0) {
+        if (!e.projId && (pNow - e.startedAt) < 160) {
+          let bestId = 0;
+          let bestD2 = 180 * 180;
+          for (let j = 0; j < projs.length; j++) {
+            const pr = projs[j];
+            if (!pr || !pr.id) continue;
+            const dx0 = pr.x - e.startX;
+            const dy0 = pr.y - e.startY;
+            const d2 = dx0 * dx0 + dy0 * dy0;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              bestId = pr.id;
+            }
+          }
+          if (bestId) e.projId = bestId;
+        }
+        if (e.projId) {
+          for (let j = 0; j < projs.length; j++) {
+            const pr = projs[j];
+            if (pr && pr.id === e.projId) {
+              e.lastX = pr.x;
+              e.lastY = pr.y;
+              break;
+            }
+          }
+        }
+      }
+      const dxP = e.lastX - camX;
+      const livePan = Math.abs(dxP) <= halfVisPan
+        ? (dxP / halfVisPan) * 0.78
+        : Math.sign(dxP) * Math.min(0.92, 0.78 + ((Math.abs(dxP) - halfVisPan) / 500) * 0.14);
+      try { e.panner.pan.setTargetAtTime(livePan, tAud, 0.012); } catch (_) {}
     }
   }
   window._emoteAnimTime = (window._emoteAnimTime || 0) + dt * 1000 * (isSlowMoActive ? 0.32 : 1);

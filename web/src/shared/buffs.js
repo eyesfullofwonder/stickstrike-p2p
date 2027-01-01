@@ -9,7 +9,7 @@ const BUFFS = {
     emoji: "\u{1F48A}",
     apply(fighter, room) {
       fighter.health = Math.min(fighter.maxHealth, fighter.health + 50);
-      if (room) room.io.to(room.id).emit("sfx", { type: "buff_medkit" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "buff_medkit", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   adrenaline: {
@@ -21,7 +21,7 @@ const BUFFS = {
     emoji: "\u26A1",
     apply(fighter, room) {
       fighter.buffAdrenaline = 600;
-      if (room) room.io.to(room.id).emit("sfx", { type: "buff_adrenaline" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "buff_adrenaline", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   phantom: {
@@ -33,7 +33,7 @@ const BUFFS = {
     emoji: "\u{1F47B}",
     apply(fighter, room) {
       fighter.buffPhantom = 480;
-      if (room) room.io.to(room.id).emit("sfx", { type: "buff_phantom" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "buff_phantom", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   overdrive: {
@@ -47,7 +47,7 @@ const BUFFS = {
       fighter.dashCooldown = 0;
       fighter.buffOverdriveDashes = 3;
       fighter.dashCooldown = 0;
-      if (room) room.io.to(room.id).emit("sfx", { type: "buff_overdrive" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "buff_overdrive", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   aegis: {
@@ -59,7 +59,7 @@ const BUFFS = {
     emoji: "\u{1F6E1}\uFE0F",
     apply(fighter, room) {
       fighter.buffAegis = true;
-      if (room) room.io.to(room.id).emit("sfx", { type: "buff_aegis" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "buff_aegis", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   // --- TRAPLAR (görsel olarak benzer ama efekt kötü) ---
@@ -73,7 +73,7 @@ const BUFFS = {
     emoji: "\u2620\uFE0F",
     apply(fighter, room) {
       fighter.trapPoison = 300;
-      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_poison" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_poison", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   confusion: {
@@ -86,7 +86,7 @@ const BUFFS = {
     emoji: "\u{1F300}",
     apply(fighter, room) {
       fighter.trapConfusion = 300;
-      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_confusion" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_confusion", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   frostbite: {
@@ -99,7 +99,7 @@ const BUFFS = {
     emoji: "\u{1F9CA}",
     apply(fighter, room) {
       fighter.iceTimer = 180;
-      if (room) room.io.to(room.id).emit("sfx", { type: "frost_effect" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "frost_effect", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   disarm: {
@@ -131,7 +131,7 @@ const BUFFS = {
         fighter.weapon = null;
       }
       fighter.trapDisarm = 240;
-      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_disarm" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_disarm", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   },
   jackinthebox: {
@@ -144,7 +144,7 @@ const BUFFS = {
     emoji: "\u{1F4A5}",
     apply(fighter, room) {
       fighter.trapJackTimer = 60;
-      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_jackinthebox" });
+      if (room) room.io.to(room.id).emit("sfx", { type: "debuff_jackinthebox", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
     }
   }
 };
@@ -177,14 +177,14 @@ function tickBuffs(fighter, room) {
         fighter.buffAegis = false;
         if (room) {
           room.io.to(room.id).emit("vfx", { type: "aegis_break", x: fighter.x + 16, y: fighter.y + 25 });
-          room.io.to(room.id).emit("sfx", { type: "parry" });
+          room.io.to(room.id).emit("sfx", { type: "parry", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
         }
       } else {
         fighter.health = Math.max(0, fighter.health - 80);
       }
       if (room) {
         room.io.to(room.id).emit("vfx", { type: "explosion", x: fighter.x + 16, y: fighter.y + 25 });
-        room.io.to(room.id).emit("sfx", { type: "explode" });
+        room.io.to(room.id).emit("sfx", { type: "explode", x: Math.round((fighter.x || 0) + 16), y: Math.round((fighter.y || 0) + 25) });
       }
     }
   }

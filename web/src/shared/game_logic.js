@@ -2379,7 +2379,7 @@ function getWeaponPickupDelayMs(wType) {
       let sfxType = this.weapon.type;
       if (sfxType === "grenade") sfxType = "grenade_throw";
       if (sfxType === "freeze") sfxType = "freezer_throw";
-      room.io.to(room.id).emit("sfx", { type: sfxType, x: Math.round(this.x || 0), y: Math.round(this.y || 0), lastShot: this.weapon.ammo <= 0 });
+      room.io.to(room.id).emit("sfx", { type: sfxType, x: Math.round(this.x || 0), y: Math.round(this.y || 0), lastShot: this.weapon.ammo <= 0, ownerId: this.id });
     }
     if (this.weapon.ammo <= 0) {
       this.weapon = null;
@@ -3185,7 +3185,7 @@ class Projectile {
             const nowMs = Date.now();
             if (!target._lastDmgSfxAt || nowMs - target._lastDmgSfxAt >= 850) {
               target._lastDmgSfxAt = nowMs;
-              room.io.to(room.id).emit("sfx", { type: "damage", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
+              room.io.to(room.id).emit("sfx", { type: "damage", x: Math.round((target.x || 0) + (target.w || 32) * 0.5), y: Math.round((target.y || 0) + (target.h || 50) * 0.5) });
             }
           }
           if (this.owner && this.owner.id && onEvent) {
@@ -3514,14 +3514,14 @@ class WeaponPickup {
               f.buffAegis = false;
               if (this.roomRef) {
                 this.roomRef.io.to(this.roomRef.id).emit("vfx", { type: "aegis_break", x: f.x + f.w / 2, y: f.y + f.h / 2 });
-                this.roomRef.io.to(this.roomRef.id).emit("sfx", { type: "parry" });
+                this.roomRef.io.to(this.roomRef.id).emit("sfx", { type: "parry", x: Math.round(f.x + f.w / 2), y: Math.round(f.y + f.h / 2) });
               }
             } else {
               let curHp = f.health !== void 0 ? f.health : 0;
               const baseThrowDmg = this.type === "hammer" ? 30 : 20;
               f.health = Math.max(0, curHp - (isHeadshot ? baseThrowDmg * 2 : baseThrowDmg));
               if (isHeadshot && this.roomRef) {
-                this.roomRef.io.to(this.roomRef.id).emit("sfx", { type: "headshot" });
+                this.roomRef.io.to(this.roomRef.id).emit("sfx", { type: "headshot", x: Math.round(f.x + f.w / 2), y: Math.round(f.y + 10) });
               }
             }
             if (this._p2body) {
@@ -3568,7 +3568,7 @@ class WeaponPickup {
           this.dy = ny * pwr;
           this.da = nx >= 0 ? 0.35 : -0.35;
           if (roomRef) {
-            roomRef.io.to(roomRef.id).emit("sfx", { type: "bounce" });
+            roomRef.io.to(roomRef.id).emit("sfx", { type: "bounce", x: Math.round(bx), y: Math.round(by) });
             roomRef.io.to(roomRef.id).emit("vfx", { type: "bumper_hit", x: bx, y: by, r: br, col: plat.col || "#f43f5e" });
           }
           break;
@@ -3800,7 +3800,7 @@ class Box {
                 if (f.buffAegis) {
                   f.buffAegis = false;
                   room.io.to(room.id).emit("vfx", { type: "aegis_break", x: f.x + f.w / 2, y: f.y + f.h / 2 });
-                  room.io.to(room.id).emit("sfx", { type: "parry" });
+                  room.io.to(room.id).emit("sfx", { type: "parry", x: Math.round(f.x + f.w / 2), y: Math.round(f.y + f.h / 2) });
                 } else {
                   f.health = Math.max(0, f.health - Math.round(65 * falloff));
                 }
@@ -4066,14 +4066,14 @@ function tickBuffs(f, room) {
         f.buffAegis = false;
         if (room) {
           room.io.to(room.id).emit("vfx", { type: "aegis_break", x: f.x + f.w / 2, y: f.y + f.h / 2 });
-          room.io.to(room.id).emit("sfx", { type: "parry" });
+          room.io.to(room.id).emit("sfx", { type: "parry", x: Math.round(f.x + f.w / 2), y: Math.round(f.y + f.h / 2) });
         }
       } else {
         f.health = 0;
       }
       if (room) {
         room.io.to(room.id).emit("vfx", { type: "explosion", x: f.x + f.w / 2, y: f.y + f.h / 2 });
-        room.io.to(room.id).emit("sfx", { type: "explode" });
+        room.io.to(room.id).emit("sfx", { type: "explode", x: Math.round(f.x + f.w / 2), y: Math.round(f.y + f.h / 2) });
       }
     }
   }

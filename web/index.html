@@ -2562,6 +2562,13 @@
                         <input type="range" id="lobbyAnnouncerSlider" min="0" max="1" step="0.05" value="0.05">
                         <span class="b-setting-val" id="lobbyAnnouncerPct">5%</span>
                     </div>
+                    <div class="b-setting-row">
+                        <label>SPATIAL AUDIO</label>
+                        <div class="q-seg-group q-seg-2" id="lobbySpatialSeg">
+                            <button type="button" class="q-seg-btn spatial-seg-btn" data-spatial="off" onclick="window.setSpatialAudio && window.setSpatialAudio(false)">OFF</button>
+                            <button type="button" class="q-seg-btn spatial-seg-btn active" data-spatial="on" onclick="window.setSpatialAudio && window.setSpatialAudio(true)">ON</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
