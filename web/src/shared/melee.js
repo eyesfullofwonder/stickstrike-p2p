@@ -136,7 +136,7 @@ function fireJavelin(fighter, projectiles, room, now, Projectile) {
   fighter.anim = "javelin_thrust";
   fighter.animT = 12;
   const centerX = fighter.x + 16;
-  const centerY = fighter.y + 25;
+  const centerY = fighter.y + (fighter.isCrouching ? 14 : 25);
   const isThrow = fighter.input.throw;
   if (isThrow) {
     fighter.anim = "javelin_thrust";
@@ -214,7 +214,7 @@ function fireBow(fighter, projectiles, room, now, Projectile) {
   const speed = w.minSpeed + (w.maxSpeed - w.minSpeed) * t;
   const arrowGrav = 0.50 - t * 0.30;
   const centerX = fighter.x + 16;
-  const centerY = fighter.y + 25;
+  const centerY = fighter.y + (fighter.isCrouching ? 14 : 25);
   projectiles.push(new Projectile(fighter, {
     x: centerX + Math.cos(fighter.angle) * 40,
     y: centerY + Math.sin(fighter.angle) * 40,
@@ -241,7 +241,7 @@ function fireNinjaStar(fighter, projectiles, room, now, Projectile) {
   if (now - fighter.lastFireTime < w.fireRate) return;
   fighter.lastFireTime = now;
   const centerX = fighter.x + 16;
-  const centerY = fighter.y + 25;
+  const centerY = fighter.y + (fighter.isCrouching ? 14 : 25);
   projectiles.push(new Projectile(fighter, {
     x: centerX + Math.cos(fighter.angle) * 30,
     y: centerY + Math.sin(fighter.angle) * 30,

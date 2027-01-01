@@ -2702,8 +2702,9 @@ class Projectile {
         this.dy += ddy / dist * pull;
       }
     }
+    const stageGravScale = (room && room.currentStage && typeof room.currentStage.gravity === "number") ? (room.currentStage.gravity / GRAVITY) : 1;
     for (let s = 0; s < steps; s++) {
-      this.dy += this.grav / steps;
+      this.dy += (this.grav * stageGravScale) / steps;
       this.prevX = this.x;
       this.prevY = this.y;
       this.x += this.dx / steps;
@@ -3600,6 +3601,21 @@ class WeaponPickup {
           }
         }
       }
+      // Settle resting weapons flat horizontally (0 or PI) so they tip over naturally instead of balancing upright on end!
+      if (this._p2body) {
+        const pvx = this._p2body.velocity[0];
+        const pvy = this._p2body.velocity[1];
+        const pav = this._p2body.angularVelocity;
+        if (Math.abs(pvx) < 55 && Math.abs(pvy) < 45 && Math.abs(pav) < 1.6) {
+          const curA = this._p2body.angle || 0;
+          const flatA = Math.round(curA / Math.PI) * Math.PI;
+          const diffA = flatA - curA;
+          if (Math.abs(diffA) > 0.04) {
+            this._p2body.angle = curA + diffA * 0.16;
+            this._p2body.angularVelocity *= 0.80;
+          }
+        }
+      }
       const pIce = currentStage && currentStage._iceTerrain && currentStage._iceTerrain.hasIce ? currentStage._iceTerrain : null;
       if (pIce && this._p2body) {
         const vx0 = this._p2body.velocity[0];
@@ -3811,7 +3827,9 @@ class Box {
               dropType = weaponKeys[Math.floor(Math.random() * weaponKeys.length)];
             }
             if (dropType) {
-              const pickup = new WeaponPickup(dropType, this.x + 25, this.y + 18, 0, -0.4);
+              const hopDx = (Math.random() - 0.5) * 2.8;
+              const pickup = new WeaponPickup(dropType, this.x + 25, this.y + 14, hopDx, -5.4);
+              pickup.da = (Math.random() > 0.5 ? 1 : -1) * 2.4;
               pickup._spawnSafeUntil = Date.now() + 500;
               pickup.roomRef = room;
               room.pickups.push(pickup);

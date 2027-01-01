@@ -6423,9 +6423,32 @@ function draw() {
       if (p.targetAngle !== void 0) p.angle += (p.targetAngle - p.angle) * lerpFactor;
     }
     if (p.x + 80 < cullLeft || p.x - 80 > cullRight || p.y + 80 < cullTop || p.y - 80 > cullBottom) continue;
+    if (p._bornAt === void 0) p._bornAt = frameNow;
+    const popAge = frameNow - p._bornAt;
+    const popU = (p.type !== "blood_orb" && popAge >= 0 && popAge < 280) ? popAge / 280 : 1;
+    const popScale = popU < 1
+      ? (popU < 0.62 ? 0.22 + (popU / 0.62) * 0.96 : 1.18 - ((popU - 0.62) / 0.38) * 0.18)
+      : 1;
     ctx.save();
     ctx.translate(p.x + (p.w || 40) / 2, p.y + (p.h || 25) / 2);
+    if (popU < 0.85) {
+      const spA = Math.sin((popU / 0.85) * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = spA * 0.72;
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.0 * (1 - popU * 0.5);
+      ctx.beginPath();
+      ctx.arc(0, 0, 8 + popU * 20, 0, Math.PI * 2);
+      ctx.stroke();
+      if (typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
+        ctx.fillStyle = "#fffef0";
+        ctx.globalAlpha = spA * 0.92;
+        Cosmetics._drawStar4(ctx, 0, 0, 12 * spA, 3.2 * spA, popU * 4.5);
+      }
+      ctx.restore();
+    }
     ctx.rotate(p.angle || 0);
+    if (popScale !== 1) ctx.scale(popScale, popScale);
     const go = PICKUP_GRIP_OFFSETS[p.type] || { x: 0, y: 0 };
     ctx.translate(-go.x, -go.y);
     if (p.expiresAt) {

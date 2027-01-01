@@ -1108,7 +1108,8 @@ class GameRoom {
       velocity: [pickup.dx * 60, pickup.dy * 60],
       angularVelocity: pickup.da || 0,
       angularDamping: 0.7,
-      damping: 0.28
+      damping: 0.28,
+      allowSleep: false
     });
     const shape = new p2.Box({ width: pickup.w, height: pickup.h });
     shape.collisionGroup = 2;
@@ -2005,6 +2006,14 @@ class GameRoom {
                 pickup._p2body.velocity[0] = pickup.dx * 60;
                 pickup._p2body.velocity[1] = pickup.dy * 60;
               }
+            }
+          }
+          const stageGrav = (this.currentStage && typeof this.currentStage.gravity === "number") ? this.currentStage.gravity : 0.7;
+          const targetP2Grav = (stageGrav / 0.7) * 1500;
+          if (Math.abs(this.physicsWorld.gravity[1] - targetP2Grav) > 1) {
+            this.physicsWorld.gravity[1] = targetP2Grav;
+            for (const box of this.boxes) {
+              if (box && box._p2body && typeof box._p2body.wakeUp === "function") box._p2body.wakeUp();
             }
           }
           this.physicsWorld.step(1 / 60);
