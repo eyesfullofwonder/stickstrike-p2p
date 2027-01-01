@@ -2157,8 +2157,11 @@ socket.on("vfx", (data) => {
     window._impactFlash = Math.max(window._impactFlash || 0, 0.18);
   }
   if (data.type === "box_fragments") {
-    spawnParticles(data.x, data.y, "#7f8c8d", 15, "box_fragments");
-    spawnParticles(data.x, data.y, "#2c3e50", 8, "box_fragments");
+    if (typeof spawnBoxShatter === "function") {
+      spawnBoxShatter(data.x, data.y, !!data.tnt);
+    } else {
+      spawnParticles(data.x, data.y, "#c8843f", 12, "box_fragments");
+    }
   }
   if (data.type === "ice_carve") {
     if (window._carveClientIce) window._carveClientIce(data.x, data.y, data.r || 24, data.s || 1);
@@ -6126,9 +6129,241 @@ function draw() {
       }
     }
   }
-  ctx.fillStyle = "#2f3136";
-  ctx.strokeStyle = "#202225";
-  ctx.lineWidth = 4;
+  // Pre-rendered 2x ImageBitmap cache for BOX A (wooden supply crate) & TNT A (red dynamite crate)
+  if (!window._boxSprites) {
+    const _buildBoxSprite = (isTnt) => {
+      const c = document.createElement("canvas");
+      c.width = 112;
+      c.height = 112;
+      const g = c.getContext("2d");
+      g.save();
+      g.scale(2, 2);
+      g.translate(28, 28);
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      const ink = "#0d0f17";
+      const frameT = 6.5;
+      const inner = 25 - frameT; // 18.5
+
+      // 1. Inner vertical wood slats
+      const bgGrad = g.createLinearGradient(-inner, -inner, inner, inner);
+      if (isTnt) {
+        bgGrad.addColorStop(0, "#d4332a");
+        bgGrad.addColorStop(1, "#981b1b");
+      } else {
+        bgGrad.addColorStop(0, "#c8843f");
+        bgGrad.addColorStop(1, "#945622");
+      }
+      g.fillStyle = bgGrad;
+      g.fillRect(-inner, -inner, inner * 2, inner * 2);
+
+      // Vertical plank grooves & subtle wood grain lines
+      const plankXs = [-9.2, 0, 9.2];
+      for (const px of plankXs) {
+        g.strokeStyle = isTnt ? "rgba(45,8,8,0.68)" : "rgba(42,20,6,0.68)";
+        g.lineWidth = 1.35;
+        g.beginPath(); g.moveTo(px, -inner); g.lineTo(px, inner); g.stroke();
+        g.strokeStyle = isTnt ? "rgba(255,150,140,0.22)" : "rgba(255,214,153,0.24)";
+        g.lineWidth = 0.85;
+        g.beginPath(); g.moveTo(px + 1.1, -inner); g.lineTo(px + 1.1, inner); g.stroke();
+      }
+      g.strokeStyle = isTnt ? "rgba(69,10,10,0.24)" : "rgba(66,32,6,0.22)";
+      g.lineWidth = 0.75;
+      for (const [gx, y1, y2] of [[-14, -15, 6], [-4.5, -10, 14], [4.5, -16, 10], [14, -6, 16]]) {
+        g.beginPath(); g.moveTo(gx, y1); g.lineTo(gx + 0.6, y2); g.stroke();
+      }
+
+      // Inner recess drop shadow from outer frame
+      g.strokeStyle = "rgba(13,15,23,0.34)";
+      g.lineWidth = 2.6;
+      g.strokeRect(-inner + 1, -inner + 1, inner * 2 - 2, inner * 2 - 2);
+
+      // 2. Diagonal cross-brace plank (bottom-left to top-right, clipped inside inner recess)
+      g.save();
+      g.beginPath();
+      g.rect(-inner, -inner, inner * 2, inner * 2);
+      g.clip();
+      g.rotate(-Math.PI / 4);
+      // Drop shadow under diagonal plank
+      g.fillStyle = "rgba(13,15,23,0.34)";
+      g.fillRect(-30, -3.2, 60, 9.2);
+      // Diagonal plank body
+      const diagGrad = g.createLinearGradient(0, -4.5, 0, 4.5);
+      if (isTnt) {
+        diagGrad.addColorStop(0, "#e54037");
+        diagGrad.addColorStop(1, "#a81e1a");
+      } else {
+        diagGrad.addColorStop(0, "#da984e");
+        diagGrad.addColorStop(1, "#a66427");
+      }
+      g.fillStyle = diagGrad;
+      g.fillRect(-30, -4.3, 60, 8.6);
+      // Top bevel highlight
+      g.fillStyle = isTnt ? "rgba(255,175,165,0.35)" : "rgba(255,226,173,0.38)";
+      g.fillRect(-30, -3.6, 60, 1.4);
+      // Dark outline edges
+      g.strokeStyle = ink;
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(-30, -4.3); g.lineTo(30, -4.3);
+      g.moveTo(-30, 4.3); g.lineTo(30, 4.3);
+      g.stroke();
+      g.restore();
+
+      // 3. Outer wooden frame planks (4 mitered/overlapping sides)
+      const drawFrameSide = (pts, cTop, cBot) => {
+        const fg = g.createLinearGradient(pts[0][0], pts[0][1], pts[2][0], pts[2][1]);
+        fg.addColorStop(0, cTop);
+        fg.addColorStop(1, cBot);
+        g.fillStyle = fg;
+        g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (let k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = ink;
+        g.lineWidth = 1.5;
+        g.stroke();
+      };
+      const fLight = isTnt ? "#e53935" : "#d9954c";
+      const fMid = isTnt ? "#c62828" : "#bd7835";
+      const fDark = isTnt ? "#991b1b" : "#8f511e";
+      if (isTnt) {
+        // Horizontal top/bottom rails + full vertical side stiles (matches TNT A!)
+        drawFrameSide([[-25, -25], [25, -25], [25, -inner], [-25, -inner]], fLight, fMid);
+        drawFrameSide([[-25, inner], [25, inner], [25, 25], [-25, 25]], fMid, fDark);
+        drawFrameSide([[-25, -25], [-inner, -25], [-inner, 25], [-25, 25]], fLight, fMid);
+        drawFrameSide([[inner, -25], [25, -25], [25, 25], [inner, 25]], fMid, fDark);
+      } else {
+        // 45-degree mitered frame (matches BOX A!)
+        drawFrameSide([[-25, -25], [25, -25], [inner, -inner], [-inner, -inner]], fLight, fMid);
+        drawFrameSide([[-25, -25], [-inner, -inner], [-inner, inner], [-25, 25]], fLight, fMid);
+        drawFrameSide([[25, -25], [25, 25], [inner, inner], [inner, -inner]], fMid, fDark);
+        drawFrameSide([[-25, 25], [-inner, inner], [inner, inner], [25, 25]], fMid, fDark);
+      }
+      // Subtle top & left frame bevel shine
+      g.strokeStyle = isTnt ? "rgba(255,180,170,0.34)" : "rgba(255,228,176,0.36)";
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(-23.2, 22); g.lineTo(-23.2, -23.2); g.lineTo(22, -23.2);
+      g.stroke();
+
+      // 4. Corner hardware
+      if (!isTnt) {
+        // BOX A: 4 dark iron triangular/chamfered corner brackets with rivets
+        const corners = [
+          [[-25, -25], [-13, -25], [-25, -13], [-21.5, -21.5], [-17, -22.2], [-22.2, -17]],
+          [[25, -25], [13, -25], [25, -13], [21.5, -21.5], [17, -22.2], [22.2, -17]],
+          [[-25, 25], [-13, 25], [-25, 13], [-21.5, 21.5], [-17, 22.2], [-22.2, 17]],
+          [[25, 25], [13, 25], [25, 13], [21.5, 21.5], [17, 22.2], [22.2, 17]]
+        ];
+        for (const [p0, p1, p2, r0, r1, r2] of corners) {
+          const mg = g.createLinearGradient(p0[0], p0[1], (p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5);
+          mg.addColorStop(0, "#756a61");
+          mg.addColorStop(1, "#3b3430");
+          g.fillStyle = mg;
+          g.strokeStyle = ink;
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(p0[0], p0[1]);
+          g.lineTo(p1[0], p1[1]);
+          g.lineTo(p2[0], p2[1]);
+          g.closePath();
+          g.fill();
+          g.stroke();
+          for (const rv of [r0, r1, r2]) {
+            g.fillStyle = "#1c1917";
+            g.beginPath(); g.arc(rv[0], rv[1], 1.25, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#b5aba1";
+            g.beginPath(); g.arc(rv[0] - 0.35, rv[1] - 0.35, 0.55, 0, Math.PI * 2); g.fill();
+          }
+        }
+      } else {
+        // TNT A: Corner steel nail rivets on outer frame stiles
+        for (const [nx, ny] of [[-21.7, -21.7], [21.7, -21.7], [-21.7, 21.7], [21.7, 21.7]]) {
+          g.fillStyle = "#1e293b";
+          g.beginPath(); g.arc(nx, ny, 1.5, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#94a3b8";
+          g.beginPath(); g.arc(nx - 0.4, ny - 0.4, 0.65, 0, Math.PI * 2); g.fill();
+        }
+      }
+
+      // Outer crisp dark comic border around the crate
+      g.strokeStyle = ink;
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.roundRect(-25, -25, 50, 50, 2);
+      g.stroke();
+
+      // 5. TNT A: Iconic wrapped cream paper banner + bold chunky red "TNT" letters!
+      if (isTnt) {
+        // Drop shadow below paper band
+        g.fillStyle = "rgba(13,15,23,0.42)";
+        g.beginPath();
+        g.moveTo(-26, -7); g.lineTo(26, -7); g.lineTo(26, 12); g.lineTo(-26, 12);
+        g.closePath();
+        g.fill();
+        // Slightly organic paper strip wrapping edges
+        const papGrad = g.createLinearGradient(-26, 0, 26, 0);
+        papGrad.addColorStop(0, "#d6c39c");
+        papGrad.addColorStop(0.14, "#fef3c7");
+        papGrad.addColorStop(0.86, "#fef3c7");
+        papGrad.addColorStop(1, "#d6c39c");
+        g.fillStyle = papGrad;
+        g.strokeStyle = ink;
+        g.lineWidth = 1.7;
+        g.beginPath();
+        g.moveTo(-26, -9.2);
+        g.lineTo(-8, -9.8);
+        g.lineTo(10, -9.0);
+        g.lineTo(26, -9.5);
+        g.lineTo(25.6, 9.4);
+        g.lineTo(6, 8.9);
+        g.lineTo(-11, 9.7);
+        g.lineTo(-25.8, 9.1);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        // Subtle fold crease highlight at left/right wrap edges
+        g.strokeStyle = "rgba(120,86,40,0.28)";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(-22.5, -8.5); g.lineTo(-22.5, 8.5);
+        g.moveTo(22.5, -8.5); g.lineTo(22.5, 8.5);
+        g.stroke();
+        // Vector-drawn chunky "TNT" block letters (zero font dependency, identical across all OS/browsers!)
+        const drawTntLetters = (ox, oy, col) => {
+          g.fillStyle = col;
+          // Left 'T'
+          g.fillRect(ox - 16.5, oy - 5.5, 9.6, 2.7);
+          g.fillRect(ox - 13.3, oy - 5.5, 3.2, 11.2);
+          // Middle 'N'
+          g.fillRect(ox - 5.2, oy - 5.5, 2.9, 11.2);
+          g.fillRect(ox + 2.3, oy - 5.5, 2.9, 11.2);
+          g.beginPath();
+          g.moveTo(ox - 5.2, oy - 5.5);
+          g.lineTo(ox - 2.0, oy - 5.5);
+          g.lineTo(ox + 5.2, oy + 5.7);
+          g.lineTo(ox + 2.0, oy + 5.7);
+          g.closePath();
+          g.fill();
+          // Right 'T'
+          g.fillRect(ox + 6.9, oy - 5.5, 9.6, 2.7);
+          g.fillRect(ox + 10.1, oy - 5.5, 3.2, 11.2);
+        };
+        drawTntLetters(0.7, 0.9, "#450a0a");
+        drawTntLetters(0, 0.1, "#b91c1c");
+      }
+
+      g.restore();
+      const entry = { img: c };
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(c).then((bmp) => { entry.img = bmp; }).catch(() => {});
+      }
+      return entry;
+    };
+    window._boxSprites = { normal: _buildBoxSprite(false), tnt: _buildBoxSprite(true) };
+  }
   for (let i = 0; i < gameState.boxes.length; i++) {
     const b = gameState.boxes[i];
     if (b.broken) continue;
@@ -6139,37 +6374,11 @@ function draw() {
       if (b.targetAngle !== void 0) b.angle += (b.targetAngle - b.angle) * lerpFactor;
     }
     if (b.x + 60 < cullLeft || b.x - 60 > cullRight || b.y + 60 < cullTop || b.y - 60 > cullBottom) continue;
+    const spr = b.tnt ? window._boxSprites.tnt.img : window._boxSprites.normal.img;
     ctx.save();
     ctx.translate(b.x + 25, b.y + 25);
     ctx.rotate(b.angle || 0);
-    if (b.tnt) {
-      ctx.fillStyle = "#dc2626";
-      ctx.strokeStyle = "#7f1d1d";
-      ctx.lineWidth = 3;
-      ctx.fillRect(-25, -25, 50, 50);
-      ctx.strokeRect(-25, -25, 50, 50);
-      ctx.fillStyle = "#fef3c7";
-      ctx.fillRect(-24, -9, 48, 18);
-      ctx.fillStyle = "#991b1b";
-      ctx.font = "900 12px Orbitron";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("TNT", 0, 1);
-      ctx.fillStyle = "#2f3136";
-      ctx.strokeStyle = "#202225";
-      ctx.lineWidth = 4;
-    } else {
-      ctx.fillRect(-25, -25, 50, 50);
-      ctx.strokeRect(-25, -25, 50, 50);
-      ctx.beginPath();
-      ctx.moveTo(-25, -25);
-      ctx.lineTo(25, 25);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(25, -25);
-      ctx.lineTo(-25, 25);
-      ctx.stroke();
-    }
+    ctx.drawImage(spr, -28, -28, 56, 56);
     ctx.restore();
   }
   const PICKUP_GRIP_OFFSETS = window._pickupGripOffsets || (window._pickupGripOffsets = {

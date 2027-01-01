@@ -2033,7 +2033,7 @@ function getWeaponPickupDelayMs(wType) {
         isPunch: true,
         isHeavy
       }));
-      if (isHeavy) {
+      if (isHeavy && !this.isCrouching) {
         this.dx += Math.cos(this.angle) * 6;
         this.dy += Math.sin(this.angle) * 6;
       }
@@ -3734,6 +3734,16 @@ class Box {
   }
   push(force, allBoxes) {
     if (this._p2body) {
+      if (typeof this._p2body.wakeUp === "function") this._p2body.wakeUp();
+      // Also wake adjacent/stacked crates so pushing one crate smoothly moves neighbors too
+      if (allBoxes) {
+        for (let i = 0; i < allBoxes.length; i++) {
+          const ob = allBoxes[i];
+          if (ob && ob !== this && !ob.broken && ob._p2body && typeof ob._p2body.wakeUp === "function") {
+            if (Math.hypot(ob.x - this.x, ob.y - this.y) < 150) ob._p2body.wakeUp();
+          }
+        }
+      }
       const isDash = Math.abs(force) >= 10;
       const maxVx = isDash ? 460 : 210;
       const nextVx = this._p2body.velocity[0] + force * (isDash ? 20 : 11);
@@ -3755,6 +3765,12 @@ class Box {
             room.physicsWorld.removeBody(this._p2body);
             if (room._p2Bodies) room._p2Bodies.delete(this);
             this._p2body = null;
+            // Wake nearby sleeping stacked crates so towers crumble immediately when a base crate breaks!
+            for (const ob of allBoxes || []) {
+              if (ob && ob !== this && !ob.broken && ob._p2body && typeof ob._p2body.wakeUp === "function") {
+                if (Math.hypot(ob.x - this.x, ob.y - this.y) < 220) ob._p2body.wakeUp();
+              }
+            }
           }
           room.io.to(room.id).emit("sfx", { type: this.tnt ? "explode" : "box_break", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
           room.io.to(room.id).emit("vfx", { type: this.tnt ? "explosion" : "box_fragments", x: this.x + 25, y: this.y + 25 });
@@ -3822,8 +3838,12 @@ class Box {
         for (const plat of currentStage.platforms) {
           if (plat.type === "conveyor" && plat.beltSpeed) {
             if (this.x + this.w > plat.x && this.x < plat.x + plat.w && Math.abs(this.y + this.h - plat.y) <= 14) {
-              const targetVx = plat.beltSpeed * 58;
-              this._p2body.velocity[0] += (targetVx - this._p2body.velocity[0]) * 0.22;
+              if (typeof this._p2body.wakeUp === "function") this._p2body.wakeUp();
+              const targetVx = plat.beltSpeed * 60;
+              // Drive via pure velocity (no teleporting position[0]) so blocked crates never create reverse solver bounce into stacked crates!
+              if ((targetVx > 0 && this._p2body.velocity[0] < targetVx) || (targetVx < 0 && this._p2body.velocity[0] > targetVx)) {
+                this._p2body.velocity[0] = targetVx;
+              }
               break;
             }
           }
@@ -3880,11 +3900,14 @@ class Box {
           if (this._p2body.velocity[0] < 0) this._p2body.velocity[0] = 0;
           this.dx = this._p2body.velocity[0] / 60;
         }
-        // Floor collision (resting on top of horizontal ice)
+        // Floor collision (resting on top of horizontal ice) — require center support so >50% overhanging crates tip & fall naturally!
         const botY = centerY + rotHalfH;
-        if (bIce.overlapsRect(this.x + 4, botY - 4, Math.max(4, this.w - 8), 8)) {
+        const leftHit = bIce.overlapsRect(this.x + 4, botY - 4, 12, 8);
+        const midHit = bIce.overlapsRect(centerX - 6, botY - 4, 12, 8);
+        const rightHit = bIce.overlapsRect(this.x + this.w - 16, botY - 4, 12, 8);
+        if (midHit || (leftHit && rightHit)) {
           for (let lift = 1; lift <= 26; lift++) {
-            if (!bIce.overlapsRect(this.x + 4, botY - lift - 2, Math.max(4, this.w - 8), 2)) {
+            if (!bIce.overlapsRect(centerX - 8, botY - lift - 2, 16, 2)) {
               this._p2body.position[1] -= lift;
               this.y = this._p2body.position[1] - this.h / 2;
               break;
@@ -3900,6 +3923,15 @@ class Box {
             this._p2body.angularVelocity *= 0.86;
           }
           this._p2body.velocity[0] *= 0.94;
+          this.dx = this._p2body.velocity[0] / 60;
+          this.dy = this._p2body.velocity[1] / 60;
+        } else if (leftHit || rightHit) {
+          // Overhanging edge (>50% off the ice): gentle gravity tip over the corner (no artificial sideways kick!)
+          if (typeof this._p2body.wakeUp === "function") this._p2body.wakeUp();
+          const tipDir = leftHit ? 1 : -1;
+          this._p2body.angularVelocity = Math.max(-2.4, Math.min(2.4, this._p2body.angularVelocity + tipDir * 0.14));
+          this._p2body.velocity[0] += tipDir * 2.2;
+          if (this._p2body.velocity[1] > 45) this._p2body.velocity[1] *= 0.88;
           this.dx = this._p2body.velocity[0] / 60;
           this.dy = this._p2body.velocity[1] / 60;
         }

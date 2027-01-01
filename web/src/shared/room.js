@@ -1056,17 +1056,18 @@ class GameRoom {
   _ensureP2Materials() {
     if (!this.physicsWorld) return null;
     if (this.physicsWorld._stickMats) return this.physicsWorld._stickMats;
+    this.physicsWorld.sleepMode = p2.World.BODY_SLEEPING;
     const boxMat = new p2.Material();
     const platMat = new p2.Material();
     this.physicsWorld.addContactMaterial(new p2.ContactMaterial(boxMat, platMat, {
       friction: 0.42,
-      restitution: 0.08,
+      restitution: 0.05,
       stiffness: 1e6,
       relaxation: 4
     }));
     this.physicsWorld.addContactMaterial(new p2.ContactMaterial(boxMat, boxMat, {
-      friction: 0.58,
-      restitution: 0.04,
+      friction: 0.88,
+      restitution: 0.02,
       stiffness: 1e6,
       relaxation: 4
     }));
@@ -1084,7 +1085,10 @@ class GameRoom {
       position: [box.x + box.w / 2, box.y + box.h / 2],
       angle: box.angle || 0,
       angularDamping: 0.78,
-      damping: 0.14
+      damping: 0.14,
+      allowSleep: true,
+      sleepSpeedLimit: 20,
+      sleepTimeLimit: 0.35
     });
     const shape = new p2.Box({ width: box.w, height: box.h });
     shape.collisionGroup = 1;
@@ -2012,11 +2016,21 @@ class GameRoom {
           }
           for (const box of this.boxes) {
             if (box._p2body) {
-              box.x = box._p2body.position[0] - box.w / 2;
-              box.y = box._p2body.position[1] - box.h / 2;
-              box.angle = box._p2body.angle;
-              box.dx = box._p2body.velocity[0] / 60;
-              box.dy = box._p2body.velocity[1] / 60;
+              const bd = box._p2body;
+              const nextX = bd.position[0] - box.w / 2;
+              const nextY = bd.position[1] - box.h / 2;
+              const prevX = box._prevTickX !== void 0 ? box._prevTickX : nextX;
+              const prevY = box._prevTickY !== void 0 ? box._prevTickY : nextY;
+              box.x = nextX;
+              box.y = nextY;
+              box.angle = bd.angle;
+              // Use actual net displacement so a crate wedged against an ice wall on a conveyor has dx=0 instead of reverse solver bounce!
+              const netDx = nextX - prevX;
+              const netDy = nextY - prevY;
+              box.dx = Math.abs(netDx) < 0.05 ? 0 : Math.max(-18, Math.min(18, netDx));
+              box.dy = Math.abs(netDy) < 0.05 ? 0 : Math.max(-18, Math.min(18, netDy));
+              box._prevTickX = nextX;
+              box._prevTickY = nextY;
             }
           }
           for (const pickup of this.pickups) {

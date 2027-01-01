@@ -268,6 +268,38 @@ function spawnDashGhost(x, y, w, h, color, direction) {
     }
   }
 }
+function spawnBoxShatter(x, y, isTnt = false) {
+  if (typeof window !== "undefined" && window.SS_EFFECTS === "clean") return;
+  const qScale = typeof window !== "undefined" && typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1;
+  if (qScale <= 0) return;
+  const maxP = Math.max(40, Math.round(350 * qScale));
+  if (typeof particles === "undefined" || particles.length > maxP) return;
+  const shardCount = Math.max(3, Math.round(12 * qScale));
+  const woodCols = isTnt
+    ? ["#dc2626", "#b91c1c", "#ef4444", "#fef3c7"]
+    : ["#c8843f", "#a36025", "#d9954c", "#5c524a"];
+  for (let i = 0; i < shardCount; i++) {
+    const sx = x + (Math.random() - 0.5) * 34;
+    const sy = y + (Math.random() - 0.5) * 34;
+    const vx = (sx - x) * 0.14 + (Math.random() - 0.5) * 5.2;
+    const vy = -2.2 - Math.random() * 4.4;
+    const isIron = !isTnt && i < 2;
+    particles.push({
+      x: sx,
+      y: sy,
+      dx: vx,
+      dy: vy,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.34,
+      s1: isIron ? (5 + Math.random() * 3) : (8 + Math.random() * 7),
+      s2: isIron ? (4 + Math.random() * 2) : (3 + Math.random() * 2.5),
+      color: isIron ? "#5c524a" : woodCols[i % woodCols.length],
+      life: 28 + Math.floor(Math.random() * 18),
+      maxLife: 46,
+      type: "wood_shard"
+    });
+  }
+}
 function spawnGlassShatter(x, y, w = 70, h = 20, crackOnly = false) {
   if (typeof window !== "undefined" && window.SS_EFFECTS === "clean") return;
   const qScale = typeof window !== "undefined" && typeof window.SS_PARTICLE_SCALE === "number" ? window.SS_PARTICLE_SCALE : 1;
@@ -504,6 +536,27 @@ function renderParticles(ctx, particlesArray, cull) {
       p.y += p.dy;
       p.dx *= 0.88;
       p.dy *= 0.88;
+    } else if (p.type === "wood_shard") {
+      if (vis) {
+        const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife * 0.45)));
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || 0);
+        ctx.globalAlpha = alpha;
+        const s1 = p.s1 || 10;
+        const s2 = p.s2 || 4;
+        ctx.fillStyle = p.color || "#c8843f";
+        ctx.strokeStyle = "#0d0f17";
+        ctx.lineWidth = 1.25;
+        ctx.fillRect(-s1 * 0.5, -s2 * 0.5, s1, s2);
+        ctx.strokeRect(-s1 * 0.5, -s2 * 0.5, s1, s2);
+        ctx.restore();
+      }
+      p.x += p.dx;
+      p.y += p.dy;
+      p.dx *= 0.98;
+      p.dy += 0.28;
+      p.rot = (p.rot || 0) + (p.vrot || 0.14);
     } else if (p.type === "glass_shard") {
       if (vis) {
         const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife * 0.55)));

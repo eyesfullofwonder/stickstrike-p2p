@@ -110,11 +110,25 @@ function _drawGoblinSwordArm(ctx2, f, pState, swordPose, facingLeft, crouchT, ai
   const shY = -5.5 + crouchT * 9.5;
   const ap = Math.max(-1.15, Math.min(1.15, aimPitch || 0));
   const ca = Math.cos(ap), sa = Math.sin(ap);
-  const relX = p.hx - shX;
-  const relY = (p.hy + crouchT * 7.5) - shY;
+  // Smooth 240ms raise from horizontal catch grip into _SWORD_IDLE guard after picking up sword
+  let eqE = 1;
+  if (!isSwinging && pState.swordEquipMs) {
+    const eqDur = (typeof window !== "undefined" && window._isSlowMoActive) ? 680 : 240;
+    const eqU = (now - pState.swordEquipMs) / eqDur;
+    if (eqU >= 1 || eqU < 0) {
+      pState.swordEquipMs = 0;
+    } else {
+      eqE = 1 - Math.pow(1 - eqU, 3);
+    }
+  }
+  const curHx = eqE < 1 ? (12 + (p.hx - 12) * eqE) : p.hx;
+  const curHy = eqE < 1 ? (0 + (p.hy - 0) * eqE) : p.hy;
+  const curBa = eqE < 1 ? (0 + (p.ba - 0) * eqE) : p.ba;
+  const relX = curHx - shX;
+  const relY = (curHy + crouchT * 7.5) - shY;
   let hx = shX + relX * ca - relY * sa;
   let hy = shY + relX * sa + relY * ca;
-  const bladeA = p.ba + ap;
+  const bladeA = curBa + ap;
   const maxReach = 19.0;
   let dx = hx - shX, dy = hy - shY;
   let dist = Math.hypot(dx, dy) || 0.1;
@@ -250,11 +264,24 @@ function _drawKnifeArm(ctx2, f, pState, knifePose, facingLeft, crouchT, aimPitch
   const shY = -5.5 + crouchT * 9.5;
   const ap = Math.max(-1.45, Math.min(1.45, aimPitch || 0));
   const ca = Math.cos(ap), sa = Math.sin(ap);
-  const relX = p.hx - shX;
-  const relY = (p.hy + crouchT * 7.5) - shY;
+  // Stylish 340ms hip-draw + 360° finger-spin when switching back to knife after throwing/emptying a weapon
+  let drawU = 1;
+  if (!activePunchType && pState.knifeDrawMs) {
+    const drawDur = (typeof window !== "undefined" && window._isSlowMoActive) ? 950 : 340;
+    drawU = (now - pState.knifeDrawMs) / drawDur;
+    if (drawU >= 1 || drawU < 0) {
+      drawU = 1;
+      pState.knifeDrawMs = 0;
+    }
+  }
+  const drawEase = drawU < 1 ? (1 - Math.pow(1 - Math.min(1, drawU / 0.42), 3)) : 1;
+  const relX = (p.hx - (1 - drawEase) * 6.5) - shX;
+  const relY = ((p.hy + (1 - drawEase) * 7.5) + crouchT * 7.5) - shY;
   let hx = shX + relX * ca - relY * sa;
   let hy = shY + relX * sa + relY * ca;
-  const bladeA = p.ba + ap;
+  const spinU = drawU < 1 ? Math.max(0, Math.min(1, (drawU - 0.12) / 0.72)) : 1;
+  const spinRot = drawU < 1 ? -(1 - Math.pow(1 - spinU, 3)) * Math.PI * 2 + Math.PI * 2 : 0;
+  const bladeA = p.ba + ap + spinRot;
   const maxReach = 19.0;
   let dx = hx - shX, dy = hy - shY;
   let dist = Math.hypot(dx, dy) || 0.1;
@@ -317,8 +344,19 @@ function _drawKnifeArm(ctx2, f, pState, knifePose, facingLeft, crouchT, aimPitch
   ctx2.save();
   ctx2.translate(hx, hy);
   ctx2.rotate(bladeA);
+  if (drawU < 0.25) {
+    const scD = 0.55 + (drawU / 0.25) * 0.45;
+    ctx2.scale(scD, scD);
+  }
   ctx2.translate(2, 0);
   drawWeaponModel("knife", wepOpts);
+  // Crisp white flash glint on the blade tip right as the spin-draw locks into the hand!
+  if (drawU >= 0.74 && drawU < 0.98 && typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
+    const gD = Math.sin(((drawU - 0.74) / 0.24) * Math.PI);
+    ctx2.globalAlpha = gD * 0.92;
+    ctx2.fillStyle = "#fffef0";
+    Cosmetics._drawStar4(ctx2, 20, 0, 5.2 * gD, 1.4 * gD, drawU * 14);
+  }
   // Crisp white telegraph glint on knife tip right before heavy thrust!
   if (activePunchType === "heavy_punch" && punchP > 0.12 && punchP < 0.28 && typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
     const gA = Math.sin(((punchP - 0.12) / 0.16) * Math.PI);
@@ -2442,6 +2480,11 @@ function drawCharacter(x, y, f, now) {
     else advanceCombo();
   }
   const hasSwordWep = !!(f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword"));
+  const swordVisibleNow = hasSwordWep && !f._hideWeapon;
+  if (swordVisibleNow && !pState.hadSwordVisible) {
+    pState.swordEquipMs = now;
+  }
+  pState.hadSwordVisible = swordVisibleNow;
   if (!hasSwordWep || (f.anim && f.anim !== "sword_swing" && f.anim !== "idle" && f.anim !== "walk" && f.anim !== "jump" && f.anim !== "fall" && f.anim !== "crouch")) {
     pState.swordSmoothP = 0;
     pState.swordActive = false;
@@ -2504,6 +2547,10 @@ function drawCharacter(x, y, f, now) {
   const isPunchAnimNow = f.anim === "punch" || f.anim === "heavy_punch";
   const hasKnifeWep = !f.weapon && !f._lobbyPreview && f.perk !== "martial_artist" && !f.jg;
   const hasMaUnarmed = !f.weapon && !f._lobbyPreview && f.perk === "martial_artist" && !f.jg;
+  if (hasKnifeWep && pState.hadWeaponBefore) {
+    pState.knifeDrawMs = now;
+  }
+  pState.hadWeaponBefore = !!f.weapon;
   if (isPunchAnimNow && (pState.lastAnim !== f.anim || rawAnimT > (pState.lastAnimT || 0) + 2)) {
     pState.punchSmoothP = 0;
     pState.punchType = f.anim;
@@ -2781,7 +2828,10 @@ function drawCharacter(x, y, f, now) {
   ctx.translate(0, -pivotY);
   if (swordPose) {
     const sDir = facingLeft ? -1 : 1;
-    ctx.translate(swordPose.shiftX * sDir, swordPose.hipDrop);
+    const canHipDrop = f.grounded && !isCrouching && crouchT < 0.15 && (pState.moveSpeed || 0) < 28;
+    const effShiftX = (isCrouching || crouchT >= 0.15) ? 0 : swordPose.shiftX;
+    const effHipDrop = canHipDrop ? swordPose.hipDrop : 0;
+    ctx.translate(effShiftX * sDir, effHipDrop);
   }
   if (f._fireKick && !(f.weapon && f.weapon.type === "laser") && !_ALL_EM.includes(f.emote)) {
     const kickDir = facingLeft ? -1 : 1;

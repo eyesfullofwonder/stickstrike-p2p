@@ -303,7 +303,7 @@ function calculateCharacterPose(f, now, pState, cO, isLocomoting, isCrouching, p
     targetBElbY = targetBShY - 1 + Math.cos(now * 0.06) * 1;
     targetBHandX = targetBElbX - armDir * (10 + Math.sin(now * 0.06) * 2);
     targetBHandY = targetBElbY - 3 + Math.cos(now * 0.06) * 1.5;
-  } else if (f.anim === "punch" || f.anim === "heavy_punch" || f.anim === "sword_swing" || f.anim === "javelin_thrust") {
+  } else if (!isCrouching && (f.anim === "punch" || f.anim === "heavy_punch" || f.anim === "sword_swing" || f.anim === "javelin_thrust")) {
     const duration = f.anim === "heavy_punch" ? 30 : f.anim === "sword_swing" ? 14 : f.anim === "javelin_thrust" ? 12 : 15;
     const attackProgress = Math.min(1, Math.max(0, (duration - (f.animT || 0)) / duration));
     const strikeFactor = Math.sin(attackProgress * Math.PI);
