@@ -978,12 +978,16 @@ function _renderCharacterHead(ctx2, f, now, opts) {
   const hw = perk === "tank" || perk === "assassin" || perk === "ninja" ? 23.2 : (headW || 22.8);
   const hh = perk === "tank" || perk === "assassin" || perk === "ninja" ? 21.2 : (headH || 20.8);
   const fs = faceShift || 0;
-  const tr = ctx2.getTransform ? ctx2.getTransform() : null;
-  const drawScale = tr ? Math.hypot(tr.a, tr.b) : 1;
-  if (!opts._noCache && drawScale <= 2.2 && perk !== "martial_artist" && typeof document !== "undefined") {
-    const key = `${perk}|${accent || ""}|${drawColor || ""}|${skinColor || ""}|${blink ? 1 : 0}|${dead ? 1 : 0}|${Math.round(fs * 2)}`;
+  let useCache = !opts._noCache && perk !== "martial_artist" && typeof document !== "undefined";
+  if (useCache && f && f._lobbyPreview) {
+    const tr = ctx2.getTransform ? ctx2.getTransform() : null;
+    if (tr && Math.hypot(tr.a, tr.b) > 2.2) useCache = false;
+  }
+  if (useCache) {
+    const key = `${perk}|${accent || ""}|${drawColor || ""}|${skinColor || ""}|${blink ? 1 : 0}|${dead ? 1 : 0}|${Math.round(fs)}`;
     let entry = _headSpriteCache.get(key);
     if (!entry) {
+      if (window._charProf) window._charProf.miss++;
       const spr = document.createElement("canvas");
       spr.width = 128;
       spr.height = 128;
@@ -997,7 +1001,7 @@ function _renderCharacterHead(ctx2, f, now, opts) {
       if (typeof createImageBitmap === "function") {
         createImageBitmap(spr).then((b) => { entry.bmp = b; }).catch(() => {});
       }
-      if (_headSpriteCache.size > 160) {
+      if (_headSpriteCache.size > 400) {
         for (const v of _headSpriteCache.values()) {
           if (v && v.bmp && v.bmp.close) v.bmp.close();
         }
@@ -1012,7 +1016,7 @@ function _renderCharacterHead(ctx2, f, now, opts) {
   if (typeof Cosmetics !== "undefined" && f.hat && f.hat !== "none") {
     ctx2.save();
     ctx2.translate(fs * 0.55, -hh * 0.5 + 1 + 26);
-    Cosmetics.drawHat(ctx2, f.hat, accent || drawColor, false, now);
+    Cosmetics.drawHat(ctx2, f.hat, accent || drawColor, false, now, !(f && f._lobbyPreview));
     ctx2.restore();
   }
 }
@@ -2055,137 +2059,304 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
   const torsoH = Math.max(15, hipY - shoulderY + 1.5);
   const tx = -torsoW * 0.5;
   const ty = shoulderY - 0.5;
-  ctx2.fillStyle = vestColor;
-  ctx2.strokeStyle = outlineC;
-  ctx2.lineWidth = 2;
-  _chibiRR(ctx2, tx, ty, torsoW, torsoH, 4.8);
-  ctx2.fill();
-  ctx2.save();
-  ctx2.clip();
-  if (perk === "none") {
-    ctx2.fillStyle = accent;
-    _chibiRR(ctx2, tx + 2, ty + 2.2, torsoW - 3.6, torsoH * 0.48, 2.2);
-    ctx2.fill();
-    ctx2.fillStyle = accentLight;
-    ctx2.fillRect(tx + 3.2, ty + 3.2, torsoW - 6, 2);
-  } else if (perk === "tank") {
-    ctx2.fillStyle = "#334155";
-    ctx2.fillRect(tx, ty, 5.5, torsoH);
-    ctx2.fillStyle = "#64748b";
-    _chibiRR(ctx2, tx + 2.5, ty + 2, torsoW - 4.5, torsoH * 0.52, 2.2);
-    ctx2.fill();
-    ctx2.fillStyle = "rgba(0, 229, 255, 0.35)";
-    ctx2.fillRect(tx + 5.2, ty + 4.4, 8.8, 4.2);
-    ctx2.fillStyle = accent;
-    ctx2.fillRect(tx + 6.2, ty + 5.4, 6.8, 2.2);
-  } else if (perk === "assassin") {
-    ctx2.fillStyle = "#121420";
-    ctx2.fillRect(tx, ty, 6, torsoH);
-    ctx2.strokeStyle = accent;
-    ctx2.lineWidth = 3.2;
-    ctx2.beginPath();
-    ctx2.moveTo(tx + 1, ty + 1);
-    ctx2.lineTo(tx + torsoW - 1, ty + torsoH - 4);
-    ctx2.stroke();
-    ctx2.fillStyle = "#e2e8f0";
-    ctx2.fillRect(0.5, ty + torsoH * 0.36, 3.2, 3.2);
-  } else if (perk === "acrobat") {
-    ctx2.fillStyle = "#d9a416";
-    ctx2.fillRect(tx, ty, 5.5, torsoH);
-    ctx2.fillStyle = "#10b981";
-    ctx2.fillRect(tx + 5.5, ty, 4, torsoH);
-    ctx2.fillStyle = "#ff2e88";
-    ctx2.fillRect(tx, ty + torsoH * 0.55, torsoW, 2.4);
-  } else if (perk === "scavenger") {
-    ctx2.fillStyle = "#34495e";
-    ctx2.fillRect(tx + 5.5, ty, 5.5, torsoH);
-    ctx2.fillStyle = "#523b27";
-    _chibiRR(ctx2, tx + 1.5, ty + 5.5, 4.8, 5.5, 1.2);
-    ctx2.fill();
-    _chibiRR(ctx2, tx + torsoW - 6.3, ty + 5.5, 4.8, 5.5, 1.2);
-    ctx2.fill();
-    ctx2.fillStyle = accent;
-    ctx2.fillRect(tx + 2.4, ty + 6.5, 3, 1.6);
-    ctx2.fillRect(tx + torsoW - 5.4, ty + 6.5, 3, 1.6);
-  } else if (perk === "sprinter") {
-    ctx2.fillStyle = "#be123c";
-    ctx2.fillRect(tx, ty, 5.5, torsoH);
-    ctx2.fillStyle = accent;
-    ctx2.beginPath();
-    ctx2.moveTo(tx + 3, ty + 5);
-    ctx2.lineTo(tx + torsoW - 2, ty + 2.5);
-    ctx2.lineTo(tx + torsoW - 2, ty + 5.5);
-    ctx2.lineTo(tx + 3, ty + 8);
-    ctx2.closePath();
-    ctx2.fill();
-    ctx2.fillStyle = "#ffffff";
-    ctx2.fillRect(tx + 3, ty + 9.5, torsoW - 5, 1.8);
-  } else if (perk === "vampire") {
-    ctx2.fillStyle = "#7f1d1d";
-    ctx2.beginPath();
-    ctx2.moveTo(-2.5, ty);
-    ctx2.lineTo(4.5, ty);
-    ctx2.lineTo(1.5, ty + 11);
-    ctx2.closePath();
-    ctx2.fill();
-    ctx2.fillStyle = "#facc15";
-    ctx2.fillRect(0.2, ty + 3.5, 2.2, 2.2);
-    ctx2.fillRect(0.2, ty + 8, 2.2, 2.2);
-  } else if (perk === "martial_artist") {
-    ctx2.fillStyle = "#f1f5f9";
-    ctx2.beginPath();
-    ctx2.moveTo(-4, ty);
-    ctx2.lineTo(5, ty);
-    ctx2.lineTo(1, ty + 11);
-    ctx2.closePath();
-    ctx2.fill();
+  if (!f._lobbyPreview && typeof document !== "undefined") {
+    const _tCache = window._torsoSpriteCache || (window._torsoSpriteCache = new Map());
+    const tHq = Math.round(torsoH);
+    const hipRel = Math.round(hipY - ty);
+    const tKey = `${perk}|${vestColor}|${accent}|${accentLight}|${outlineC}|${torsoW}|${tHq}|${hipRel}`;
+    let tEntry = _tCache.get(tKey);
+    if (!tEntry) {
+      if (window._charProf) window._charProf.miss++;
+      const spr = document.createElement("canvas");
+      spr.width = 64;
+      spr.height = 64;
+      const g = spr.getContext("2d");
+      g.save();
+      g.scale(2, 2);
+      g.translate(16, 8);
+      const ltx = -torsoW * 0.5;
+      const lty = 0;
+      const lshY = 0.5;
+      const lhipY = hipRel;
+      g.fillStyle = vestColor;
+      g.strokeStyle = outlineC;
+      g.lineWidth = 2;
+      _chibiRR(g, ltx, lty, torsoW, tHq, 4.8);
+      g.fill();
+      g.save();
+      g.clip();
+      if (perk === "none") {
+        g.fillStyle = accent;
+        _chibiRR(g, ltx + 2, lty + 2.2, torsoW - 3.6, tHq * 0.48, 2.2);
+        g.fill();
+        g.fillStyle = accentLight;
+        g.fillRect(ltx + 3.2, lty + 3.2, torsoW - 6, 2);
+      } else if (perk === "tank") {
+        g.fillStyle = "#334155";
+        g.fillRect(ltx, lty, 5.5, tHq);
+        g.fillStyle = "#64748b";
+        _chibiRR(g, ltx + 2.5, lty + 2, torsoW - 4.5, tHq * 0.52, 2.2);
+        g.fill();
+        g.fillStyle = "rgba(0, 229, 255, 0.35)";
+        g.fillRect(ltx + 5.2, lty + 4.4, 8.8, 4.2);
+        g.fillStyle = accent;
+        g.fillRect(ltx + 6.2, lty + 5.4, 6.8, 2.2);
+      } else if (perk === "assassin") {
+        g.fillStyle = "#121420";
+        g.fillRect(ltx, lty, 6, tHq);
+        g.strokeStyle = accent;
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.moveTo(ltx + 1, lty + 1);
+        g.lineTo(ltx + torsoW - 1, lty + tHq - 4);
+        g.stroke();
+        g.fillStyle = "#e2e8f0";
+        g.fillRect(0.5, lty + tHq * 0.36, 3.2, 3.2);
+      } else if (perk === "acrobat") {
+        g.fillStyle = "#d9a416";
+        g.fillRect(ltx, lty, 5.5, tHq);
+        g.fillStyle = "#10b981";
+        g.fillRect(ltx + 5.5, lty, 4, tHq);
+        g.fillStyle = "#ff2e88";
+        g.fillRect(ltx, lty + tHq * 0.55, torsoW, 2.4);
+      } else if (perk === "scavenger") {
+        g.fillStyle = "#34495e";
+        g.fillRect(ltx + 5.5, lty, 5.5, tHq);
+        g.fillStyle = "#523b27";
+        _chibiRR(g, ltx + 1.5, lty + 5.5, 4.8, 5.5, 1.2);
+        g.fill();
+        _chibiRR(g, ltx + torsoW - 6.3, lty + 5.5, 4.8, 5.5, 1.2);
+        g.fill();
+        g.fillStyle = accent;
+        g.fillRect(ltx + 2.4, lty + 6.5, 3, 1.6);
+        g.fillRect(ltx + torsoW - 5.4, lty + 6.5, 3, 1.6);
+      } else if (perk === "sprinter") {
+        g.fillStyle = "#be123c";
+        g.fillRect(ltx, lty, 5.5, tHq);
+        g.fillStyle = accent;
+        g.beginPath();
+        g.moveTo(ltx + 3, lty + 5);
+        g.lineTo(ltx + torsoW - 2, lty + 2.5);
+        g.lineTo(ltx + torsoW - 2, lty + 5.5);
+        g.lineTo(ltx + 3, lty + 8);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#ffffff";
+        g.fillRect(ltx + 3, lty + 9.5, torsoW - 5, 1.8);
+      } else if (perk === "vampire") {
+        g.fillStyle = "#7f1d1d";
+        g.beginPath();
+        g.moveTo(-2.5, lty);
+        g.lineTo(4.5, lty);
+        g.lineTo(1.5, lty + 11);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#facc15";
+        g.fillRect(0.2, lty + 3.5, 2.2, 2.2);
+        g.fillRect(0.2, lty + 8, 2.2, 2.2);
+      } else if (perk === "martial_artist") {
+        g.fillStyle = "#f1f5f9";
+        g.beginPath();
+        g.moveTo(-4, lty);
+        g.lineTo(5, lty);
+        g.lineTo(1, lty + 11);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = outlineC;
+        g.lineWidth = 1.2;
+        g.stroke();
+      } else if (perk === "demolition") {
+        g.fillStyle = "#27303f";
+        g.fillRect(ltx, lty, 5.5, tHq);
+        g.fillStyle = "#f59e0b";
+        g.fillRect(ltx, lty + 6.5, torsoW, 4.6);
+        g.fillStyle = "#111827";
+        for (let sx = -10; sx < 14; sx += 5.5) {
+          g.beginPath();
+          g.moveTo(sx, lty + 11.1);
+          g.lineTo(sx + 2.6, lty + 6.5);
+          g.lineTo(sx + 5, lty + 6.5);
+          g.lineTo(sx + 2.4, lty + 11.1);
+          g.closePath();
+          g.fill();
+        }
+      } else if (perk === "ninja") {
+        g.fillStyle = "#0e0d22";
+        g.fillRect(ltx, lty, 5.5, tHq);
+        g.strokeStyle = "#334155";
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.moveTo(ltx + torsoW - 1, lty + 1);
+        g.lineTo(ltx + 1, lty + tHq - 4);
+        g.stroke();
+        g.fillStyle = accent;
+        g.fillRect(ltx, lty + tHq - 4.8, torsoW, 3);
+      }
+      g.fillStyle = perk === "martial_artist" ? "#dc2626" : "#141722";
+      g.fillRect(ltx, lhipY - 2.6, torsoW, 3.6);
+      g.fillStyle = perk === "vampire" || perk === "scavenger" || perk === "demolition" ? "#f59e0b" : "#cbd5e1";
+      _chibiRR(g, -1.5, lhipY - 2.4, 4.4, 3.2, 0.8);
+      g.fill();
+      g.restore();
+      g.strokeStyle = outlineC;
+      g.lineWidth = 2;
+      _chibiRR(g, ltx, lty, torsoW, tHq, 4.8);
+      g.stroke();
+      if (perk === "assassin") {
+        g.fillStyle = "#25283d";
+        g.strokeStyle = outlineC;
+        g.lineWidth = 1.6;
+        _chibiRR(g, -8.5, lshY - 2.8, 17, 4.5, 2);
+        g.fill();
+        g.stroke();
+      }
+      g.restore();
+      tEntry = { canvas: spr, bmp: null };
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(spr).then((b) => { tEntry.bmp = b; }).catch(() => {});
+      }
+      if (_tCache.size > 300) {
+        for (const v of _tCache.values()) {
+          if (v && v.bmp && v.bmp.close) v.bmp.close();
+        }
+        _tCache.clear();
+      }
+      _tCache.set(tKey, tEntry);
+    }
+    ctx2.drawImage(tEntry.bmp || tEntry.canvas, -16, ty - 8, 32, 32);
+  } else {
+    ctx2.fillStyle = vestColor;
     ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.2;
-    ctx2.stroke();
-  } else if (perk === "demolition") {
-    ctx2.fillStyle = "#27303f";
-    ctx2.fillRect(tx, ty, 5.5, torsoH);
-    ctx2.fillStyle = "#f59e0b";
-    ctx2.fillRect(tx, ty + 6.5, torsoW, 4.6);
-    ctx2.fillStyle = "#111827";
-    for (let sx = -10; sx < 14; sx += 5.5) {
+    ctx2.lineWidth = 2;
+    _chibiRR(ctx2, tx, ty, torsoW, torsoH, 4.8);
+    ctx2.fill();
+    ctx2.save();
+    ctx2.clip();
+    if (perk === "none") {
+      ctx2.fillStyle = accent;
+      _chibiRR(ctx2, tx + 2, ty + 2.2, torsoW - 3.6, torsoH * 0.48, 2.2);
+      ctx2.fill();
+      ctx2.fillStyle = accentLight;
+      ctx2.fillRect(tx + 3.2, ty + 3.2, torsoW - 6, 2);
+    } else if (perk === "tank") {
+      ctx2.fillStyle = "#334155";
+      ctx2.fillRect(tx, ty, 5.5, torsoH);
+      ctx2.fillStyle = "#64748b";
+      _chibiRR(ctx2, tx + 2.5, ty + 2, torsoW - 4.5, torsoH * 0.52, 2.2);
+      ctx2.fill();
+      ctx2.fillStyle = "rgba(0, 229, 255, 0.35)";
+      ctx2.fillRect(tx + 5.2, ty + 4.4, 8.8, 4.2);
+      ctx2.fillStyle = accent;
+      ctx2.fillRect(tx + 6.2, ty + 5.4, 6.8, 2.2);
+    } else if (perk === "assassin") {
+      ctx2.fillStyle = "#121420";
+      ctx2.fillRect(tx, ty, 6, torsoH);
+      ctx2.strokeStyle = accent;
+      ctx2.lineWidth = 3.2;
       ctx2.beginPath();
-      ctx2.moveTo(sx, ty + 11.1);
-      ctx2.lineTo(sx + 2.6, ty + 6.5);
-      ctx2.lineTo(sx + 5, ty + 6.5);
-      ctx2.lineTo(sx + 2.4, ty + 11.1);
+      ctx2.moveTo(tx + 1, ty + 1);
+      ctx2.lineTo(tx + torsoW - 1, ty + torsoH - 4);
+      ctx2.stroke();
+      ctx2.fillStyle = "#e2e8f0";
+      ctx2.fillRect(0.5, ty + torsoH * 0.36, 3.2, 3.2);
+    } else if (perk === "acrobat") {
+      ctx2.fillStyle = "#d9a416";
+      ctx2.fillRect(tx, ty, 5.5, torsoH);
+      ctx2.fillStyle = "#10b981";
+      ctx2.fillRect(tx + 5.5, ty, 4, torsoH);
+      ctx2.fillStyle = "#ff2e88";
+      ctx2.fillRect(tx, ty + torsoH * 0.55, torsoW, 2.4);
+    } else if (perk === "scavenger") {
+      ctx2.fillStyle = "#34495e";
+      ctx2.fillRect(tx + 5.5, ty, 5.5, torsoH);
+      ctx2.fillStyle = "#523b27";
+      _chibiRR(ctx2, tx + 1.5, ty + 5.5, 4.8, 5.5, 1.2);
+      ctx2.fill();
+      _chibiRR(ctx2, tx + torsoW - 6.3, ty + 5.5, 4.8, 5.5, 1.2);
+      ctx2.fill();
+      ctx2.fillStyle = accent;
+      ctx2.fillRect(tx + 2.4, ty + 6.5, 3, 1.6);
+      ctx2.fillRect(tx + torsoW - 5.4, ty + 6.5, 3, 1.6);
+    } else if (perk === "sprinter") {
+      ctx2.fillStyle = "#be123c";
+      ctx2.fillRect(tx, ty, 5.5, torsoH);
+      ctx2.fillStyle = accent;
+      ctx2.beginPath();
+      ctx2.moveTo(tx + 3, ty + 5);
+      ctx2.lineTo(tx + torsoW - 2, ty + 2.5);
+      ctx2.lineTo(tx + torsoW - 2, ty + 5.5);
+      ctx2.lineTo(tx + 3, ty + 8);
       ctx2.closePath();
       ctx2.fill();
+      ctx2.fillStyle = "#ffffff";
+      ctx2.fillRect(tx + 3, ty + 9.5, torsoW - 5, 1.8);
+    } else if (perk === "vampire") {
+      ctx2.fillStyle = "#7f1d1d";
+      ctx2.beginPath();
+      ctx2.moveTo(-2.5, ty);
+      ctx2.lineTo(4.5, ty);
+      ctx2.lineTo(1.5, ty + 11);
+      ctx2.closePath();
+      ctx2.fill();
+      ctx2.fillStyle = "#facc15";
+      ctx2.fillRect(0.2, ty + 3.5, 2.2, 2.2);
+      ctx2.fillRect(0.2, ty + 8, 2.2, 2.2);
+    } else if (perk === "martial_artist") {
+      ctx2.fillStyle = "#f1f5f9";
+      ctx2.beginPath();
+      ctx2.moveTo(-4, ty);
+      ctx2.lineTo(5, ty);
+      ctx2.lineTo(1, ty + 11);
+      ctx2.closePath();
+      ctx2.fill();
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.2;
+      ctx2.stroke();
+    } else if (perk === "demolition") {
+      ctx2.fillStyle = "#27303f";
+      ctx2.fillRect(tx, ty, 5.5, torsoH);
+      ctx2.fillStyle = "#f59e0b";
+      ctx2.fillRect(tx, ty + 6.5, torsoW, 4.6);
+      ctx2.fillStyle = "#111827";
+      for (let sx = -10; sx < 14; sx += 5.5) {
+        ctx2.beginPath();
+        ctx2.moveTo(sx, ty + 11.1);
+        ctx2.lineTo(sx + 2.6, ty + 6.5);
+        ctx2.lineTo(sx + 5, ty + 6.5);
+        ctx2.lineTo(sx + 2.4, ty + 11.1);
+        ctx2.closePath();
+        ctx2.fill();
+      }
+    } else if (perk === "ninja") {
+      ctx2.fillStyle = "#0e0d22";
+      ctx2.fillRect(tx, ty, 5.5, torsoH);
+      ctx2.strokeStyle = "#334155";
+      ctx2.lineWidth = 3.2;
+      ctx2.beginPath();
+      ctx2.moveTo(tx + torsoW - 1, ty + 1);
+      ctx2.lineTo(tx + 1, ty + torsoH - 4);
+      ctx2.stroke();
+      ctx2.fillStyle = accent;
+      ctx2.fillRect(tx, ty + torsoH - 4.8, torsoW, 3);
     }
-  } else if (perk === "ninja") {
-    ctx2.fillStyle = "#0e0d22";
-    ctx2.fillRect(tx, ty, 5.5, torsoH);
-    ctx2.strokeStyle = "#334155";
-    ctx2.lineWidth = 3.2;
-    ctx2.beginPath();
-    ctx2.moveTo(tx + torsoW - 1, ty + 1);
-    ctx2.lineTo(tx + 1, ty + torsoH - 4);
-    ctx2.stroke();
-    ctx2.fillStyle = accent;
-    ctx2.fillRect(tx, ty + torsoH - 4.8, torsoW, 3);
-  }
-  ctx2.fillStyle = perk === "martial_artist" ? "#dc2626" : "#141722";
-  ctx2.fillRect(tx, hipY - 2.6, torsoW, 3.6);
-  ctx2.fillStyle = perk === "vampire" || perk === "scavenger" || perk === "demolition" ? "#f59e0b" : "#cbd5e1";
-  _chibiRR(ctx2, -1.5, hipY - 2.4, 4.4, 3.2, 0.8);
-  ctx2.fill();
-  ctx2.restore();
-  ctx2.strokeStyle = outlineC;
-  ctx2.lineWidth = 2;
-  _chibiRR(ctx2, tx, ty, torsoW, torsoH, 4.8);
-  ctx2.stroke();
-  if (perk === "assassin") {
-    ctx2.fillStyle = "#25283d";
-    ctx2.strokeStyle = outlineC;
-    ctx2.lineWidth = 1.6;
-    _chibiRR(ctx2, -8.5, shoulderY - 2.8, 17, 4.5, 2);
+    ctx2.fillStyle = perk === "martial_artist" ? "#dc2626" : "#141722";
+    ctx2.fillRect(tx, hipY - 2.6, torsoW, 3.6);
+    ctx2.fillStyle = perk === "vampire" || perk === "scavenger" || perk === "demolition" ? "#f59e0b" : "#cbd5e1";
+    _chibiRR(ctx2, -1.5, hipY - 2.4, 4.4, 3.2, 0.8);
     ctx2.fill();
+    ctx2.restore();
+    ctx2.strokeStyle = outlineC;
+    ctx2.lineWidth = 2;
+    _chibiRR(ctx2, tx, ty, torsoW, torsoH, 4.8);
     ctx2.stroke();
+    if (perk === "assassin") {
+      ctx2.fillStyle = "#25283d";
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.6;
+      _chibiRR(ctx2, -8.5, shoulderY - 2.8, 17, 4.5, 2);
+      ctx2.fill();
+      ctx2.stroke();
+    }
   }
   ctx2.restore();
   const isEmoteActive = ALL_EMOTES.includes(f.emote);
@@ -3377,9 +3548,11 @@ function drawCharacter(x, y, f, now) {
         if (isArray) {
           const img = muzzleInfo.sprite[frame];
           if (img && img.complete && img.naturalWidth > 0) {
-            ctx.globalCompositeOperation = "screen";
+            ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = 0.82;
             ctx.rotate(Math.PI / 2);
             ctx.drawImage(img, -60, -120, 120, 120);
+            ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = "source-over";
           }
         } else if (muzzleInfo.vertical) {

@@ -5247,8 +5247,10 @@ function draw() {
   const scale = baseScale * fkZoom;
   const offsetX = (uiW - VIEW_W * scale) / 2;
   const offsetY = (uiH - VIEW_H * scale) / 2;
-  mousePos.x = (mouseScreenX - offsetX) / scale + (camX - VIEW_W / 2);
-  mousePos.y = (mouseScreenY - offsetY) / scale + (camY - VIEW_H / 2);
+  const snapCamOffX = Math.round((offsetX + (VIEW_W / 2 - camX) * scale) * effDpr) / effDpr;
+  const snapCamOffY = Math.round((offsetY + (VIEW_H / 2 - camY) * scale) * effDpr) / effDpr;
+  mousePos.x = (mouseScreenX - snapCamOffX) / scale;
+  mousePos.y = (mouseScreenY - snapCamOffY) / scale;
   ctx.clearRect(0, 0, uiW, uiH);
   const _pRef = myPlayer && !myPlayer.isDead ? myPlayer : null;
   const _tgtBgX = camX + (_pRef ? ((_pRef.x || 0) - VIEW_W * 0.5) * 0.45 : 0);
@@ -5386,7 +5388,9 @@ function draw() {
     const kx = (window._camKickX || 0) * fxShakeMult;
     const ky = (window._camKickY || 0) * fxShakeMult;
     if (sAmp > 0.1 || Math.abs(kx) > 0.1 || Math.abs(ky) > 0.1) {
-      ctx.translate((Math.random() - 0.5) * sAmp + kx, (Math.random() - 0.5) * sAmp + ky);
+      const sx = Math.round(((Math.random() - 0.5) * sAmp + kx) * effDpr) / effDpr;
+      const sy = Math.round(((Math.random() - 0.5) * sAmp + ky) * effDpr) / effDpr;
+      ctx.translate(sx, sy);
     }
     shake *= 0.88;
     if (shake < 0.15) shake = 0;
@@ -5395,9 +5399,10 @@ function draw() {
     if (Math.abs(window._camKickX) < 0.08) window._camKickX = 0;
     if (Math.abs(window._camKickY) < 0.08) window._camKickY = 0;
   }
-  ctx.translate(offsetX, offsetY);
+  // Snap camera translation to integer device pixels so Firefox DrawTargetWebgl PathCache/GlyphCache
+  // stays at a constant sub-pixel phase while moving instead of missing cache and demoting to CPU!
+  ctx.translate(snapCamOffX, snapCamOffY);
   ctx.scale(scale, scale);
-  ctx.translate(VIEW_W / 2 - camX, VIEW_H / 2 - camY);
   const cullLeft = camX - VIEW_W * 0.65;
   const cullRight = camX + VIEW_W * 0.65;
   const cullTop = camY - VIEW_H * 0.68;
@@ -6400,9 +6405,9 @@ function draw() {
   const CAPSULE_EMOJIS = window._capsuleEmojis || (window._capsuleEmojis = { medkit: "\u{1F48A}", adrenaline: "\u26A1", phantom: "\u{1F47B}", overdrive: "\u{1F680}", aegis: "\u{1F6E1}\uFE0F", poison: "\u2620", confusion: "\u{1F300}", frostbite: "\u{1F9CA}", disarm: "\u{1F6AB}", jackinthebox: "\u{1F4A5}" });
   if (!window._specEmojiSprites) window._specEmojiSprites = new Map();
   const getCachedEmoji = (em) => {
-    let sp = window._specEmojiSprites.get(em);
-    if (!sp) {
-      sp = document.createElement("canvas");
+    let entry = window._specEmojiSprites.get(em);
+    if (!entry) {
+      const sp = document.createElement("canvas");
       sp.width = 48;
       sp.height = 48;
       const sc = sp.getContext("2d");
@@ -6410,9 +6415,13 @@ function draw() {
       sc.textAlign = "center";
       sc.textBaseline = "middle";
       sc.fillText(em, 24, 25);
-      window._specEmojiSprites.set(em, sp);
+      entry = { img: sp };
+      window._specEmojiSprites.set(em, entry);
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(sp).then((bmp) => { entry.img = bmp; }).catch(() => {});
+      }
     }
-    return sp;
+    return entry.img;
   };
   for (let i = 0; i < gameState.pickups.length; i++) {
     const p = gameState.pickups[i];

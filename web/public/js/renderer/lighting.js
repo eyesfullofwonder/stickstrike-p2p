@@ -197,7 +197,8 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
   for (let i = 0; i < projectiles.length; i++) {
     const p = projectiles[i];
     if (!p || p.isPunch || !_LIT_PROJECTILES.has(p.type)) continue;
-    addLight(p.x, p.y, p.type === "missile" || p.type === "freeze" || p.type === "grenade" ? 220 : 95, 0.85, true);
+    const isHeavyProj = p.type === "missile" || p.type === "freeze" || p.type === "grenade";
+    addLight(p.x, p.y, isHeavyProj ? 115 : 46, isHeavyProj ? 0.72 : 0.58, true);
   }
 
   // Wall-hit / metal sparks only (spark_streak — never jump puffs or player melee hits)

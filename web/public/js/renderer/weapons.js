@@ -81,13 +81,13 @@ function wpZap(x1, y1, x2, y2, seed, amp, color, width) {
 }
 function wpGlow(x, y, r, rgb, alpha) {
   if (r <= 1 || alpha <= 0.01) return;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, `rgba(${rgb},${alpha})`);
-  g.addColorStop(0.5, `rgba(${rgb},${alpha * 0.42})`);
-  g.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g;
+  ctx.fillStyle = `rgba(${rgb},${(alpha * 0.35).toFixed(3)})`;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(${rgb},${(alpha * 0.72).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
   ctx.fill();
 }
 function drawHarpoonHook(x, y) {
@@ -134,9 +134,9 @@ const _WP_STATIC_TYPES = new Set([
 ]);
 function drawWeaponModel(type, opts) {
   if (_WP_STATIC_TYPES.has(type) && typeof document !== "undefined") {
-    let spr = _wpSpriteCache.get(type);
-    if (!spr) {
-      spr = document.createElement("canvas");
+    let entry = _wpSpriteCache.get(type);
+    if (!entry) {
+      const spr = document.createElement("canvas");
       spr.width = 240;
       spr.height = 120;
       const sctx = spr.getContext("2d");
@@ -151,9 +151,13 @@ function drawWeaponModel(type, opts) {
         ctx = savedCtx;
       }
       sctx.restore();
-      _wpSpriteCache.set(type, spr);
+      entry = { img: spr };
+      _wpSpriteCache.set(type, entry);
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(spr).then((bmp) => { entry.img = bmp; }).catch(() => {});
+      }
     }
-    ctx.drawImage(spr, -40, -30, 120, 60);
+    ctx.drawImage(entry.img, -40, -30, 120, 60);
     return;
   }
   _drawWeaponModelRaw(type, opts);

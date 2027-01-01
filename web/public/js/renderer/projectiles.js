@@ -38,8 +38,8 @@ function renderProjectiles(ctx, projectiles, dt) {
     }
     ctx.save();
     if (p.type === "beam") {
-      // Zero-shadowBlur layered beam glow for sharper look and much faster Canvas2D rendering.
-      ctx.globalCompositeOperation = "screen";
+      // Zero-shadowBlur layered beam glow for sharper look and GPU-friendly Canvas2D rendering.
+      ctx.globalCompositeOperation = "lighter";
       ctx.translate(p.x + 4, p.y + 4);
       ctx.rotate(p.angle + Math.PI);
       ctx.fillStyle = p.col || "rgba(0, 255, 255, 0.32)";
@@ -138,13 +138,13 @@ function renderProjectiles(ctx, projectiles, dt) {
       ctx.rotate(p.angle);
       const flick = Math.sin(Date.now() * 0.065 + (p.x || 0)) * 5;
       const jetLen = 28 + flick + Math.random() * 6;
-      const glow = ctx.createRadialGradient(-16, 0, 2, -16, 0, 22);
-      glow.addColorStop(0, "rgba(255, 190, 60, 0.55)");
-      glow.addColorStop(0.55, "rgba(255, 75, 15, 0.22)");
-      glow.addColorStop(1, "rgba(255, 40, 0, 0)");
-      ctx.fillStyle = glow;
+      ctx.fillStyle = "rgba(255, 75, 15, 0.22)";
       ctx.beginPath();
       ctx.arc(-16, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 190, 60, 0.45)";
+      ctx.beginPath();
+      ctx.arc(-16, 0, 11, 0, Math.PI * 2);
       ctx.fill();
       const fg = ctx.createLinearGradient(-13, 0, -13 - jetLen, 0);
       fg.addColorStop(0, "#fff7d6");
@@ -217,18 +217,21 @@ function renderProjectiles(ctx, projectiles, dt) {
     } else if (p.type === "freeze") {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
-      const ig = ctx.createRadialGradient(0, 0, 0, 0, 0, 9);
-      ig.addColorStop(0, "#ffffff");
-      ig.addColorStop(0.4, "#aaffff");
-      ig.addColorStop(0.8, "#00aaff");
-      ig.addColorStop(1, "rgba(0, 170, 255, 0)");
       ctx.fillStyle = "rgba(0, 229, 255, 0.28)";
       ctx.beginPath();
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = ig;
+      ctx.fillStyle = "#00aaff";
       ctx.beginPath();
       ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#aaffff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 1;
@@ -242,13 +245,13 @@ function renderProjectiles(ctx, projectiles, dt) {
     } else if (p.type === "grenade") {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.spinAngle || p.x * 0.1);
-      const gg = ctx.createRadialGradient(-3, -3, 0, 0, 0, 8);
-      gg.addColorStop(0, "#2ecc71");
-      gg.addColorStop(0.6, "#27ae60");
-      gg.addColorStop(1, "#145a32");
-      ctx.fillStyle = gg;
+      ctx.fillStyle = "#1d8348";
       ctx.beginPath();
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#2ecc71";
+      ctx.beginPath();
+      ctx.arc(-1.8, -1.8, 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "rgba(0,0,0,0.4)";
       ctx.lineWidth = 1;

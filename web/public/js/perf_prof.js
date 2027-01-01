@@ -1,7 +1,7 @@
 // Toggleable live FPS / Frame Profiler (press F9 or set window.SS_PERF_LOG = true)
 (function () {
   window.SS_PERF_LOG = false;
-  window._charProf = { aura: 0, body: 0, head: 0, hat: 0, wep: 0, hatRaw: 0 };
+  window._charProf = { aura: 0, body: 0, head: 0, hat: 0, wep: 0, hatRaw: 0, miss: 0 };
   const frameProf = { n: 0, js: 0, maxJs: 0, pre: 0, bg: 0, world: 0, chars: 0, part: 0, rest: 0, hud: 0 };
   let overlayEl = null;
 
@@ -22,7 +22,7 @@
     frameProf.n = frameProf.js = frameProf.maxJs = frameProf.pre = frameProf.bg =
       frameProf.world = frameProf.chars = frameProf.part = frameProf.rest = frameProf.hud = 0;
     const cp = window._charProf;
-    cp.aura = cp.body = cp.head = cp.hat = cp.wep = cp.hatRaw = 0;
+    cp.aura = cp.body = cp.head = cp.hat = cp.wep = cp.hatRaw = cp.miss = 0;
   }
 
   window.SSPerf = {
@@ -63,7 +63,7 @@
         `pre=${(frameProf.pre * k).toFixed(2)} bg=${(frameProf.bg * k).toFixed(2)} world=${(frameProf.world * k).toFixed(2)} ` +
         `chars=${(frameProf.chars * k).toFixed(2)} [au=${(cp.aura * k).toFixed(2)} bd=${bodyOnly.toFixed(2)} hd=${headOnly.toFixed(2)} ht=${(cp.hat * k).toFixed(2)}(r=${(cp.hatRaw * k).toFixed(1)}) wp=${(cp.wep * k).toFixed(2)}] ` +
         `part=${(frameProf.part * k).toFixed(2)} rest=${(frameProf.rest * k).toFixed(2)} hud=${(frameProf.hud * k).toFixed(2)} | ` +
-        `map=${mapId || "?"} f=${fightersCount} p=${particlesCount} proj=${projCount}`;
+        `map=${mapId || "?"} f=${fightersCount} p=${particlesCount} proj=${projCount} miss=${cp.miss}/s`;
       console.log(line);
       const el = ensureOverlay();
       if (el) {
@@ -72,7 +72,7 @@
           `FPS: ${fps}  |  JS: ${(frameProf.js * k).toFixed(2)} / ${frameProf.maxJs.toFixed(1)} ms  (F9)\n` +
           `pre:${(frameProf.pre * k).toFixed(2)}  bg:${(frameProf.bg * k).toFixed(2)}  wld:${(frameProf.world * k).toFixed(2)}  part:${(frameProf.part * k).toFixed(2)}  rest:${(frameProf.rest * k).toFixed(2)}  hud:${(frameProf.hud * k).toFixed(2)}\n` +
           `chr:${(frameProf.chars * k).toFixed(2)} [au:${(cp.aura * k).toFixed(2)} bd:${bodyOnly.toFixed(2)} hd:${headOnly.toFixed(2)} ht:${(cp.hat * k).toFixed(2)} wp:${(cp.wep * k).toFixed(2)}]\n` +
-          `map:${mapId || "?"}  f:${fightersCount}  p:${particlesCount}  proj:${projCount}`;
+          `map:${mapId || "?"}  f:${fightersCount}  p:${particlesCount}  proj:${projCount}  miss:${cp.miss}/s`;
       }
       resetCounters();
     }

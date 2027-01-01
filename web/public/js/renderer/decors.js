@@ -342,12 +342,13 @@ function _drawLanternPostDecor(ctx, d, pal) {
   ctx.fillRect(-3, -78, 6, 78);
   ctx.fillRect(-12, -4, 24, 4);
   ctx.fillRect(-3, -78, 22, 4);
-  // Fixed lantern glow (no swaying physics)
-  const g = ctx.createRadialGradient(16, -64, 2, 16, -64, 28);
-  g.addColorStop(0, pal.glow);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(16, -64, 28, 0, Math.PI * 2); ctx.fill();
+  // Fixed lantern glow (layered circles avoid per-frame createRadialGradient)
+  ctx.fillStyle = pal.glow;
+  ctx.globalAlpha = 0.28;
+  ctx.beginPath(); ctx.arc(16, -64, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.52;
+  ctx.beginPath(); ctx.arc(16, -64, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.fillStyle = "#1b1d24";
   ctx.fillRect(11, -72, 10, 14);
   ctx.fillStyle = pal.accent;
@@ -522,11 +523,12 @@ function _drawStreetLampDecor(ctx, d, pal) {
   ctx.fillRect(-2.5, -94, 5, 94);
   ctx.fillRect(-9, -6, 18, 6);
   ctx.fillRect(-2.5, -94, 18, 4);
-  const g = ctx.createRadialGradient(13, -86, 2, 13, -86, 30);
-  g.addColorStop(0, pal.glow);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(13, -86, 30, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = pal.glow;
+  ctx.globalAlpha = 0.26;
+  ctx.beginPath(); ctx.arc(13, -86, 28, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.5;
+  ctx.beginPath(); ctx.arc(13, -86, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.fillStyle = pal.accent;
   ctx.fillRect(9, -90, 8, 5);
   ctx.restore();

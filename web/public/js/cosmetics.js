@@ -56,16 +56,20 @@ const Cosmetics = {
   // =====================================================================
   _hatSpriteCache: new Map(),
   _ANIMATED_HATS: new Set(["rgb"]),
-  drawHat: function(ctx, hatType, color, facingLeft, time) {
+  drawHat: function(ctx, hatType, color, facingLeft, time, forceSpriteCache) {
     if (!hatType || hatType === "none") return;
     // Use crisp raw vector when magnified (Customize preview / thumbnails) and 2x sprite cache in-game for 144 FPS
     const _hT0 = (typeof window !== "undefined" && window.SS_PERF_LOG) ? performance.now() : 0;
-    const tr = ctx.getTransform ? ctx.getTransform() : null;
-    const drawScale = tr ? Math.hypot(tr.a, tr.b) : 1;
-    if (drawScale <= 2.2 && !this._ANIMATED_HATS.has(hatType) && typeof document !== "undefined") {
+    let allowCache = !this._ANIMATED_HATS.has(hatType) && typeof document !== "undefined";
+    if (allowCache && !forceSpriteCache) {
+      const tr = ctx.getTransform ? ctx.getTransform() : null;
+      if (tr && Math.hypot(tr.a, tr.b) > 2.2) allowCache = false;
+    }
+    if (allowCache) {
       const key = `${hatType}|${color || "#ed4245"}|${facingLeft ? 1 : 0}`;
       let entry = this._hatSpriteCache.get(key);
       if (!entry) {
+        if (typeof window !== "undefined" && window._charProf) window._charProf.miss++;
         const spr = document.createElement("canvas");
         spr.width = 160;
         spr.height = 160;
@@ -79,7 +83,7 @@ const Cosmetics = {
         if (typeof createImageBitmap === "function") {
           createImageBitmap(spr).then((b) => { entry.bmp = b; }).catch(() => {});
         }
-        if (this._hatSpriteCache.size > 160) {
+        if (this._hatSpriteCache.size > 300) {
           for (const v of this._hatSpriteCache.values()) {
             if (v && v.bmp && v.bmp.close) v.bmp.close();
           }
