@@ -2722,29 +2722,37 @@ class Projectile {
       if (this.checkCollision(fighters, currentStage, boxes, room, pickups, onEvent)) break;
     }
     if (this._portalCd > 0) this._portalCd--;
-    if (!this.dead && !this.isPunch && this.type !== "portal_blue" && this.type !== "portal_orange" && (!this._portalCd || this._portalCd <= 0) && room && room._portals && room._portals.blue && room._portals.orange) {
-      const pb = room._portals.blue, po = room._portals.orange;
-      if (this.type === "harpoon_hook" && (Math.hypot(this.x - pb.x, this.y - pb.y) < 30 || Math.hypot(this.x - po.x, this.y - po.y) < 30)) {
-        this.dead = true;
-        if (this.owner && this.owner._harpoon && this.owner._harpoon.projId === this.id) {
-          this.owner._harpoon = { phase: "missed", x: this.x, y: this.y, reelMs: 0 };
+    if (!this.dead && !this.isPunch && this.type !== "portal_blue" && this.type !== "portal_orange" && (!this._portalCd || this._portalCd <= 0) && room) {
+      const pairs = [];
+      if (room._portals && room._portals.blue && room._portals.orange) {
+        pairs.push({ a: room._portals.blue, b: room._portals.orange });
+      }
+      if (Array.isArray(room._staticPortals)) {
+        for (let pi = 0; pi < room._staticPortals.length; pi++) pairs.push(room._staticPortals[pi]);
+      }
+      for (let pi = 0; pi < pairs.length; pi++) {
+        const pb = pairs[pi].a, po = pairs[pi].b;
+        if (!pb || !po) continue;
+        const hitA = Math.hypot(this.x - pb.x, this.y - pb.y) < 32;
+        const hitB = !hitA && Math.hypot(this.x - po.x, this.y - po.y) < 32;
+        if (!hitA && !hitB) continue;
+        if (this.type === "harpoon_hook") {
+          this.dead = true;
+          if (this.owner && this.owner._harpoon && this.owner._harpoon.projId === this.id) {
+            this.owner._harpoon = { phase: "missed", x: this.x, y: this.y, reelMs: 0 };
+          }
+          break;
         }
-      } else if (Math.hypot(this.x - pb.x, this.y - pb.y) < 30) {
-        this.x = po.x + Math.cos(this.angle) * 28;
-        this.y = po.y + Math.sin(this.angle) * 28;
+        const dst = hitA ? po : pb;
+        const dirOff = dst.dir === "up" ? [0, -30] : dst.dir === "down" ? [0, 30] : dst.dir === "left" ? [-30, 0] : dst.dir === "right" ? [30, 0] : [Math.cos(this.angle) * 28, Math.sin(this.angle) * 28];
+        this.x = dst.x + dirOff[0];
+        this.y = dst.y + dirOff[1];
         this.prevX = this.x;
         this.prevY = this.y;
         this.id = _nextProjId++;
         this._portalCd = 14;
         this.ownerGrace = 0;
-      } else if (Math.hypot(this.x - po.x, this.y - po.y) < 30) {
-        this.x = pb.x + Math.cos(this.angle) * 28;
-        this.y = pb.y + Math.sin(this.angle) * 28;
-        this.prevX = this.x;
-        this.prevY = this.y;
-        this.id = _nextProjId++;
-        this._portalCd = 14;
-        this.ownerGrace = 0;
+        break;
       }
     }
     if (this.ownerGrace > 0) this.ownerGrace--;
@@ -3736,7 +3744,7 @@ class Box {
   constructor(x, y, props = {}) {
     this.id = _nextBoxId++;
     this.hp = props.health || 50;
-    this.loot = props.loot || "random";
+    this.loot = props.drop || props.loot || "random";
     this.w = 50;
     this.h = 50;
     this.x = x - this.w / 2;
@@ -3773,6 +3781,13 @@ class Box {
     }
   }
   update(platforms, allBoxes, hazards, currentStage, room) {
+    if (this.hp > 0 && currentStage && hazards) {
+      if (currentStage.hazard === "lava" && this.y + this.h >= hazards.lavaY) {
+        this.hp = 0;
+      } else if (currentStage.hazard === "saws" && (this.x < hazards.wallL + 26 || this.x + this.w > hazards.wallR - 26)) {
+        this.hp = 0;
+      }
+    }
     if (this.hp <= 0) {
       if (!this.broken) {
         this.broken = true;
@@ -3814,6 +3829,24 @@ class Box {
               const d = Math.hypot(ob.x + 25 - tcx, ob.y + 25 - tcy);
               if (d < 145) ob.hp = 0;
             }
+            if (room.currentStage && room.currentStage._iceTerrain && room.currentStage._iceTerrain.hasIce) {
+              const blastR = 84;
+              const seed = Math.round((tcx * 11 + tcy * 17) % 997 + 1);
+              if (room.currentStage._iceTerrain.carveCircle(tcx, tcy, blastR, seed)) {
+                room.io.to(room.id).emit("sfx", { type: "ice_shatter", x: Math.round(tcx), y: Math.round(tcy) });
+                room.io.to(room.id).emit("vfx", { type: "ice_carve", x: Math.round(tcx), y: Math.round(tcy), r: blastR, s: seed });
+              }
+            } else if (room.currentStage && room.currentStage.platforms) {
+              const snapshotPlats = room.currentStage.platforms.slice();
+              for (const gp of snapshotPlats) {
+                if (gp._broken || !(gp.breakable || gp.type === "glass")) continue;
+                const closestX = Math.max(gp.x, Math.min(gp.x + gp.w, tcx));
+                const closestY = Math.max(gp.y, Math.min(gp.y + gp.h, tcy));
+                if (Math.hypot(closestX - tcx, closestY - tcy) < 120) {
+                  carveGlassPlatform(room.currentStage.platforms, gp, closestX, closestY, 110, 80, room);
+                }
+              }
+            }
           }
           if (this.loot !== "none" && room.pickups) {
             let dropType = this.loot;
@@ -3843,14 +3876,6 @@ class Box {
       }
       return;
     }
-    if (currentStage.hazard === "lava" && this.y > hazards.lavaY) {
-      this.hp = 0;
-      return;
-    }
-    if (currentStage.hazard === "saws" && (this.x < hazards.wallL + 26 || this.x + this.w > hazards.wallR - 26)) {
-      this.hp = 0;
-      return;
-    }
     if (this.useP2) {
       if (this._p2body && currentStage && currentStage.platforms && (!room || room.countdown <= 0)) {
         for (const plat of currentStage.platforms) {
@@ -3861,6 +3886,46 @@ class Box {
               // Drive via pure velocity (no teleporting position[0]) so blocked crates never create reverse solver bounce into stacked crates!
               if ((targetVx > 0 && this._p2body.velocity[0] < targetVx) || (targetVx < 0 && this._p2body.velocity[0] > targetVx)) {
                 this._p2body.velocity[0] = targetVx;
+              }
+              break;
+            }
+          }
+        }
+        if (this._bumperCd > 0) this._bumperCd--;
+        if (!this._bumperCd) {
+          const bcx = this.x + this.w * 0.5;
+          const bcy = this.y + this.h * 0.5;
+          for (const plat of currentStage.platforms) {
+            if (plat.type !== "bumper") continue;
+            const br = plat.r || (plat.w ? plat.w * 0.5 : 32);
+            const px = plat.x + br;
+            const py = plat.y + br;
+            const dxB = bcx - px;
+            const dyB = bcy - py;
+            const distB = Math.hypot(dxB, dyB);
+            const minDist = br + 26;
+            if (distB < minDist) {
+              let nx = distB > 0.01 ? dxB / distB : 0;
+              let ny = distB > 0.01 ? dyB / distB : -1;
+              if (plat.pushDir) {
+                nx = plat.pushDir * 0.72;
+                ny = -0.69;
+              } else if (ny > -0.25) {
+                ny = -0.65;
+                const nl = Math.hypot(nx, ny) || 1;
+                nx /= nl; ny /= nl;
+              }
+              const pwr = (plat.power || 18) * 34;
+              if (typeof this._p2body.wakeUp === "function") this._p2body.wakeUp();
+              this._p2body.position[0] = px + nx * (minDist + 4);
+              this._p2body.position[1] = py + ny * (minDist + 4);
+              this._p2body.velocity[0] = nx * pwr;
+              this._p2body.velocity[1] = ny * pwr - 120;
+              this._p2body.angularVelocity = (nx >= 0 ? 1 : -1) * 7.5;
+              this._bumperCd = 10;
+              if (room && room.io) {
+                room.io.to(room.id).emit("sfx", { type: "bounce", x: Math.round(px), y: Math.round(py) });
+                room.io.to(room.id).emit("vfx", { type: "bumper_hit", x: px, y: py, r: br, col: plat.col || "#f43f5e" });
               }
               break;
             }

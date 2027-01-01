@@ -20,7 +20,11 @@ const BG_STAGE_OVERRIDES = {
   hot_potato: "night_town",
   black_hole: "space",
   portal_arena: "neon",
-  conveyor_factory: "industrial"
+  conveyor_factory: "industrial",
+  tnt_tilt: "industrial",
+  endless_well: "space",
+  glass_apartment: "volcano",
+  clock_tower: "dungeon"
 };
 
 const PW = 480;
@@ -37,6 +41,7 @@ const PROC_THEMES = {
   sky:            { kind: "floating_isle", seed: 88, sky: ["#1b2a4a", "#354b75", "#8a5a68"], far: "#3b4c70", mid: "#2a3857", accent: "#fef3c7", haze: "rgba(110, 82, 98, 0.28)", glow: { x: 0.5, y: 0.62, r: 175, c: "rgba(253, 224, 150, 0.32)" } },
   ice:            { kind: "glacier_spire", seed: 99, sky: ["#0d1e36", "#1b3b5c", "#3c688a"], far: "#234869", mid: "#193652", accent: "#bae6fd", haze: "rgba(48, 92, 128, 0.32)", glow: { x: 0.5, y: 0.32, r: 155, c: "rgba(145, 220, 255, 0.26)" } },
   desert:         { kind: "mesa_arch",     seed: 111, sky: ["#2e1a12", "#59301e", "#a15832"], far: "#5c3321", mid: "#3d2217", accent: "#fde68a", haze: "rgba(118, 66, 38, 0.30)", glow: { x: 0.56, y: 0.58, r: 165, c: "rgba(254, 215, 140, 0.34)" } },
+  sunset:         { kind: "mesa_arch",     seed: 118, sky: ["#24122b", "#6e2a3c", "#c95f36"], far: "#592836", mid: "#381a28", accent: "#fde047", haze: "rgba(148, 64, 52, 0.28)", glow: { x: 0.5, y: 0.58, r: 185, c: "rgba(251, 176, 86, 0.38)" } },
   rocky_pass:     { kind: "mesa_arch",     seed: 122, sky: ["#201b24", "#3b2c32", "#6e473c"], far: "#423032", mid: "#2c2022", accent: "#fdba74", haze: "rgba(80, 52, 48, 0.32)", glow: { x: 0.42, y: 0.56, r: 150, c: "rgba(251, 146, 60, 0.24)" } },
   space:          { kind: "ringed_planet", seed: 133, sky: ["#070a1c", "#111b3b", "#1f3061"], far: "#1b2952", mid: "#131d3b", accent: "#7dd3fc", haze: "rgba(24, 38, 82, 0.22)", glow: { x: 0.72, y: 0.30, r: 145, c: "rgba(56, 189, 248, 0.26)" } },
   dungeon:        { kind: "cathedral",     seed: 144, sky: ["#121124", "#22203e", "#3c365c"], far: "#272442", mid: "#1b1930", accent: "#e9d5ff", haze: "rgba(48, 44, 78, 0.36)", glow: { x: 0.5, y: 0.26, r: 125, c: "rgba(220, 200, 255, 0.26)" }, moon: true },

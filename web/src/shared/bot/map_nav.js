@@ -7356,6 +7356,8 @@ export const BAKED_NAV_GRAPHS = {
 
 export function getBakedNavGraph(stage, platCount) {
   if (!stage || !stage.id) return null;
+  // Compact TEAM_STAGES were redesigned — always build fresh runtime nav graphs for team_* maps
+  if (stage.id.startsWith("team_")) return null;
   const entry = BAKED_NAV_GRAPHS[stage.id];
   if (!entry || entry.platCount !== platCount) return null;
   return entry.adj;

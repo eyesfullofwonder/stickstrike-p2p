@@ -1024,6 +1024,12 @@ class GameRoom {
         Object.defineProperty(plat, "_p2body", { value: body, enumerable: false, writable: true, configurable: true });
       }
     }
+    this._staticPortals = Array.isArray(this.currentStage.portals)
+      ? this.currentStage.portals.map((pr) => ({
+          a: { x: pr.a.x, y: pr.a.y, dir: pr.a.dir || "" },
+          b: { x: pr.b.x, y: pr.b.y, dir: pr.b.dir || "" }
+        }))
+      : null;
     if (this.currentStage.boxes) {
       for (const b of this.currentStage.boxes) {
         const box = new Box(b.x, b.y, b);
@@ -1557,7 +1563,8 @@ class GameRoom {
           const minAlive = this.modeType === "training" ? 1 : 2;
           if (aliveForHazard >= minAlive) {
             if (this.currentStage.hazard === "lava") {
-              if (this.hazards.lavaY > 160) this.hazards.lavaY = Math.max(160, this.hazards.lavaY - 0.5);
+              const lSpd = typeof this.currentStage.lavaSpeed === "number" ? this.currentStage.lavaSpeed : 0.5;
+              if (this.hazards.lavaY > 160) this.hazards.lavaY = Math.max(160, this.hazards.lavaY - lSpd);
             } else if (this.currentStage.hazard === "poison_rise") {
               if (this.hazards.poisonY === void 0) this.hazards.poisonY = 720;
               if (this.hazards.poisonY > 155) this.hazards.poisonY -= 0.34;
@@ -1679,13 +1686,31 @@ class GameRoom {
                 this.io.to(this.id).emit("vfx", { type: "lightning_strike", xs: this._lightningXs });
                 this.io.to(this.id).emit("sfx", { type: "lightning_strike" });
                 for (const lx of this._lightningXs) {
+                  let shieldRoofY = null;
+                  if (this.currentStage && this.currentStage._iceTerrain && this.currentStage._iceTerrain.hasIce) {
+                    const ice = this.currentStage._iceTerrain;
+                    const maxY = this.worldH || (this.currentStage.height || 800);
+                    for (let cy = 40; cy <= maxY; cy += 18) {
+                      if (ice.overlapsRect(lx - 16, cy - 10, 32, 20)) {
+                        shieldRoofY = cy;
+                        const blastR = 68;
+                        const seed = Math.round((lx * 11 + cy * 17) % 997 + 1);
+                        if (ice.carveCircle(lx, cy, blastR, seed)) {
+                          this.io.to(this.id).emit("vfx", { type: "ice_carve", x: Math.round(lx), y: cy, r: blastR, s: seed });
+                          this.io.to(this.id).emit("sfx", { type: "ice_shatter", x: Math.round(lx), y: cy });
+                        }
+                        break;
+                      }
+                    }
+                  }
                   for (const f of this.fighters) {
                     if (f.isDead || f.isSpectator) continue;
+                    if (shieldRoofY !== null && (f.y + (f.h || 50) * 0.5) > shieldRoofY + 14) continue;
                     if (Math.abs(f.x + f.w / 2 - lx) < 58) {
                       if (f.buffAegis) {
                         f.buffAegis = false;
                         this.io.to(this.id).emit("vfx", { type: "aegis_break", x: f.x + f.w / 2, y: f.y + f.h / 2 });
-                        this.io.to(this.id).emit("sfx", { type: "parry" });
+                        this.io.to(this.id).emit("sfx", { type: "parry", x: Math.round(f.x + f.w / 2), y: Math.round(f.y + f.h / 2) });
                       } else {
                         f.health = Math.max(0, f.health - 75);
                       }
@@ -1927,34 +1952,42 @@ class GameRoom {
             }
           }
         }
-        // Active portal pair teleportation works on ALL maps (training, warmup, custom maps, portal_lab)
-        if (this._portals && (this._portals.blue || this._portals.orange)) {
-          const pb = this._portals.blue;
-          const po = this._portals.orange;
+        // Active portal pair teleportation works on ALL maps (portal gun + static map portals)
+        const _allPortalPairs = [];
+        if (this._portals && this._portals.blue && this._portals.orange) {
+          _allPortalPairs.push({ a: this._portals.blue, b: this._portals.orange, cd: 90 });
+        }
+        if (Array.isArray(this._staticPortals)) {
+          for (let pi = 0; pi < this._staticPortals.length; pi++) {
+            _allPortalPairs.push({ a: this._staticPortals[pi].a, b: this._staticPortals[pi].b, cd: 22 });
+          }
+        }
+        if (_allPortalPairs.length > 0) {
           for (const f of this.fighters) {
             if (f._portalCd > 0) f._portalCd--;
-            if (!pb || !po || f.isDead || f.isSpectator || f._portalCd > 0) continue;
+            if (f.isDead || f.isSpectator || f._portalCd > 0) continue;
             const fcx = f.x + f.w / 2, fcy = f.y + f.h / 2;
-            if (Math.hypot(fcx - pb.x, fcy - pb.y) < 34) {
-              f.x = po.x - f.w / 2;
-              f.y = po.y - f.h / 2;
-              f._portalCd = 90;
+            for (let pi = 0; pi < _allPortalPairs.length; pi++) {
+              const pair = _allPortalPairs[pi];
+              const pb = pair.a, po = pair.b;
+              const hitA = Math.hypot(fcx - pb.x, fcy - pb.y) < 34;
+              const hitB = !hitA && Math.hypot(fcx - po.x, fcy - po.y) < 34;
+              if (!hitA && !hitB) continue;
+              const dst = hitA ? po : pb;
+              const offX = dst.dir === "left" ? -34 : dst.dir === "right" ? 34 : 0;
+              const offY = dst.dir === "up" ? -38 : dst.dir === "down" ? 38 : 0;
+              f.x = dst.x - f.w / 2 + offX;
+              f.y = dst.y - f.h / 2 + offY;
+              if (dst.dir === "up" && f.dy > -6) f.dy = -Math.max(10, Math.abs(f.dy || 0));
+              else if (dst.dir === "down" && f.dy < 4) f.dy = Math.max(6, Math.abs(f.dy || 0));
+              f._portalCd = pair.cd;
               f._forcePosSeq = (f._forcePosSeq || 0) + 1;
               clearHarpoonTether(f);
               for (const of2 of this.fighters) {
                 if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
               }
-              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(po.x), y: Math.round(po.y) });
-            } else if (Math.hypot(fcx - po.x, fcy - po.y) < 34) {
-              f.x = pb.x - f.w / 2;
-              f.y = pb.y - f.h / 2;
-              f._portalCd = 90;
-              f._forcePosSeq = (f._forcePosSeq || 0) + 1;
-              clearHarpoonTether(f);
-              for (const of2 of this.fighters) {
-                if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
-              }
-              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(pb.x), y: Math.round(pb.y) });
+              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(dst.x), y: Math.round(dst.y) });
+              break;
             }
           }
         }
@@ -2773,7 +2806,15 @@ class GameRoom {
     if (this.currentStage && this.currentStage.mutator === "gravity_pulse") payload.gr = this.currentStage.gravity;
     if (this._hotPotato) payload.hp = { id: this._hotPotato.holderId, t: Math.ceil(this._hotPotato.ticks / 60) };
     if (this._blackHole) payload.bh = { x: this._blackHole.x, y: this._blackHole.y, r: +this._blackHole.r.toFixed(1), pr: Math.round(this._blackHole.pullR) };
-    if (this._portals && (this._portals.blue || this._portals.orange)) payload.pt = this._portals;
+    const hasGunPt = !!(this._portals && (this._portals.blue || this._portals.orange));
+    const hasStaticPt = !!(Array.isArray(this._staticPortals) && this._staticPortals.length > 0);
+    if (hasGunPt || hasStaticPt) {
+      payload.pt = {
+        blue: hasGunPt ? this._portals.blue : null,
+        orange: hasGunPt ? this._portals.orange : null,
+        pairs: hasStaticPt ? this._staticPortals : null
+      };
+    }
     if (this._suddenDeath) payload.sd = Math.round(this._sdInset || 0);
     if (this._paused) payload.pa = 1;
     if (this.modeType === "team" && this.state === "PLAYING") {

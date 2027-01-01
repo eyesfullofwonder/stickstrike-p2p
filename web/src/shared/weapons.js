@@ -4,7 +4,7 @@ const WEAPONS = {
   m4: { name: "M4A1", dmg: 13, fireRate: 110, speed: 28, ammo: 35, type: "bullet", color: "#558", grav: 0.05, recoil: 1.6, hitKb: 2.2, w: 58, h: 24, mass: 3 },
   shotgun: { name: "SHOTGUN", dmg: 10, fireRate: 1200, speed: 18, ammo: 8, type: "pellet", color: "#f8c200", grav: 0.25, count: 6, spread: 0.35, knockback: 15, recoil: 15, hitKb: 2.5, w: 50, h: 15, mass: 3.2 },
   rocket: { name: "SHRAPNEL ROCKET", dmg: 55, fireRate: 1800, speed: 20, ammo: 3, type: "missile", color: "#f55", area: 125, grav: 0.1, recoil: 7, hitKb: 15, w: 75, h: 16, mass: 4 },
-  laser: { name: "LASER", dmg: 10, fireRate: 900, speed: 0, ammo: 3, type: "laser_beam", color: "#22d3ee", grav: 0, w: 50, h: 12, mass: 2.5, chargeTicks: 24, beamTicks: 60, tickEvery: 6, range: 2000, beamWidth: 42 },
+  laser: { name: "LASER", dmg: 10, fireRate: 900, speed: 0, ammo: 3, type: "laser_beam", color: "#22d3ee", grav: 0, w: 50, h: 12, mass: 2.5, chargeTicks: 24, beamTicks: 60, tickEvery: 6, range: 2000, beamWidth: 42, mapOnly: true },
   awp: { name: "AWP", dmg: 110, fireRate: 2e3, speed: 80, ammo: 4, type: "bolt", color: "#0f0", grav: 0, recoil: 9, hitKb: 14, w: 85, h: 15, mass: 5 },
   // --- YENİ ATEŞLİ SİLAHLAR ---
   revolver: { name: "REVOLVER", dmg: 34, fireRate: 480, speed: 34, ammo: 6, type: "bullet", color: "#cbd5e1", grav: 0.04, recoil: 5.5, hitKb: 6.5, w: 30, h: 16, mass: 1.8 },

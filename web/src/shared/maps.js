@@ -144,8 +144,8 @@ const STAGES = [
       { x: 1430, y: 320, w: 110, h: 18, type: "thin", dy: -1.2, minY: 180, maxY: 430 }
     ],
     boxes: [
-      { x: 620, y: 420 },
-      { x: 930, y: 420 }
+      { x: 645, y: 420 },
+      { x: 955, y: 420 }
     ],
     decors: [
       { type: "tree", x: 190, y: 470, w: 90, h: 90 },
@@ -216,9 +216,9 @@ const STAGES = [
       { x: 1280, y: 452, w: 80, h: 18, type: "bounce" }
     ],
     boxes: [
-      { x: 680, y: 420 },
-      { x: 870, y: 420 },
-      { x: 775, y: 260 }
+      { x: 705, y: 420 },
+      { x: 895, y: 420 },
+      { x: 800, y: 260 }
     ]
   },
   // 7. CLOCKWORK MILL — Twin giant rotating propellers + crates & elevated balconies
@@ -291,8 +291,8 @@ const STAGES = [
       { x: 1400, y: 450, w: 90, h: 18, type: "bounce" }
     ],
     boxes: [
-      { x: 775, y: 310 },
-      { x: 775, y: 190 }
+      { x: 800, y: 310 },
+      { x: 800, y: 190 }
     ]
   },
   // 9. SKY BOUNCE — High-flying bounce pads + disappearing clouds + floating shrine
@@ -392,17 +392,17 @@ const STAGES = [
       { x: 750, y: 460, w: 100, h: 18, type: "bounce" }
     ]
   },
-  // 12. SAW CORRIDOR — Closing saw walls pushing everyone into crates, glass & center bounce
+  // 12. SAW CORRIDOR — Multi-tier escape chimney shafts, central glass hatch & bottom bounce
   {
     id: "saw_corridor",
     name: "SAW CORRIDOR",
     theme: "dungeon",
     hazard: "saws",
     spawnPoints: [
-      { x: 380, y: 400 },
-      { x: 1220, y: 400 },
-      { x: 620, y: 250 },
-      { x: 980, y: 250 }
+      { x: 320, y: 400 },
+      { x: 1280, y: 400 },
+      { x: 450, y: 205 },
+      { x: 1150, y: 205 }
     ],
     decors: [
       { type: "broken_pillar", x: 310, y: 470, w: 36, h: 64 },
@@ -410,15 +410,24 @@ const STAGES = [
       { type: "broken_pillar", x: 1290, y: 470, w: 36, h: 64 }
     ],
     platforms: [
-      { x: 260, y: 470, w: 1080, h: 36 },
-      { x: 500, y: 320, w: 240, h: 20, type: "glass", breakable: true, hp: 50 },
-      { x: 860, y: 320, w: 240, h: 20, type: "glass", breakable: true, hp: 50 },
-      { x: 680, y: 200, w: 240, h: 18, type: "thin" },
-      { x: 750, y: 452, w: 100, h: 18, type: "bounce" }
+      { x: 240, y: 470, w: 1120, h: 36 },
+      { x: 750, y: 452, w: 100, h: 18, type: "bounce" },
+      // Tier 1: outer thin ledges + twin solid escape shelves + central glass hatch
+      { x: 245, y: 375, w: 110, h: 18, type: "thin" },
+      { x: 1245, y: 375, w: 110, h: 18, type: "thin" },
+      { x: 360, y: 345, w: 300, h: 26 },
+      { x: 940, y: 345, w: 300, h: 26 },
+      { x: 730, y: 345, w: 140, h: 20, type: "glass", breakable: true, hp: 45 },
+      // Tier 2: chimney ledges
+      { x: 430, y: 255, w: 150, h: 18, type: "thin" },
+      { x: 1020, y: 255, w: 150, h: 18, type: "thin" },
+      { x: 660, y: 255, w: 280, h: 18, type: "thin" },
+      // Tier 3: top escape perch
+      { x: 710, y: 155, w: 180, h: 18, type: "thin" }
     ],
     boxes: [
-      { x: 540, y: 420 },
-      { x: 1010, y: 420 }
+      { x: 565, y: 440 },
+      { x: 1035, y: 440 }
     ]
   },
   // 13. ZERO-G STATION — Low-gravity orbital station with moving airlocks & rotating solar wing
@@ -512,17 +521,17 @@ const STAGES = [
       { x: 1250, y: 470, w: 60, h: 22, dir: 0 }
     ]
   },
-  // 16. BLACKOUT LAB — 60 FPS flashlight stealth arena with 3 clean lanes & crate cover
+  // 16. BLACKOUT LAB — Multi-room stealth bunker with low tunnels, solid dividers & short sightlines
   {
     id: "blackout_lab",
     name: "BLACKOUT LAB",
     theme: "dark",
     hazard: "lights_out",
     spawnPoints: [
-      { x: 180, y: 400 },
-      { x: 1420, y: 400 },
-      { x: 800, y: 160 },
-      { x: 550, y: 280 }
+      { x: 140, y: 410 },
+      { x: 1460, y: 410 },
+      { x: 280, y: 170 },
+      { x: 1320, y: 170 }
     ],
     decors: [
       { type: "lantern_post", x: 140, y: 470, w: 38, h: 82 },
@@ -530,17 +539,29 @@ const STAGES = [
       { type: "lantern_post", x: 1460, y: 470, w: 38, h: 82 }
     ],
     platforms: [
-      { x: 80, y: 470, w: 1440, h: 36 },
-      { x: 420, y: 350, w: 260, h: 20, type: "thin" },
-      { x: 920, y: 350, w: 260, h: 20, type: "thin" },
-      { x: 640, y: 230, w: 320, h: 20, type: "thin" },
-      { x: 120, y: 290, w: 180, h: 18, type: "thin" },
-      { x: 1300, y: 290, w: 180, h: 18, type: "thin" }
+      // Main floor + 3 low bunker cover steps
+      { x: 100, y: 470, w: 1400, h: 36 },
+      { x: 200, y: 440, w: 180, h: 30 },
+      { x: 690, y: 440, w: 220, h: 30 },
+      { x: 1220, y: 440, w: 180, h: 30 },
+      // Mid room ceilings (solid dark tunnels)
+      { x: 170, y: 365, w: 250, h: 24 },
+      { x: 580, y: 365, w: 440, h: 24 },
+      { x: 1180, y: 365, w: 250, h: 24 },
+      // Upper stealth walkways + central solid bunker block
+      { x: 160, y: 290, w: 180, h: 18, type: "thin" },
+      { x: 430, y: 290, w: 160, h: 18, type: "thin" },
+      { x: 1010, y: 290, w: 160, h: 18, type: "thin" },
+      { x: 1260, y: 290, w: 180, h: 18, type: "thin" },
+      { x: 680, y: 280, w: 240, h: 18 },
+      { x: 730, y: 220, w: 140, h: 60 },
+      // Top catwalks
+      { x: 320, y: 210, w: 220, h: 18, type: "thin" },
+      { x: 1060, y: 210, w: 220, h: 18, type: "thin" }
     ],
     boxes: [
-      { x: 360, y: 420 },
-      { x: 775, y: 420 },
-      { x: 1190, y: 420 }
+      { x: 475, y: 440 },
+      { x: 1125, y: 440 }
     ]
   },
   // 17. DESERT CANYON — Twin mesas, breakable glass suspension bridge & canyon bounce geyser
@@ -596,7 +617,7 @@ const STAGES = [
       { x: 690, y: 200, w: 220, h: 18, type: "thin" }
     ],
     boxes: [
-      { x: 775, y: 390 }
+      { x: 800, y: 390 }
     ],
     decors: [
       { type: "bush", x: 370, y: 440, w: 65, h: 55 },
@@ -741,7 +762,7 @@ const STAGES = [
       { type: "rock", x: 1340, y: 330, w: 75, h: 65 }
     ]
   },
-  // 24. JAVELIN COLOSSEUM — Curated Javelin Arena with Tiered Steps & Center Bounce
+  // 24. JAVELIN COLOSSEUM — Stepped bowl amphitheater with high side stands & elevation throws
   {
     id: "javelin_colosseum",
     name: "JAVELIN COLOSSEUM",
@@ -749,25 +770,33 @@ const STAGES = [
     noDrops: true,
     defaultWeapon: "javelin",
     spawnPoints: [
-      { x: 200, y: 390 },
-      { x: 1400, y: 390 },
-      { x: 460, y: 270 },
-      { x: 1140, y: 270 }
+      { x: 160, y: 300 },
+      { x: 1440, y: 300 },
+      { x: 580, y: 410 },
+      { x: 1020, y: 410 }
     ],
     platforms: [
+      // Bowl floor + central cover plinth (blocks instant t=0 horizontal javelin spawn-snipes)
       { x: 100, y: 470, w: 1400, h: 38 },
-      { x: 320, y: 350, w: 280, h: 22, type: "thin" },
-      { x: 1e3, y: 350, w: 280, h: 22, type: "thin" },
-      { x: 620, y: 230, w: 360, h: 20, type: "thin" },
-      { x: 750, y: 452, w: 100, h: 18, type: "bounce" }
+      { x: 740, y: 395, w: 120, h: 75 },
+      // Stepped amphitheater stands (high outer -> mid inner)
+      { x: 100, y: 370, w: 220, h: 100 },
+      { x: 320, y: 420, w: 200, h: 50 },
+      { x: 1080, y: 420, w: 200, h: 50 },
+      { x: 1280, y: 370, w: 220, h: 100 },
+      // Elevated thin decks for long-range javelin arcs
+      { x: 340, y: 310, w: 220, h: 18, type: "thin" },
+      { x: 1040, y: 310, w: 220, h: 18, type: "thin" },
+      { x: 640, y: 335, w: 320, h: 18, type: "thin" },
+      { x: 680, y: 230, w: 240, h: 18, type: "thin" }
     ],
     boxes: [
-      { x: 540, y: 420 },
-      { x: 1060, y: 420 }
+      { x: 420, y: 390 },
+      { x: 1180, y: 390 }
     ],
     decors: [
-      { type: "rock", x: 340, y: 470, w: 70, h: 60 },
-      { type: "rock", x: 1260, y: 470, w: 70, h: 60 }
+      { type: "rock", x: 660, y: 470, w: 60, h: 48 },
+      { type: "rock", x: 940, y: 470, w: 60, h: 48 }
     ]
   },
   // 25. SHURIKEN ROOFTOPS — Curated Ninja Star Arena with Vertical Moving Lifts
@@ -833,7 +862,7 @@ const STAGES = [
       { x: 800, y: 160 }
     ]
   },
-  // 27. HIGH NOON — Curated Pistol Standoff with Saloon Balconies & Crates
+  // 27. HIGH NOON — Twin 3-story Western Saloon buildings facing an open dusty showdown street
   {
     id: "high_noon",
     name: "HIGH NOON",
@@ -841,25 +870,34 @@ const STAGES = [
     noDrops: true,
     defaultWeapon: "pistol",
     spawnPoints: [
-      { x: 200, y: 400 },
-      { x: 1400, y: 400 },
-      { x: 260, y: 250 },
-      { x: 1340, y: 250 }
+      { x: 240, y: 410 },
+      { x: 1360, y: 410 },
+      { x: 240, y: 205 },
+      { x: 1360, y: 205 }
     ],
     platforms: [
+      // Open main showdown street
       { x: 80, y: 470, w: 1440, h: 38 },
-      { x: 120, y: 320, w: 300, h: 20, type: "thin" },
-      { x: 1180, y: 320, w: 300, h: 20, type: "thin" },
-      { x: 620, y: 240, w: 360, h: 20, type: "thin" }
+      // Left 3-story Saloon (generous headroom + thin jump-through decks + street awning)
+      { x: 100, y: 365, w: 320, h: 20, type: "thin" },
+      { x: 130, y: 265, w: 230, h: 18, type: "thin" },
+      { x: 160, y: 170, w: 180, h: 18, type: "thin" },
+      { x: 450, y: 315, w: 120, h: 18, type: "thin" },
+      // Right 3-story Saloon (mirror)
+      { x: 1180, y: 365, w: 320, h: 20, type: "thin" },
+      { x: 1240, y: 265, w: 230, h: 18, type: "thin" },
+      { x: 1260, y: 170, w: 180, h: 18, type: "thin" },
+      { x: 1030, y: 315, w: 120, h: 18, type: "thin" }
     ],
     boxes: [
-      { x: 600, y: 420 },
-      { x: 1e3, y: 420 },
-      { x: 800, y: 420 }
+      { x: 360, y: 440 },
+      { x: 1240, y: 440 },
+      { x: 200, y: 335 },
+      { x: 1400, y: 335 }
     ],
     decors: [
-      { type: "rock", x: 420, y: 470, w: 70, h: 60 },
-      { type: "rock", x: 1180, y: 470, w: 70, h: 60 }
+      { type: "rock", x: 520, y: 470, w: 70, h: 60 },
+      { type: "rock", x: 1080, y: 470, w: 70, h: 60 }
     ]
   },
   // 28. FACTORY BELT — Dual Horizontal Conveyor Platforms + Upper Catwalk
@@ -906,60 +944,86 @@ const STAGES = [
       { x: 460, y: 470, w: 680, h: 26 }
     ],
     boxes: [
-      { x: 640, y: 420 },
-      { x: 700, y: 420 },
-      { x: 760, y: 420 },
-      { x: 820, y: 420 },
-      { x: 880, y: 420 },
-      { x: 940, y: 420 },
-      { x: 670, y: 365 },
-      { x: 730, y: 365 },
-      { x: 790, y: 365 },
-      { x: 850, y: 365 },
-      { x: 910, y: 365 },
-      { x: 700, y: 310 },
-      { x: 760, y: 310 },
-      { x: 820, y: 310 },
-      { x: 880, y: 310 },
-      { x: 760, y: 255 },
-      { x: 820, y: 255 }
+      { x: 650, y: 420 },
+      { x: 710, y: 420 },
+      { x: 770, y: 420 },
+      { x: 830, y: 420 },
+      { x: 890, y: 420 },
+      { x: 950, y: 420 },
+      { x: 680, y: 365 },
+      { x: 740, y: 365 },
+      { x: 800, y: 365 },
+      { x: 860, y: 365 },
+      { x: 920, y: 365 },
+      { x: 710, y: 310 },
+      { x: 770, y: 310 },
+      { x: 830, y: 310 },
+      { x: 890, y: 310 },
+      { x: 770, y: 255 },
+      { x: 830, y: 255 }
     ]
   },
-  // 30. CRATE RAIN — Crates Fall From the Sky Instead of Weapons!
+  // 30. CRATE RAIN — Tall central plateau flanked by twin conveyor pits & side platforms!
   {
     id: "crate_rain",
     name: "CRATE RAIN",
     theme: "military",
     mutator: "crate_rain",
     spawnPoints: [
-      { x: 220, y: 390 },
-      { x: 1380, y: 390 },
-      { x: 600, y: 390 },
-      { x: 1e3, y: 390 }
+      { x: 220, y: 320 },
+      { x: 1380, y: 320 },
+      { x: 640, y: 290 },
+      { x: 960, y: 290 }
     ],
     platforms: [
-      { x: 120, y: 470, w: 1360, h: 38 },
-      { x: 340, y: 310, w: 220, h: 18, type: "thin" },
-      { x: 1040, y: 310, w: 220, h: 18, type: "thin" }
+      // Outer solid ledges
+      { x: 100, y: 430, w: 320, h: 78 },
+      { x: 1180, y: 430, w: 320, h: 78 },
+      // Twin recessed conveyor belts feeding fallen crates toward center/sides
+      { x: 420, y: 478, w: 160, h: 30, type: "conveyor", beltSpeed: -2.0 },
+      { x: 1020, y: 478, w: 160, h: 30, type: "conveyor", beltSpeed: 2.0 },
+      // Tall central plateau
+      { x: 580, y: 370, w: 440, h: 138 },
+      // Thin overhangs above side ledges & central plateau
+      { x: 140, y: 345, w: 220, h: 18, type: "thin" },
+      { x: 1240, y: 345, w: 220, h: 18, type: "thin" },
+      { x: 660, y: 265, w: 280, h: 18, type: "thin" }
+    ],
+    boxes: [
+      { x: 310, y: 400 },
+      { x: 1290, y: 400 },
+      { x: 700, y: 340 },
+      { x: 900, y: 340 }
     ]
   },
-  // 31. GHOST FOREST — Everyone is Permanently Invisible Until They Attack or Dash!
+  // 31. GHOST FOREST — Giant central tree trunk, layered canopy branches & hidden floor spikes!
   {
     id: "ghost_forest",
     name: "GHOST FOREST",
     theme: "nature",
     mutator: "ghost_forest",
     spawnPoints: [
-      { x: 200, y: 400 },
-      { x: 1400, y: 400 },
-      { x: 520, y: 250 },
-      { x: 1080, y: 250 }
+      { x: 200, y: 390 },
+      { x: 1400, y: 390 },
+      { x: 220, y: 210 },
+      { x: 1380, y: 210 }
     ],
     platforms: [
+      // Forest floor + giant central tree trunk
       { x: 100, y: 470, w: 1400, h: 40 },
-      { x: 360, y: 330, w: 300, h: 20, type: "thin" },
-      { x: 940, y: 330, w: 300, h: 20, type: "thin" },
-      { x: 640, y: 200, w: 320, h: 20, type: "thin" }
+      { x: 690, y: 365, w: 220, h: 105 },
+      // Layered canopy branches (lower -> mid -> upper -> crown)
+      { x: 160, y: 365, w: 220, h: 18, type: "thin" },
+      { x: 1220, y: 365, w: 220, h: 18, type: "thin" },
+      { x: 420, y: 310, w: 230, h: 18, type: "thin" },
+      { x: 950, y: 310, w: 230, h: 18, type: "thin" },
+      { x: 140, y: 265, w: 180, h: 18, type: "thin" },
+      { x: 1280, y: 265, w: 180, h: 18, type: "thin" },
+      { x: 650, y: 210, w: 300, h: 18, type: "thin" }
+    ],
+    boxes: [
+      { x: 540, y: 280 },
+      { x: 1060, y: 280 }
     ],
     decors: [
       { type: "tree", x: 180, y: 470, w: 100, h: 100 },
@@ -967,10 +1031,7 @@ const STAGES = [
       { type: "tree", x: 1060, y: 470, w: 95, h: 95 },
       { type: "tree", x: 1420, y: 470, w: 100, h: 100 },
       { type: "bush", x: 340, y: 470, w: 80, h: 70 },
-      { type: "bush", x: 800, y: 470, w: 85, h: 70 },
-      { type: "bush", x: 1260, y: 470, w: 80, h: 70 },
-      { type: "rock", x: 680, y: 470, w: 70, h: 60 },
-      { type: "rock", x: 920, y: 470, w: 70, h: 60 }
+      { type: "bush", x: 1260, y: 470, w: 80, h: 70 }
     ],
     spikes: [
       { x: 430, y: 470, w: 80, h: 20, dir: 0 },
@@ -1070,7 +1131,7 @@ const STAGES = [
       { x: 1414, y: 180, w: 56, h: 56, r: 28, type: "bumper", power: 17, col: "#22d3ee" }
     ]
   },
-  // 35. SUDDEN DEATH: 1 HP — One Single Hit Kills! High-Tension 5-Second Duels!
+  // 35. SUDDEN DEATH: 1 HP — Peek-and-shoot low solid cover blocks & short sightlines!
   {
     id: "one_hp_duel",
     name: "1 HP SUDDEN DEATH",
@@ -1078,23 +1139,36 @@ const STAGES = [
     mutator: "one_hp",
     noDrops: true,
     spawnPoints: [
-      { x: 220, y: 390 },
-      { x: 1380, y: 390 },
-      { x: 540, y: 250 },
-      { x: 1060, y: 250 }
+      { x: 180, y: 390 },
+      { x: 1420, y: 390 },
+      { x: 380, y: 240 },
+      { x: 1220, y: 240 }
     ],
     platforms: [
-      { x: 120, y: 470, w: 1360, h: 36 },
-      { x: 400, y: 330, w: 280, h: 18, type: "thin" },
-      { x: 920, y: 330, w: 280, h: 18, type: "thin" },
-      { x: 660, y: 210, w: 280, h: 18, type: "thin" }
+      // Main floor + 4 chunky peek-and-shoot cover blocks
+      { x: 100, y: 470, w: 1400, h: 36 },
+      { x: 240, y: 410, w: 180, h: 60 },
+      { x: 540, y: 410, w: 170, h: 60 },
+      { x: 890, y: 410, w: 170, h: 60 },
+      { x: 1180, y: 410, w: 180, h: 60 },
+      // Mid solid balconies with cover blocks on top
+      { x: 150, y: 335, w: 230, h: 20 },
+      { x: 195, y: 280, w: 130, h: 55 },
+      { x: 1220, y: 335, w: 230, h: 20 },
+      { x: 1275, y: 280, w: 130, h: 55 },
+      { x: 660, y: 335, w: 280, h: 20 },
+      { x: 730, y: 280, w: 140, h: 55 },
+      // Upper thin flanks & crown
+      { x: 430, y: 245, w: 200, h: 18, type: "thin" },
+      { x: 970, y: 245, w: 200, h: 18, type: "thin" },
+      { x: 690, y: 170, w: 220, h: 18, type: "thin" }
     ],
     decors: [
       { type: "rock", x: 700, y: 470, w: 65, h: 55 },
       { type: "rock", x: 900, y: 470, w: 65, h: 55 }
     ]
   },
-  // 36. GLITCH LAB — Periodic Inverted Controls Every 7 Seconds!
+  // 36. GLITCH LAB — Conveyor belts + bounce pads + inverted controls chaos!
   {
     id: "glitch_lab",
     name: "GLITCH LAB",
@@ -1103,19 +1177,32 @@ const STAGES = [
     spawnPoints: [
       { x: 200, y: 390 },
       { x: 1400, y: 390 },
-      { x: 560, y: 230 },
-      { x: 1040, y: 230 }
+      { x: 220, y: 185 },
+      { x: 1380, y: 185 }
     ],
     decors: [
       { type: "street_lamp", x: 150, y: 470, w: 34, h: 92 },
       { type: "street_lamp", x: 1450, y: 470, w: 34, h: 92 }
     ],
     platforms: [
-      { x: 100, y: 470, w: 1400, h: 36 },
-      { x: 420, y: 310, w: 280, h: 20, type: "thin" },
-      { x: 900, y: 310, w: 280, h: 20, type: "thin" },
-      { x: 680, y: 190, w: 240, h: 18, type: "thin" },
-      { x: 750, y: 452, w: 100, h: 18, type: "bounce" }
+      // Outer floors + twin opposing floor conveyors + center bridge
+      { x: 100, y: 470, w: 260, h: 36 },
+      { x: 360, y: 470, w: 300, h: 36, type: "conveyor", beltSpeed: 2.2 },
+      { x: 660, y: 470, w: 280, h: 36 },
+      { x: 940, y: 470, w: 300, h: 36, type: "conveyor", beltSpeed: -2.2 },
+      { x: 1240, y: 470, w: 260, h: 36 },
+      // Mid conveyor shelves
+      { x: 300, y: 350, w: 280, h: 22, type: "conveyor", beltSpeed: -2.0 },
+      { x: 1020, y: 350, w: 280, h: 22, type: "conveyor", beltSpeed: 2.0 },
+      // Outer & center thin decks
+      { x: 140, y: 245, w: 180, h: 18, type: "thin" },
+      { x: 1280, y: 245, w: 180, h: 18, type: "thin" },
+      { x: 660, y: 285, w: 280, h: 18, type: "thin" },
+      // Top conveyor deck
+      { x: 630, y: 175, w: 340, h: 22, type: "conveyor", beltSpeed: 2.0 }
+    ],
+    boxes: [
+      { x: 800, y: 440 }
     ]
   },
   // 37. ZERO-G OVERDRIVE — Ultra Low Gravity + Permanent Adrenaline Speed!
@@ -1187,17 +1274,17 @@ const STAGES = [
       { x: 780, y: 342, type: "m4" }
     ]
   },
-  // 40. THUNDER DOME — Lightning Strikes Random Columns Every 4 Seconds!
+  // 40. THUNDER DOME — Breakable glass roofs shelter you from lightning until they shatter!
   {
     id: "thunder_dome",
     name: "THUNDER DOME",
     theme: "urban",
     mutator: "thunder_dome",
     spawnPoints: [
-      { x: 220, y: 390 },
-      { x: 1380, y: 390 },
-      { x: 560, y: 240 },
-      { x: 1040, y: 240 }
+      { x: 200, y: 390 },
+      { x: 1400, y: 390 },
+      { x: 300, y: 280 },
+      { x: 1300, y: 280 }
     ],
     decors: [
       { type: "antenna", x: 140, y: 470, w: 28, h: 74 },
@@ -1205,53 +1292,99 @@ const STAGES = [
     ],
     platforms: [
       { x: 100, y: 470, w: 1400, h: 38 },
-      { x: 400, y: 320, w: 300, h: 20, type: "thin" },
-      { x: 900, y: 320, w: 300, h: 20, type: "thin" },
-      { x: 660, y: 190, w: 280, h: 18, type: "thin" }
+      // Tier 1 glass shelters
+      { x: 150, y: 355, w: 320, h: 20, type: "glass", breakable: true, hp: 50 },
+      { x: 650, y: 355, w: 300, h: 20, type: "glass", breakable: true, hp: 50 },
+      { x: 1130, y: 355, w: 320, h: 20, type: "glass", breakable: true, hp: 50 },
+      // Tier 2 glass roofs
+      { x: 340, y: 260, w: 260, h: 20, type: "glass", breakable: true, hp: 45 },
+      { x: 740, y: 260, w: 120, h: 20, type: "glass", breakable: true, hp: 45 },
+      { x: 1000, y: 260, w: 260, h: 20, type: "glass", breakable: true, hp: 45 },
+      // Top glass canopy
+      { x: 610, y: 165, w: 380, h: 20, type: "glass", breakable: true, hp: 40 }
+    ],
+    boxes: [
+      { x: 520, y: 440 },
+      { x: 1080, y: 440 },
+      { x: 800, y: 325 }
     ]
   },
-  // 41. WIND CANYON — Periodic Gale-Force Winds Blow Players Toward the Cliff! Crouch to Anchor!
+  // 41. WIND CANYON — Cliff gaps + canyon rock windbreak pockets + tiered decks!
   {
     id: "wind_canyon",
     name: "WIND CANYON",
     theme: "desert",
     mutator: "wind_canyon",
     spawnPoints: [
-      { x: 420, y: 390 },
-      { x: 1180, y: 390 },
-      { x: 640, y: 240 },
-      { x: 960, y: 240 }
+      { x: 285, y: 390 },
+      { x: 1315, y: 390 },
+      { x: 480, y: 220 },
+      { x: 1120, y: 220 }
     ],
     platforms: [
-      { x: 280, y: 470, w: 1040, h: 38 },
-      { x: 500, y: 320, w: 600, h: 20, type: "thin" },
-      { x: 680, y: 190, w: 240, h: 18, type: "thin" }
+      // 3 canyon floor slabs with wind-cliff gaps between them
+      { x: 180, y: 470, w: 320, h: 38 },
+      { x: 560, y: 470, w: 480, h: 38 },
+      { x: 1100, y: 470, w: 320, h: 38 },
+      // Rock windbreak pockets on floor
+      { x: 350, y: 405, w: 140, h: 65 },
+      { x: 710, y: 405, w: 180, h: 65 },
+      { x: 1110, y: 405, w: 140, h: 65 },
+      // Mid thin ledges + central shelter block
+      { x: 210, y: 345, w: 180, h: 18, type: "thin" },
+      { x: 1210, y: 345, w: 180, h: 18, type: "thin" },
+      { x: 640, y: 310, w: 320, h: 20 },
+      { x: 730, y: 260, w: 140, h: 50 },
+      // Upper thin decks
+      { x: 420, y: 270, w: 200, h: 18, type: "thin" },
+      { x: 980, y: 270, w: 200, h: 18, type: "thin" },
+      { x: 680, y: 185, w: 240, h: 18, type: "thin" }
+    ],
+    boxes: [
+      { x: 615, y: 440 },
+      { x: 985, y: 440 }
     ],
     decors: [
-      { type: "rock", x: 560, y: 470, w: 75, h: 65 },
-      { type: "rock", x: 1040, y: 470, w: 75, h: 65 }
+      { type: "rock", x: 215, y: 470, w: 58, h: 48 },
+      { type: "rock", x: 1385, y: 470, w: 58, h: 48 }
     ]
   },
-  // 42. GRAVITY PULSE — Alternates Between Heavy Gravity (1.45x) and Low Gravity (0.24x)!
+  // 42. GRAVITY PULSE — Deep vertical well: low-G opens sky decks, heavy-G pulls you into the pit!
   {
     id: "gravity_pulse",
     name: "GRAVITY PULSE",
     theme: "space",
     mutator: "gravity_pulse",
     spawnPoints: [
-      { x: 220, y: 390 },
-      { x: 1380, y: 390 },
-      { x: 560, y: 240 },
-      { x: 1040, y: 240 }
+      { x: 195, y: 285 },
+      { x: 1405, y: 285 },
+      { x: 455, y: 240 },
+      { x: 1145, y: 240 }
     ],
     platforms: [
+      // Deep well floor + center bounce pad
       { x: 100, y: 470, w: 1400, h: 36 },
-      { x: 400, y: 320, w: 300, h: 20, type: "thin" },
-      { x: 900, y: 320, w: 300, h: 20, type: "thin" },
-      { x: 640, y: 180, w: 320, h: 18, type: "thin" }
+      { x: 740, y: 452, w: 120, h: 18, type: "bounce" },
+      // Stepped well walls (high outer -> mid inner)
+      { x: 100, y: 345, w: 190, h: 125 },
+      { x: 290, y: 405, w: 140, h: 65 },
+      { x: 1170, y: 405, w: 140, h: 65 },
+      { x: 1310, y: 345, w: 190, h: 125 },
+      // High floating decks (easily reached on Low-G pulse!)
+      { x: 110, y: 265, w: 170, h: 18, type: "thin" },
+      { x: 1320, y: 265, w: 170, h: 18, type: "thin" },
+      { x: 370, y: 300, w: 170, h: 18, type: "thin" },
+      { x: 1060, y: 300, w: 170, h: 18, type: "thin" },
+      { x: 690, y: 290, w: 220, h: 18, type: "thin" },
+      { x: 610, y: 155, w: 380, h: 18, type: "thin" }
+    ],
+    boxes: [
+      { x: 640, y: 440 },
+      { x: 960, y: 440 },
+      { x: 800, y: 125 }
     ]
   },
-  // 43. KING'S CROWN — Hold the Golden Throne Platform to Heal & Gain Speed!
+  // 43. KING'S CROWN — Stepped central pyramid leading up to the Golden Crown Throne!
   {
     id: "kings_crown",
     name: "KING'S CROWN",
@@ -1260,8 +1393,8 @@ const STAGES = [
     spawnPoints: [
       { x: 200, y: 390 },
       { x: 1400, y: 390 },
-      { x: 460, y: 280 },
-      { x: 1140, y: 280 }
+      { x: 260, y: 280 },
+      { x: 1340, y: 280 }
     ],
     decors: [
       { type: "broken_pillar", x: 150, y: 470, w: 38, h: 68 },
@@ -1270,13 +1403,26 @@ const STAGES = [
       { type: "broken_pillar", x: 1450, y: 470, w: 38, h: 68 }
     ],
     platforms: [
+      // Base floor + stepped central pyramid
       { x: 100, y: 470, w: 1400, h: 38 },
-      { x: 340, y: 360, w: 240, h: 20, type: "thin" },
-      { x: 1020, y: 360, w: 240, h: 20, type: "thin" },
+      { x: 520, y: 410, w: 560, h: 60 },
+      { x: 640, y: 350, w: 320, h: 60 },
+      // Twin side bounce pads
+      { x: 330, y: 452, w: 90, h: 18, type: "bounce" },
+      { x: 1180, y: 452, w: 90, h: 18, type: "bounce" },
+      // 4-way climbing thin decks
+      { x: 170, y: 375, w: 200, h: 18, type: "thin" },
+      { x: 1230, y: 375, w: 200, h: 18, type: "thin" },
+      { x: 380, y: 295, w: 180, h: 18, type: "thin" },
+      { x: 1040, y: 295, w: 180, h: 18, type: "thin" },
       // The Golden Crown Throne!
-      { x: 670, y: 210, w: 260, h: 22, _isCrown: true },
-      { x: 260, y: 452, w: 90, h: 18, type: "bounce" },
-      { x: 1250, y: 452, w: 90, h: 18, type: "bounce" }
+      { x: 670, y: 245, w: 260, h: 22, _isCrown: true },
+      // Top perch above the crown
+      { x: 720, y: 155, w: 160, h: 18, type: "thin" }
+    ],
+    boxes: [
+      { x: 575, y: 380 },
+      { x: 1025, y: 380 }
     ]
   },
   // 44. SPLEEF ARENA — 3 Giant Seamless Ice Layers + Shotguns! Blast Holes Under Opponents!
@@ -1384,8 +1530,8 @@ const STAGES = [
       { x: 1410, y: 462, w: 90, h: 18, type: "bounce" }
     ],
     boxes: [
-      { x: 350, y: 430 },
-      { x: 1210, y: 430 }
+      { x: 370, y: 430 },
+      { x: 1230, y: 430 }
     ]
   },
   // 48. PORTAL LAB — 2 Single-Use Blue & Orange Portal Devices! Players & Projectiles Warp!
@@ -1454,504 +1600,1936 @@ const STAGES = [
       { x: 1620, y: 236, w: 72, h: 72, r: 36, type: "bumper", power: 21, pushDir: -1, col: "#f59e0b" },
       { x: 1620, y: 156, w: 72, h: 72, r: 36, type: "bumper", power: 21, pushDir: -1, col: "#f59e0b" }
     ]
+  },
+  // 50. TNT TILT — Conveyors feed TNT crates directly into central pinball bumpers!
+  {
+    id: "tnt_tilt",
+    name: "TNT TILT",
+    theme: "industrial",
+    spawnPoints: [
+      { x: 115, y: 360 },
+      { x: 1485, y: 360 },
+      { x: 460, y: 180 },
+      { x: 1140, y: 180 }
+    ],
+    decors: [
+      { type: "street_lamp", x: 140, y: 450, w: 34, h: 92 },
+      { type: "street_lamp", x: 1460, y: 450, w: 34, h: 92 }
+    ],
+    platforms: [
+      // Outer safe ledges
+      { x: 80, y: 450, w: 230, h: 36 },
+      { x: 1290, y: 450, w: 230, h: 36 },
+      // Twin inward conveyor belts feeding TNT into the bumpers
+      { x: 310, y: 460, w: 380, h: 32, type: "conveyor", beltSpeed: 2.1 },
+      { x: 910, y: 460, w: 380, h: 32, type: "conveyor", beltSpeed: -2.1 },
+      // Central bumpers launching conveyors' TNT crates across the arena
+      { x: 704, y: 422, w: 68, h: 68, r: 34, type: "bumper", power: 19, col: "#f97316" },
+      { x: 828, y: 422, w: 68, h: 68, r: 34, type: "bumper", power: 19, col: "#f97316" },
+      // Mid and upper catwalks
+      { x: 360, y: 315, w: 280, h: 20, type: "thin" },
+      { x: 960, y: 315, w: 280, h: 20, type: "thin" },
+      { x: 640, y: 215, w: 320, h: 20, type: "thin" },
+      // Side bounce pads
+      { x: 215, y: 432, w: 80, h: 18, type: "bounce" },
+      { x: 1305, y: 432, w: 80, h: 18, type: "bounce" }
+    ],
+    boxes: [
+      { x: 380, y: 430, tnt: true },
+      { x: 540, y: 430, tnt: true },
+      { x: 1060, y: 430, tnt: true },
+      { x: 1220, y: 430, tnt: true },
+      { x: 800, y: 185, tnt: true }
+    ]
+  },
+  // 51. ENDLESS WELL — Floor-to-ceiling static portals + rotating mid platforms for momentum loops!
+  {
+    id: "endless_well",
+    name: "ENDLESS WELL",
+    theme: "space",
+    spawnPoints: [
+      { x: 180, y: 370 },
+      { x: 1420, y: 370 },
+      { x: 220, y: 180 },
+      { x: 1380, y: 180 }
+    ],
+    portals: [
+      { a: { x: 500, y: 690, dir: "up" }, b: { x: 500, y: 90, dir: "down" } },
+      { a: { x: 1100, y: 690, dir: "up" }, b: { x: 1100, y: 90, dir: "down" } }
+    ],
+    platforms: [
+      // Left and right solid balconies
+      { x: 90, y: 460, w: 280, h: 36 },
+      { x: 1230, y: 460, w: 280, h: 36 },
+      { x: 130, y: 265, w: 220, h: 20, type: "thin" },
+      { x: 1250, y: 265, w: 220, h: 20, type: "thin" },
+      // Central island + twin rotating bridges flanking the portal wells
+      { x: 680, y: 440, w: 240, h: 32 },
+      { x: 670, y: 250, w: 260, h: 20, type: "thin" },
+      { x: 400, y: 360, w: 200, h: 20, type: "rotating", rotSpeed: 0.007 },
+      { x: 1000, y: 360, w: 200, h: 20, type: "rotating", rotSpeed: -0.007 }
+    ],
+    boxes: [
+      { x: 800, y: 410, tnt: true },
+      { x: 325, y: 430 },
+      { x: 1275, y: 430 }
+    ]
+  },
+  // 52. GLASS APARTMENT — 4 breakable glass stories + TNT above slow rising lava; equal top-floor start!
+  {
+    id: "glass_apartment",
+    name: "GLASS APARTMENT",
+    theme: "volcano",
+    hazard: "lava",
+    lavaSpeed: 0.22,
+    spawnPoints: [
+      { x: 360, y: 150 },
+      { x: 620, y: 150 },
+      { x: 980, y: 150 },
+      { x: 1240, y: 150 }
+    ],
+    platforms: [
+      // Outer apartment walls (solid ledges on edges so players can clutch)
+      { x: 140, y: 220, w: 120, h: 28 },
+      { x: 1340, y: 220, w: 120, h: 28 },
+      { x: 140, y: 470, w: 120, h: 28 },
+      { x: 1340, y: 470, w: 120, h: 28 },
+      // Floor 4 (top glass)
+      { x: 290, y: 220, w: 320, h: 20, type: "glass", breakable: true, hp: 40 },
+      { x: 640, y: 220, w: 320, h: 20, type: "glass", breakable: true, hp: 40 },
+      { x: 990, y: 220, w: 320, h: 20, type: "glass", breakable: true, hp: 40 },
+      // Floor 3
+      { x: 290, y: 345, w: 320, h: 20, type: "glass", breakable: true, hp: 45 },
+      { x: 640, y: 345, w: 320, h: 20, type: "glass", breakable: true, hp: 45 },
+      { x: 990, y: 345, w: 320, h: 20, type: "glass", breakable: true, hp: 45 },
+      // Floor 2
+      { x: 290, y: 470, w: 320, h: 20, type: "glass", breakable: true, hp: 50 },
+      { x: 640, y: 470, w: 320, h: 20, type: "glass", breakable: true, hp: 50 },
+      { x: 990, y: 470, w: 320, h: 20, type: "glass", breakable: true, hp: 50 },
+      // Floor 1 (bottom glass right above lava)
+      { x: 340, y: 595, w: 280, h: 22, type: "glass", breakable: true, hp: 55 },
+      { x: 660, y: 595, w: 280, h: 22, type: "glass", breakable: true, hp: 55 },
+      { x: 980, y: 595, w: 280, h: 22, type: "glass", breakable: true, hp: 55 }
+    ],
+    fixedWeapons: [
+      { type: "rocket", x: 800, y: 545 },
+      { type: "awp", x: 480, y: 545 },
+      { type: "hammer", x: 1120, y: 545 }
+    ],
+    boxes: [
+      { x: 800, y: 190, tnt: true },
+      { x: 450, y: 315, tnt: true },
+      { x: 1150, y: 315, tnt: true },
+      { x: 800, y: 440, tnt: true }
+    ]
+  },
+  // 53. CLOCK TOWER — 3 symmetric counter-rotating clockwork gears + single central pinball bumper!
+  {
+    id: "clock_tower",
+    name: "CLOCK TOWER",
+    theme: "dungeon",
+    spawnPoints: [
+      { x: 175, y: 400 },
+      { x: 1425, y: 400 },
+      { x: 220, y: 190 },
+      { x: 1380, y: 190 }
+    ],
+    platforms: [
+      // Outer tower ledges
+      { x: 90, y: 490, w: 260, h: 36 },
+      { x: 1250, y: 490, w: 260, h: 36 },
+      { x: 120, y: 280, w: 200, h: 20, type: "thin" },
+      { x: 1280, y: 280, w: 200, h: 20, type: "thin" },
+      // 3 symmetric counter-rotating gear platforms (left/right mirrored!)
+      { x: 380, y: 390, w: 230, h: 22, type: "rotating", rotSpeed: 0.0075 },
+      { x: 685, y: 260, w: 230, h: 22, type: "rotating", rotSpeed: -0.009 },
+      { x: 990, y: 390, w: 230, h: 22, type: "rotating", rotSpeed: -0.0075 },
+      // Single central pinball bumper below the main gear
+      { x: 764, y: 470, w: 72, h: 72, r: 36, type: "bumper", power: 20, col: "#fbbf24" },
+      // High bell platform
+      { x: 690, y: 140, w: 220, h: 18, type: "thin" }
+    ],
+    boxes: [
+      { x: 300, y: 460 },
+      { x: 1300, y: 460 }
+    ]
   }
 ];
+// Dar takım haritaları: maps.js içindeki TEAM_STAGES yerine. Oyunda test edilmedi.
 const TEAM_STAGES = [
   {
-    id: "team_fortress",
-    name: "SKY FORTRESS",
-    theme: "sky",
-    width: 3800,
-    height: 1200,
-    spawnPoints: [],
-    decors: [
-      { type: "grass_tuft", x: 140, y: 820, w: 34, h: 20 },
-      { type: "grass_tuft", x: 690, y: 820, w: 32, h: 18 },
-      { type: "grass_tuft", x: 3110, y: 820, w: 32, h: 18 },
-      { type: "grass_tuft", x: 3660, y: 820, w: 34, h: 20 },
-      { type: "grass_tuft", x: 1650, y: 620, w: 30, h: 18 },
-      { type: "grass_tuft", x: 2150, y: 620, w: 30, h: 18 }
+    "id": "team_fortress",
+    "name": "SKY FORTRESS",
+    "theme": "sky",
+    "width": 3000,
+    "height": 1200,
+    "spawnPoints": [],
+    "decors": [
+      {
+        "type": "grass_tuft",
+        "x": 80,
+        "y": 900,
+        "w": 34,
+        "h": 20
+      },
+      {
+        "type": "grass_tuft",
+        "x": 2920,
+        "y": 900,
+        "w": 34,
+        "h": 20
+      }
     ],
-    redSpawns: [
-      { x: 180, y: 740 },
-      { x: 340, y: 740 },
-      { x: 500, y: 740 },
-      { x: 260, y: 580 },
-      { x: 440, y: 580 }
+    "redSpawns": [
+      {
+        "x": 90,
+        "y": 820
+      },
+      {
+        "x": 220,
+        "y": 820
+      },
+      {
+        "x": 350,
+        "y": 820
+      },
+      {
+        "x": 180,
+        "y": 680
+      },
+      {
+        "x": 380,
+        "y": 680
+      }
     ],
-    blueSpawns: [
-      { x: 3620, y: 740 },
-      { x: 3460, y: 740 },
-      { x: 3300, y: 740 },
-      { x: 3540, y: 580 },
-      { x: 3360, y: 580 }
+    "blueSpawns": [
+      {
+        "x": 2910,
+        "y": 820
+      },
+      {
+        "x": 2780,
+        "y": 820
+      },
+      {
+        "x": 2650,
+        "y": 820
+      },
+      {
+        "x": 2820,
+        "y": 680
+      },
+      {
+        "x": 2620,
+        "y": 680
+      }
     ],
-    platforms: [
-      // Bases (ground)
-      { x: 80, y: 820, w: 680, h: 42 },
-      { x: 3040, y: 820, w: 680, h: 42 },
-      // Base mid decks (step up 150px, thin for easy drop-down)
-      { x: 140, y: 670, w: 520, h: 26, type: "thin" },
-      { x: 3140, y: 670, w: 520, h: 26, type: "thin" },
-      // Connector lower lane (gap 80px, step 40px)
-      { x: 840, y: 860, w: 520, h: 34 },
-      { x: 2440, y: 860, w: 520, h: 34 },
-      // Open-sky bounce pads on connector inner sides (no solid ceiling above)
-      { x: 1240, y: 840, w: 96, h: 20, type: "bounce" },
-      { x: 2464, y: 840, w: 96, h: 20, type: "bounce" },
-      // Upper lane bridges (connected forward to mid, step <= 140px)
-      { x: 760, y: 560, w: 420, h: 24, type: "thin" },
-      { x: 2620, y: 560, w: 420, h: 24, type: "thin" },
-      { x: 1260, y: 640, w: 300, h: 24, type: "thin" },
-      { x: 2240, y: 640, w: 300, h: 24, type: "thin" },
-      // Center lower deck (gap 120px)
-      { x: 1480, y: 900, w: 840, h: 38 },
-      // Center step thin platforms (between lower & mid, open flanks)
-      { x: 1460, y: 760, w: 260, h: 22, type: "thin" },
-      { x: 2080, y: 760, w: 260, h: 22, type: "thin" },
-      // Center mid deck (step 140px up from thin)
-      { x: 1580, y: 620, w: 640, h: 30 },
-      // Center high sniper deck (step 150px up)
-      { x: 1680, y: 470, w: 440, h: 26, type: "thin" }
+    "platforms": [
+      {
+        "x": 0,
+        "y": 900,
+        "w": 540,
+        "h": 60
+      },
+      {
+        "x": 2460,
+        "y": 900,
+        "w": 540,
+        "h": 60
+      },
+      {
+        "x": 1060,
+        "y": 860,
+        "w": 200,
+        "h": 50
+      },
+      {
+        "x": 1740,
+        "y": 860,
+        "w": 200,
+        "h": 50
+      },
+      {
+        "x": 660,
+        "y": 780,
+        "w": 300,
+        "h": 50
+      },
+      {
+        "x": 1360,
+        "y": 780,
+        "w": 280,
+        "h": 100
+      },
+      {
+        "x": 2040,
+        "y": 780,
+        "w": 300,
+        "h": 50
+      },
+      {
+        "x": 100,
+        "y": 760,
+        "w": 340,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2560,
+        "y": 760,
+        "w": 340,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1280,
+        "y": 720,
+        "w": 440,
+        "h": 60
+      },
+      {
+        "x": 700,
+        "y": 690,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 2080,
+        "y": 690,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 440,
+        "y": 640,
+        "w": 200,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 900,
+        "y": 640,
+        "w": 200,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1900,
+        "y": 640,
+        "w": 200,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2360,
+        "y": 640,
+        "w": 200,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1390,
+        "y": 600,
+        "w": 220,
+        "h": 120
+      },
+      {
+        "x": 1320,
+        "y": 480,
+        "w": 360,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1080,
+        "y": 470,
+        "w": 220,
+        "h": 22,
+        "type": "rotating",
+        "rotSpeed": 0.0065
+      },
+      {
+        "x": 1700,
+        "y": 470,
+        "w": 220,
+        "h": 22,
+        "type": "rotating",
+        "rotSpeed": -0.0065
+      }
     ],
-    fixedWeapons: [
-      { x: 1900, y: 420, type: "awp" },
-      { x: 1900, y: 570, type: "laser" },
-      { x: 1900, y: 850, type: "rocket" },
-      { x: 1400, y: 590, type: "harpoon" },
-      { x: 2400, y: 590, type: "harpoon" },
-      { x: 1560, y: 710, type: "hammer" },
-      { x: 2240, y: 710, type: "hammer" },
-      { x: 260, y: 620, type: "bow" },
-      { x: 3540, y: 620, type: "bow" },
-      { x: 460, y: 620, type: "m4" },
-      { x: 3340, y: 620, type: "m4" },
-      { x: 240, y: 770, type: "ak47" },
-      { x: 3560, y: 770, type: "ak47" },
-      { x: 480, y: 770, type: "shotgun" },
-      { x: 3320, y: 770, type: "shotgun" },
-      { x: 960, y: 810, type: "grenade" },
-      { x: 2840, y: 810, type: "grenade" }
+    "fixedWeapons": [
+      {
+        "x": 180,
+        "y": 850,
+        "type": "ak47"
+      },
+      {
+        "x": 2820,
+        "y": 850,
+        "type": "ak47"
+      },
+      {
+        "x": 440,
+        "y": 850,
+        "type": "shotgun"
+      },
+      {
+        "x": 2560,
+        "y": 850,
+        "type": "shotgun"
+      },
+      {
+        "x": 260,
+        "y": 710,
+        "type": "m4"
+      },
+      {
+        "x": 2740,
+        "y": 710,
+        "type": "m4"
+      },
+      {
+        "x": 540,
+        "y": 590,
+        "type": "bow"
+      },
+      {
+        "x": 2460,
+        "y": 590,
+        "type": "bow"
+      },
+      {
+        "x": 1000,
+        "y": 590,
+        "type": "harpoon"
+      },
+      {
+        "x": 2000,
+        "y": 590,
+        "type": "harpoon"
+      },
+      {
+        "x": 1330,
+        "y": 670,
+        "type": "hammer"
+      },
+      {
+        "x": 1670,
+        "y": 670,
+        "type": "hammer"
+      },
+      {
+        "x": 1130,
+        "y": 810,
+        "type": "grenade"
+      },
+      {
+        "x": 1870,
+        "y": 810,
+        "type": "grenade"
+      },
+      {
+        "x": 1500,
+        "y": 430,
+        "type": "awp"
+      },
+      {
+        "x": 1500,
+        "y": 550,
+        "type": "rocket"
+      }
     ],
-    boxes: [
-      { x: 580, y: 770 },
-      { x: 3220, y: 770 },
-      { x: 940, y: 510 },
-      { x: 2860, y: 510 },
-      { x: 1760, y: 570 },
-      { x: 2040, y: 570 }
+    "boxes": [
+      {
+        "x": 655,
+        "y": 730
+      },
+      {
+        "x": 2345,
+        "y": 730
+      },
+      {
+        "x": 1180,
+        "y": 810
+      },
+      {
+        "x": 1820,
+        "y": 810
+      }
     ]
   },
   {
-    id: "team_citadel",
-    name: "GLACIER CITADEL",
-    theme: "ice",
-    width: 3800,
-    height: 1150,
-    spawnPoints: [],
-    decors: [
-      { type: "ice_crystal", x: 120, y: 920, w: 46, h: 60 },
-      { type: "snow_pile", x: 620, y: 920, w: 86, h: 18 },
-      { type: "snow_pile", x: 3180, y: 920, w: 86, h: 18 },
-      { type: "ice_crystal", x: 3680, y: 920, w: 46, h: 60 },
-      { type: "ice_crystal", x: 1380, y: 660, w: 38, h: 50 },
-      { type: "snow_pile", x: 1900, y: 660, w: 92, h: 18 },
-      { type: "ice_crystal", x: 2420, y: 660, w: 38, h: 50 }
+    "id": "team_citadel",
+    "name": "GLACIER CITADEL",
+    "theme": "ice",
+    "width": 2600,
+    "height": 1150,
+    "spawnPoints": [],
+    "decors": [
+      {
+        "type": "ice_crystal",
+        "x": 70,
+        "y": 900,
+        "w": 46,
+        "h": 60
+      },
+      {
+        "type": "ice_crystal",
+        "x": 2530,
+        "y": 900,
+        "w": 46,
+        "h": 60
+      }
     ],
-    redSpawns: [
-      { x: 160, y: 840 },
-      { x: 320, y: 840 },
-      { x: 480, y: 840 },
-      { x: 240, y: 680 },
-      { x: 420, y: 680 }
+    "redSpawns": [
+      {
+        "x": 150,
+        "y": 820
+      },
+      {
+        "x": 290,
+        "y": 820
+      },
+      {
+        "x": 430,
+        "y": 820
+      },
+      {
+        "x": 220,
+        "y": 690
+      },
+      {
+        "x": 420,
+        "y": 690
+      }
     ],
-    blueSpawns: [
-      { x: 3640, y: 840 },
-      { x: 3480, y: 840 },
-      { x: 3320, y: 840 },
-      { x: 3560, y: 680 },
-      { x: 3380, y: 680 }
+    "blueSpawns": [
+      {
+        "x": 2450,
+        "y": 820
+      },
+      {
+        "x": 2310,
+        "y": 820
+      },
+      {
+        "x": 2170,
+        "y": 820
+      },
+      {
+        "x": 2380,
+        "y": 690
+      },
+      {
+        "x": 2180,
+        "y": 690
+      }
     ],
-    platforms: [
-      // Bases & continuous lower floor
-      { x: 0, y: 920, w: 980, h: 52 },
-      { x: 2820, y: 920, w: 980, h: 52 },
-      { x: 980, y: 950, w: 1840, h: 40 },
-      // Base upper decks (step 150px)
-      { x: 120, y: 770, w: 540, h: 26, type: "thin" },
-      { x: 3140, y: 770, w: 540, h: 26, type: "thin" },
-      // Forward bridge step platforms (connected both ways, step <= 140px)
-      { x: 740, y: 660, w: 460, h: 26, type: "thin" },
-      { x: 2600, y: 660, w: 460, h: 26, type: "thin" },
-      // Center mid deck (step 140px via thin bridges)
-      { x: 1280, y: 660, w: 1240, h: 32 },
-      // Glass destructible walls in mid (wide enough, not narrow pillars)
-      { x: 1460, y: 460, w: 120, h: 200, type: "glass", breakable: true },
-      { x: 2220, y: 460, w: 120, h: 200, type: "glass", breakable: true },
-      // Upper wing decks (step 140px above mid)
-      { x: 1020, y: 520, w: 380, h: 24, type: "thin" },
-      { x: 2400, y: 520, w: 380, h: 24, type: "thin" },
-      // High center crown deck (step 140px above wings)
-      { x: 1620, y: 380, w: 560, h: 26, type: "thin" },
-      // Lower-to-mid step thin decks
-      { x: 1460, y: 810, w: 300, h: 22, type: "thin" },
-      { x: 2040, y: 810, w: 300, h: 22, type: "thin" }
+    "platforms": [
+      {
+        "x": 0,
+        "y": 900,
+        "w": 720,
+        "h": 50
+      },
+      {
+        "x": 840,
+        "y": 900,
+        "w": 460,
+        "h": 50,
+        "type": "glass",
+        "breakable": true,
+        "hp": 120
+      },
+      {
+        "x": 1300,
+        "y": 900,
+        "w": 460,
+        "h": 50,
+        "type": "glass",
+        "breakable": true,
+        "hp": 120
+      },
+      {
+        "x": 1880,
+        "y": 900,
+        "w": 720,
+        "h": 50
+      },
+      {
+        "x": 920,
+        "y": 800,
+        "w": 760,
+        "h": 100,
+        "type": "glass",
+        "breakable": true,
+        "hp": 90
+      },
+      {
+        "x": 120,
+        "y": 770,
+        "w": 420,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2060,
+        "y": 770,
+        "w": 420,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1060,
+        "y": 700,
+        "w": 480,
+        "h": 100,
+        "type": "glass",
+        "breakable": true,
+        "hp": 70
+      },
+      {
+        "x": 660,
+        "y": 660,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1700,
+        "y": 660,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1180,
+        "y": 600,
+        "w": 240,
+        "h": 100,
+        "type": "glass",
+        "breakable": true,
+        "hp": 50
+      },
+      {
+        "x": 320,
+        "y": 540,
+        "w": 220,
+        "h": 90,
+        "type": "glass",
+        "breakable": true,
+        "hp": 60
+      },
+      {
+        "x": 2060,
+        "y": 540,
+        "w": 220,
+        "h": 90,
+        "type": "glass",
+        "breakable": true,
+        "hp": 60
+      }
     ],
-    fixedWeapons: [
-      { x: 1900, y: 330, type: "awp" },
-      { x: 1900, y: 610, type: "ice_staff" },
-      { x: 1900, y: 900, type: "blood_staff" },
-      { x: 1680, y: 610, type: "hammer" },
-      { x: 2120, y: 610, type: "hammer" },
-      { x: 1200, y: 470, type: "harpoon" },
-      { x: 2600, y: 470, type: "harpoon" },
-      { x: 960, y: 610, type: "freeze" },
-      { x: 2840, y: 610, type: "freeze" },
-      { x: 240, y: 720, type: "ak47" },
-      { x: 3560, y: 720, type: "ak47" },
-      { x: 460, y: 720, type: "m4" },
-      { x: 3340, y: 720, type: "m4" },
-      { x: 320, y: 870, type: "shotgun" },
-      { x: 3480, y: 870, type: "shotgun" },
-      { x: 540, y: 870, type: "sword" },
-      { x: 3260, y: 870, type: "sword" }
+    "fixedWeapons": [
+      {
+        "x": 230,
+        "y": 850,
+        "type": "ak47"
+      },
+      {
+        "x": 2370,
+        "y": 850,
+        "type": "ak47"
+      },
+      {
+        "x": 520,
+        "y": 850,
+        "type": "shotgun"
+      },
+      {
+        "x": 2080,
+        "y": 850,
+        "type": "shotgun"
+      },
+      {
+        "x": 220,
+        "y": 720,
+        "type": "m4"
+      },
+      {
+        "x": 2380,
+        "y": 720,
+        "type": "m4"
+      },
+      {
+        "x": 760,
+        "y": 610,
+        "type": "harpoon"
+      },
+      {
+        "x": 1840,
+        "y": 610,
+        "type": "harpoon"
+      },
+      {
+        "x": 1000,
+        "y": 750,
+        "type": "freeze"
+      },
+      {
+        "x": 1600,
+        "y": 750,
+        "type": "freeze"
+      },
+      {
+        "x": 1300,
+        "y": 550,
+        "type": "awp"
+      }
     ],
-    boxes: [
-      { x: 700, y: 870 },
-      { x: 3100, y: 870 },
-      { x: 1380, y: 610 },
-      { x: 2420, y: 610 },
-      { x: 1800, y: 610 },
-      { x: 2000, y: 610 }
+    "boxes": [
+      {
+        "x": 620,
+        "y": 850
+      },
+      {
+        "x": 1980,
+        "y": 850
+      },
+      {
+        "x": 990,
+        "y": 750
+      },
+      {
+        "x": 1610,
+        "y": 750
+      }
     ]
   },
   {
-    id: "team_battleground",
-    name: "VOLCANO FOUNDRY",
-    theme: "volcano",
-    width: 3800,
-    height: 1200,
-    spawnPoints: [],
-    decors: [
-      { type: "charred_pillar", x: 120, y: 840, w: 34, h: 68 },
-      { type: "charred_pillar", x: 3680, y: 840, w: 34, h: 68 },
-      { type: "charred_pillar", x: 1620, y: 670, w: 30, h: 58 },
-      { type: "charred_pillar", x: 2180, y: 670, w: 30, h: 58 }
+    "id": "team_battleground",
+    "name": "VOLCANO FOUNDRY",
+    "theme": "volcano",
+    "width": 2600,
+    "height": 1150,
+    "spawnPoints": [],
+    "decors": [
+      {
+        "type": "charred_pillar",
+        "x": 60,
+        "y": 900,
+        "w": 34,
+        "h": 68
+      },
+      {
+        "type": "charred_pillar",
+        "x": 2540,
+        "y": 900,
+        "w": 34,
+        "h": 68
+      }
     ],
-    redSpawns: [
-      { x: 160, y: 600 },
-      { x: 320, y: 600 },
-      { x: 480, y: 600 },
-      { x: 260, y: 760 },
-      { x: 440, y: 760 }
+    "redSpawns": [
+      {
+        "x": 100,
+        "y": 820
+      },
+      {
+        "x": 240,
+        "y": 820
+      },
+      {
+        "x": 380,
+        "y": 820
+      },
+      {
+        "x": 260,
+        "y": 610
+      },
+      {
+        "x": 420,
+        "y": 680
+      }
     ],
-    blueSpawns: [
-      { x: 3640, y: 600 },
-      { x: 3480, y: 600 },
-      { x: 3320, y: 600 },
-      { x: 3540, y: 760 },
-      { x: 3360, y: 760 }
+    "blueSpawns": [
+      {
+        "x": 2500,
+        "y": 820
+      },
+      {
+        "x": 2360,
+        "y": 820
+      },
+      {
+        "x": 2220,
+        "y": 820
+      },
+      {
+        "x": 2310,
+        "y": 610
+      },
+      {
+        "x": 2140,
+        "y": 680
+      }
     ],
-    platforms: [
-      // Bases (ground)
-      { x: 60, y: 840, w: 680, h: 38 },
-      { x: 3060, y: 840, w: 680, h: 38 },
-      // Base upper decks (step 150px, thin for drop-through)
-      { x: 120, y: 690, w: 540, h: 26, type: "thin" },
-      { x: 3140, y: 690, w: 540, h: 26, type: "thin" },
-      // Connector decks (gap 100px, step 60px down)
-      { x: 840, y: 900, w: 520, h: 34 },
-      { x: 2440, y: 900, w: 520, h: 34 },
-      // Open-sky bounce pads on inner edge of connectors (no solid ceiling above)
-      { x: 1240, y: 880, w: 96, h: 20, type: "bounce" },
-      { x: 2464, y: 880, w: 96, h: 20, type: "bounce" },
-      // Rotating bridges (optional high lane, clear of bounce pads)
-      { x: 1020, y: 620, w: 300, h: 24, type: "rotating", rotSpeed: 0.014 },
-      { x: 2480, y: 620, w: 300, h: 24, type: "rotating", rotSpeed: -0.014 },
-      // Upper wing decks (step 150px above mid decks)
-      { x: 760, y: 540, w: 360, h: 24, type: "thin" },
-      { x: 2680, y: 540, w: 360, h: 24, type: "thin" },
-      // Center bottom floor (gap 120px, NO bounce pad under solid ceiling!)
-      { x: 1480, y: 950, w: 840, h: 38 },
-      // Center step thin platforms (easy climb from bottom to mid)
-      { x: 1420, y: 810, w: 280, h: 22, type: "thin" },
-      { x: 2100, y: 810, w: 280, h: 22, type: "thin" },
-      // Center main mid deck (step 140px above thin steps)
-      { x: 1560, y: 670, w: 680, h: 32 },
-      // Center high deck (step 150px above mid)
-      { x: 1640, y: 520, w: 520, h: 26, type: "thin" }
+    "platforms": [
+      {
+        "x": 660,
+        "y": 940,
+        "w": 360,
+        "h": 30,
+        "type": "conveyor",
+        "beltSpeed": 1.4
+      },
+      {
+        "x": 1580,
+        "y": 940,
+        "w": 360,
+        "h": 30,
+        "type": "conveyor",
+        "beltSpeed": -1.4
+      },
+      {
+        "x": 0,
+        "y": 900,
+        "w": 560,
+        "h": 250
+      },
+      {
+        "x": 2040,
+        "y": 900,
+        "w": 560,
+        "h": 250
+      },
+      {
+        "x": 1140,
+        "y": 810,
+        "w": 320,
+        "h": 160
+      },
+      {
+        "x": 600,
+        "y": 800,
+        "w": 260,
+        "h": 30
+      },
+      {
+        "x": 1740,
+        "y": 800,
+        "w": 260,
+        "h": 30
+      },
+      {
+        "x": 100,
+        "y": 760,
+        "w": 380,
+        "h": 24
+      },
+      {
+        "x": 2120,
+        "y": 760,
+        "w": 380,
+        "h": 24
+      },
+      {
+        "x": 660,
+        "y": 710,
+        "w": 200,
+        "h": 90
+      },
+      {
+        "x": 1740,
+        "y": 710,
+        "w": 200,
+        "h": 90
+      },
+      {
+        "x": 180,
+        "y": 670,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 960,
+        "y": 670,
+        "w": 220,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1420,
+        "y": 670,
+        "w": 220,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2200,
+        "y": 670,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 1180,
+        "y": 630,
+        "w": 240,
+        "h": 180
+      },
+      {
+        "x": 1090,
+        "y": 500,
+        "w": 420,
+        "h": 24,
+        "type": "thin"
+      }
     ],
-    fixedWeapons: [
-      { x: 1900, y: 470, type: "awp" },
-      { x: 1900, y: 620, type: "rocket" },
-      { x: 1900, y: 900, type: "hammer" },
-      { x: 960, y: 490, type: "harpoon" },
-      { x: 2840, y: 490, type: "harpoon" },
-      { x: 1060, y: 850, type: "grenade" },
-      { x: 2740, y: 850, type: "grenade" },
-      { x: 280, y: 640, type: "m4" },
-      { x: 3520, y: 640, type: "m4" },
-      { x: 480, y: 640, type: "bow" },
-      { x: 3320, y: 640, type: "bow" },
-      { x: 300, y: 790, type: "ak47" },
-      { x: 3500, y: 790, type: "ak47" },
-      { x: 500, y: 790, type: "shotgun" },
-      { x: 3300, y: 790, type: "shotgun" }
+    "fixedWeapons": [
+      {
+        "x": 230,
+        "y": 850,
+        "type": "ak47"
+      },
+      {
+        "x": 2370,
+        "y": 850,
+        "type": "ak47"
+      },
+      {
+        "x": 460,
+        "y": 850,
+        "type": "shotgun"
+      },
+      {
+        "x": 2140,
+        "y": 850,
+        "type": "shotgun"
+      },
+      {
+        "x": 440,
+        "y": 710,
+        "type": "m4"
+      },
+      {
+        "x": 2160,
+        "y": 710,
+        "type": "m4"
+      },
+      {
+        "x": 990,
+        "y": 620,
+        "type": "hammer"
+      },
+      {
+        "x": 1610,
+        "y": 620,
+        "type": "hammer"
+      },
+      {
+        "x": 900,
+        "y": 890,
+        "type": "grenade"
+      },
+      {
+        "x": 1700,
+        "y": 890,
+        "type": "grenade"
+      },
+      {
+        "x": 1300,
+        "y": 450,
+        "type": "awp"
+      },
+      {
+        "x": 1300,
+        "y": 580,
+        "type": "rocket"
+      }
     ],
-    boxes: [
-      { x: 960, y: 850, tnt: true },
-      { x: 2840, y: 850, tnt: true },
-      { x: 1740, y: 620, tnt: true },
-      { x: 2060, y: 620, tnt: true },
-      { x: 1760, y: 470 },
-      { x: 2040, y: 470 }
+    "boxes": [
+      {
+        "x": 760,
+        "y": 660,
+        "tnt": true
+      },
+      {
+        "x": 1840,
+        "y": 660,
+        "tnt": true
+      },
+      {
+        "x": 1085,
+        "y": 620,
+        "tnt": true
+      },
+      {
+        "x": 1515,
+        "y": 620,
+        "tnt": true
+      }
     ]
   },
   {
-    id: "team_neon",
-    name: "NEON METROPOLIS",
-    theme: "neon",
-    width: 4000,
-    height: 1150,
-    spawnPoints: [],
-    decors: [
-      { type: "antenna", x: 90, y: 920, w: 30, h: 82 },
-      { type: "street_lamp", x: 260, y: 920, w: 36, h: 100 },
-      { type: "street_lamp", x: 3740, y: 920, w: 36, h: 100 },
-      { type: "antenna", x: 3910, y: 920, w: 30, h: 82 },
-      { type: "street_lamp", x: 1600, y: 680, w: 34, h: 96 },
-      { type: "street_lamp", x: 2400, y: 680, w: 34, h: 96 }
+    "id": "team_neon",
+    "name": "NEON METROPOLIS",
+    "theme": "neon",
+    "width": 3000,
+    "height": 1150,
+    "spawnPoints": [],
+    "portals": [
+      { "a": { "x": 430, "y": 710, "dir": "right" }, "b": { "x": 1000, "y": 620, "dir": "up" } },
+      { "a": { "x": 2570, "y": 710, "dir": "left" }, "b": { "x": 2000, "y": 620, "dir": "up" } }
     ],
-    redSpawns: [
-      { x: 160, y: 840 },
-      { x: 320, y: 840 },
-      { x: 480, y: 840 },
-      { x: 240, y: 690 },
-      { x: 420, y: 690 }
+    "decors": [
+      {
+        "type": "street_lamp",
+        "x": 40,
+        "y": 760,
+        "w": 36,
+        "h": 100
+      },
+      {
+        "type": "street_lamp",
+        "x": 2960,
+        "y": 760,
+        "w": 36,
+        "h": 100
+      }
     ],
-    blueSpawns: [
-      { x: 3840, y: 840 },
-      { x: 3680, y: 840 },
-      { x: 3520, y: 840 },
-      { x: 3760, y: 690 },
-      { x: 3580, y: 690 }
+    "redSpawns": [
+      {
+        "x": 90,
+        "y": 680
+      },
+      {
+        "x": 210,
+        "y": 680
+      },
+      {
+        "x": 330,
+        "y": 680
+      },
+      {
+        "x": 240,
+        "y": 550
+      },
+      {
+        "x": 380,
+        "y": 680
+      }
     ],
-    platforms: [
-      // Continuous ground lane
-      { x: 0, y: 920, w: 1100, h: 52 },
-      { x: 2900, y: 920, w: 1100, h: 52 },
-      { x: 1100, y: 950, w: 1800, h: 42 },
-      // Base upper decks (step 150px)
-      { x: 100, y: 770, w: 580, h: 26, type: "thin" },
-      { x: 3320, y: 770, w: 580, h: 26, type: "thin" },
-      // Mid-lane connectors (connected left-to-right, step <= 140px)
-      { x: 780, y: 680, w: 520, h: 26, type: "thin" },
-      { x: 2700, y: 680, w: 520, h: 26, type: "thin" },
-      // Upper wing decks (step 140px above connectors)
-      { x: 1080, y: 540, w: 520, h: 26, type: "thin" },
-      { x: 2400, y: 540, w: 520, h: 26, type: "thin" },
-      // Center lower step decks (step 140px up from ground)
-      { x: 1440, y: 810, w: 340, h: 22, type: "thin" },
-      { x: 2220, y: 810, w: 340, h: 22, type: "thin" },
-      // Center main deck (step 130px above lower step decks)
-      { x: 1480, y: 680, w: 1040, h: 28 },
-      // Center upper deck (step 140px above main deck)
-      { x: 1740, y: 540, w: 520, h: 26, type: "thin" },
-      // Center crown deck (step 140px above upper deck)
-      { x: 1760, y: 400, w: 480, h: 26, type: "thin" }
+    "blueSpawns": [
+      {
+        "x": 2910,
+        "y": 680
+      },
+      {
+        "x": 2790,
+        "y": 680
+      },
+      {
+        "x": 2670,
+        "y": 680
+      },
+      {
+        "x": 2760,
+        "y": 550
+      },
+      {
+        "x": 2620,
+        "y": 680
+      }
     ],
-    fixedWeapons: [
-      { x: 2000, y: 350, type: "awp" },
-      { x: 2000, y: 490, type: "lightning_staff" },
-      { x: 2000, y: 630, type: "laser" },
-      { x: 1320, y: 490, type: "harpoon" },
-      { x: 2680, y: 490, type: "harpoon" },
-      { x: 1720, y: 900, type: "blood_staff" },
-      { x: 2280, y: 900, type: "blood_staff" },
-      { x: 300, y: 720, type: "m4" },
-      { x: 3700, y: 720, type: "m4" },
-      { x: 520, y: 720, type: "shotgun" },
-      { x: 3480, y: 720, type: "shotgun" },
-      { x: 260, y: 870, type: "ak47" },
-      { x: 3740, y: 870, type: "ak47" },
-      { x: 540, y: 870, type: "sword" },
-      { x: 3460, y: 870, type: "sword" },
-      { x: 1040, y: 630, type: "grenade" },
-      { x: 2960, y: 630, type: "grenade" }
+    "platforms": [
+      {
+        "x": 1200,
+        "y": 980,
+        "w": 600,
+        "h": 170
+      },
+      {
+        "x": 480,
+        "y": 890,
+        "w": 360,
+        "h": 260
+      },
+      {
+        "x": 1160,
+        "y": 890,
+        "w": 140,
+        "h": 260
+      },
+      {
+        "x": 1700,
+        "y": 890,
+        "w": 140,
+        "h": 260
+      },
+      {
+        "x": 2160,
+        "y": 890,
+        "w": 360,
+        "h": 260
+      },
+      {
+        "x": 1360,
+        "y": 880,
+        "w": 280,
+        "h": 100
+      },
+      {
+        "x": 0,
+        "y": 760,
+        "w": 480,
+        "h": 390
+      },
+      {
+        "x": 840,
+        "y": 760,
+        "w": 320,
+        "h": 390
+      },
+      {
+        "x": 1840,
+        "y": 760,
+        "w": 320,
+        "h": 390
+      },
+      {
+        "x": 2520,
+        "y": 760,
+        "w": 480,
+        "h": 390
+      },
+      {
+        "x": 1240,
+        "y": 730,
+        "w": 520,
+        "h": 60
+      },
+      {
+        "x": 880,
+        "y": 670,
+        "w": 240,
+        "h": 90
+      },
+      {
+        "x": 1880,
+        "y": 670,
+        "w": 240,
+        "h": 90
+      },
+      {
+        "x": 610,
+        "y": 555,
+        "w": 72,
+        "h": 72,
+        "type": "bumper",
+        "r": 36,
+        "power": 17
+      },
+      {
+        "x": 2318,
+        "y": 555,
+        "w": 72,
+        "h": 72,
+        "type": "bumper",
+        "r": 36,
+        "power": 17
+      },
+      {
+        "x": 180,
+        "y": 630,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2580,
+        "y": 630,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1380,
+        "y": 590,
+        "w": 240,
+        "h": 140
+      },
+      {
+        "x": 1000,
+        "y": 540,
+        "w": 260,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1740,
+        "y": 540,
+        "w": 260,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1320,
+        "y": 500,
+        "w": 360,
+        "h": 24,
+        "type": "thin"
+      }
     ],
-    boxes: [
-      { x: 760, y: 870 },
-      { x: 3240, y: 870 },
-      { x: 1220, y: 490 },
-      { x: 2780, y: 490 },
-      { x: 1840, y: 490 },
-      { x: 2160, y: 490 }
+    "fixedWeapons": [
+      {
+        "x": 160,
+        "y": 710,
+        "type": "ak47"
+      },
+      {
+        "x": 2840,
+        "y": 710,
+        "type": "ak47"
+      },
+      {
+        "x": 440,
+        "y": 710,
+        "type": "shotgun"
+      },
+      {
+        "x": 2560,
+        "y": 710,
+        "type": "shotgun"
+      },
+      {
+        "x": 280,
+        "y": 580,
+        "type": "m4"
+      },
+      {
+        "x": 2720,
+        "y": 580,
+        "type": "m4"
+      },
+      {
+        "x": 600,
+        "y": 840,
+        "type": "sword"
+      },
+      {
+        "x": 2400,
+        "y": 840,
+        "type": "sword"
+      },
+      {
+        "x": 1230,
+        "y": 840,
+        "type": "grenade"
+      },
+      {
+        "x": 1770,
+        "y": 840,
+        "type": "grenade"
+      },
+      {
+        "x": 1040,
+        "y": 490,
+        "type": "harpoon"
+      },
+      {
+        "x": 1960,
+        "y": 490,
+        "type": "harpoon"
+      },
+      {
+        "x": 1500,
+        "y": 450,
+        "type": "awp"
+      },
+      {
+        "x": 1500,
+        "y": 540,
+        "type": "lightning_staff"
+      }
+    ],
+    "boxes": [
+      {
+        "x": 620,
+        "y": 840
+      },
+      {
+        "x": 2380,
+        "y": 840
+      },
+      {
+        "x": 1000,
+        "y": 620
+      },
+      {
+        "x": 2000,
+        "y": 620
+      },
+      {
+        "x": 1330,
+        "y": 930,
+        "tnt": true
+      },
+      {
+        "x": 1670,
+        "y": 930,
+        "tnt": true
+      },
+      {
+        "x": 1500,
+        "y": 830,
+        "tnt": true,
+        "drop": "rocket"
+      }
     ]
   },
   {
-    id: "team_bastion",
-    name: "IRON BASTION",
-    theme: "dungeon",
-    width: 4200,
-    height: 1200,
-    spawnPoints: [],
-    decors: [
-      { type: "broken_pillar", x: 130, y: 960, w: 40, h: 72 },
-      { type: "lantern_post", x: 540, y: 960, w: 40, h: 88 },
-      { type: "lantern_post", x: 3660, y: 960, w: 40, h: 88 },
-      { type: "broken_pillar", x: 4070, y: 960, w: 40, h: 72 },
-      { type: "broken_pillar", x: 1560, y: 720, w: 36, h: 64 },
-      { type: "lantern_post", x: 2100, y: 720, w: 38, h: 84 },
-      { type: "broken_pillar", x: 2640, y: 720, w: 36, h: 64 }
+    "id": "team_bastion",
+    "name": "IRON BASTION",
+    "theme": "dungeon",
+    "width": 3400,
+    "height": 1200,
+    "spawnPoints": [],
+    "decors": [
+      {
+        "type": "broken_pillar",
+        "x": 60,
+        "y": 960,
+        "w": 40,
+        "h": 72
+      },
+      {
+        "type": "broken_pillar",
+        "x": 3340,
+        "y": 960,
+        "w": 40,
+        "h": 72
+      }
     ],
-    redSpawns: [
-      { x: 180, y: 880 },
-      { x: 360, y: 880 },
-      { x: 540, y: 880 },
-      { x: 280, y: 730 },
-      { x: 460, y: 730 }
+    "redSpawns": [
+      {
+        "x": 100,
+        "y": 880
+      },
+      {
+        "x": 220,
+        "y": 880
+      },
+      {
+        "x": 320,
+        "y": 880
+      },
+      {
+        "x": 240,
+        "y": 640
+      },
+      {
+        "x": 420,
+        "y": 640
+      }
     ],
-    blueSpawns: [
-      { x: 4020, y: 880 },
-      { x: 3840, y: 880 },
-      { x: 3660, y: 880 },
-      { x: 3920, y: 730 },
-      { x: 3740, y: 730 }
+    "blueSpawns": [
+      {
+        "x": 3300,
+        "y": 880
+      },
+      {
+        "x": 3180,
+        "y": 880
+      },
+      {
+        "x": 3080,
+        "y": 880
+      },
+      {
+        "x": 3160,
+        "y": 640
+      },
+      {
+        "x": 2980,
+        "y": 640
+      }
     ],
-    platforms: [
-      // Bases (ground)
-      { x: 0, y: 960, w: 1160, h: 56 },
-      { x: 3040, y: 960, w: 1160, h: 56 },
-      // Continuous center ground (gap 120px)
-      { x: 1280, y: 1000, w: 1640, h: 42 },
-      // Base upper decks (step 140px, thin for drop-down, clear of back wall)
-      { x: 260, y: 820, w: 500, h: 26, type: "thin" },
-      { x: 3440, y: 820, w: 500, h: 26, type: "thin" },
-      // Connector bridges (step 150px, connected forward)
-      { x: 860, y: 740, w: 480, h: 24, type: "thin" },
-      { x: 2860, y: 740, w: 480, h: 24, type: "thin" },
-      // Open-sky bounce pads on base outer edges (no solid ceiling above)
-      { x: 960, y: 940, w: 96, h: 20, type: "bounce" },
-      { x: 3144, y: 940, w: 96, h: 20, type: "bounce" },
-      // Upper connector wing decks (step 150px above bridges)
-      { x: 1080, y: 590, w: 380, h: 24, type: "thin" },
-      { x: 2740, y: 590, w: 380, h: 24, type: "thin" },
-      // Center lower step decks (step 140px above center ground)
-      { x: 1520, y: 860, w: 320, h: 22, type: "thin" },
-      { x: 2360, y: 860, w: 320, h: 22, type: "thin" },
-      // Center main deck (step 140px above thin steps, NO narrow pillars!)
-      { x: 1460, y: 720, w: 1280, h: 34 },
-      // Center mid-high sniper deck (step 150px above main deck)
-      { x: 1840, y: 570, w: 520, h: 26, type: "thin" }
+    "platforms": [
+      {
+        "x": 0,
+        "y": 960,
+        "w": 1080,
+        "h": 240
+      },
+      {
+        "x": 1080,
+        "y": 960,
+        "w": 620,
+        "h": 60
+      },
+      {
+        "x": 1700,
+        "y": 960,
+        "w": 620,
+        "h": 60
+      },
+      {
+        "x": 2320,
+        "y": 960,
+        "w": 1080,
+        "h": 240
+      },
+      {
+        "x": 380,
+        "y": 860,
+        "w": 240,
+        "h": 100
+      },
+      {
+        "x": 1300,
+        "y": 860,
+        "w": 220,
+        "h": 100
+      },
+      {
+        "x": 1580,
+        "y": 860,
+        "w": 240,
+        "h": 100
+      },
+      {
+        "x": 1880,
+        "y": 860,
+        "w": 220,
+        "h": 100
+      },
+      {
+        "x": 2780,
+        "y": 860,
+        "w": 240,
+        "h": 100
+      },
+      {
+        "x": 660,
+        "y": 830,
+        "w": 260,
+        "h": 24
+      },
+      {
+        "x": 2480,
+        "y": 830,
+        "w": 260,
+        "h": 24
+      },
+      {
+        "x": 700,
+        "y": 740,
+        "w": 200,
+        "h": 90
+      },
+      {
+        "x": 2500,
+        "y": 740,
+        "w": 200,
+        "h": 90
+      },
+      {
+        "x": 180,
+        "y": 720,
+        "w": 300,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2920,
+        "y": 720,
+        "w": 300,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 905,
+        "y": 720,
+        "w": 150,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2345,
+        "y": 720,
+        "w": 150,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1060,
+        "y": 660,
+        "w": 640,
+        "h": 40
+      },
+      {
+        "x": 1700,
+        "y": 660,
+        "w": 640,
+        "h": 40
+      },
+      {
+        "x": 620,
+        "y": 590,
+        "w": 300,
+        "h": 24
+      },
+      {
+        "x": 2480,
+        "y": 590,
+        "w": 300,
+        "h": 24
+      },
+      {
+        "x": 1200,
+        "y": 570,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 1980,
+        "y": 570,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 1480,
+        "y": 520,
+        "w": 440,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 660,
+        "y": 500,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 2520,
+        "y": 500,
+        "w": 220,
+        "h": 90
+      }
     ],
-    fixedWeapons: [
-      { x: 2100, y: 520, type: "awp" },
-      { x: 2100, y: 670, type: "hammer" },
-      { x: 2100, y: 950, type: "rocket" },
-      { x: 1820, y: 670, type: "laser" },
-      { x: 2380, y: 670, type: "laser" },
-      { x: 1240, y: 540, type: "harpoon" },
-      { x: 2960, y: 540, type: "harpoon" },
-      { x: 280, y: 760, type: "m4" },
-      { x: 3920, y: 760, type: "m4" },
-      { x: 500, y: 760, type: "shotgun" },
-      { x: 3700, y: 760, type: "shotgun" },
-      { x: 260, y: 910, type: "ak47" },
-      { x: 3940, y: 910, type: "ak47" },
-      { x: 520, y: 910, type: "sword" },
-      { x: 3680, y: 910, type: "sword" },
-      { x: 960, y: 690, type: "bow" },
-      { x: 3240, y: 690, type: "bow" }
+    "fixedWeapons": [
+      {
+        "x": 220,
+        "y": 910,
+        "type": "ak47"
+      },
+      {
+        "x": 3180,
+        "y": 910,
+        "type": "ak47"
+      },
+      {
+        "x": 700,
+        "y": 910,
+        "type": "shotgun"
+      },
+      {
+        "x": 2700,
+        "y": 910,
+        "type": "shotgun"
+      },
+      {
+        "x": 300,
+        "y": 670,
+        "type": "m4"
+      },
+      {
+        "x": 3100,
+        "y": 670,
+        "type": "m4"
+      },
+      {
+        "x": 780,
+        "y": 450,
+        "type": "bow"
+      },
+      {
+        "x": 2620,
+        "y": 450,
+        "type": "bow"
+      },
+      {
+        "x": 1120,
+        "y": 610,
+        "type": "harpoon"
+      },
+      {
+        "x": 2280,
+        "y": 610,
+        "type": "harpoon"
+      },
+      {
+        "x": 1220,
+        "y": 910,
+        "type": "sword"
+      },
+      {
+        "x": 2180,
+        "y": 910,
+        "type": "sword"
+      },
+      {
+        "x": 1700,
+        "y": 470,
+        "type": "awp"
+      },
+      {
+        "x": 1700,
+        "y": 610,
+        "type": "hammer"
+      },
+      {
+        "x": 1700,
+        "y": 810,
+        "type": "rocket"
+      }
     ],
-    boxes: [
-      { x: 700, y: 910 },
-      { x: 3500, y: 910 },
-      { x: 1720, y: 670 },
-      { x: 2480, y: 670 },
-      { x: 1960, y: 950, tnt: true },
-      { x: 2240, y: 950, tnt: true }
+    "boxes": [
+      {
+        "x": 900,
+        "y": 910
+      },
+      {
+        "x": 2500,
+        "y": 910
+      },
+      {
+        "x": 1160,
+        "y": 910
+      },
+      {
+        "x": 2240,
+        "y": 910
+      },
+      {
+        "x": 1610,
+        "y": 810,
+        "tnt": true
+      },
+      {
+        "x": 1790,
+        "y": 810,
+        "tnt": true
+      }
     ]
   },
   {
-    id: "team_colossus",
-    name: "COLOSSUS ARENA",
-    theme: "military",
-    width: 5e3,
-    height: 1200,
-    spawnPoints: [],
-    decors: [
-      { type: "antenna", x: 130, y: 1000, w: 30, h: 84 },
-      { type: "antenna", x: 4870, y: 1000, w: 30, h: 84 },
-      { type: "antenna", x: 1580, y: 660, w: 28, h: 74 },
-      { type: "antenna", x: 3420, y: 660, w: 28, h: 74 }
+    "id": "team_colossus",
+    "name": "COLOSSUS ARENA",
+    "theme": "military",
+    "width": 3400,
+    "height": 1200,
+    "spawnPoints": [],
+    "decors": [
+      {
+        "type": "antenna",
+        "x": 50,
+        "y": 700,
+        "w": 30,
+        "h": 84
+      },
+      {
+        "type": "antenna",
+        "x": 3350,
+        "y": 700,
+        "w": 30,
+        "h": 84
+      }
     ],
-    redSpawns: [
-      { x: 200, y: 920 },
-      { x: 400, y: 920 },
-      { x: 600, y: 920 },
-      { x: 300, y: 770 },
-      { x: 500, y: 770 }
+    "redSpawns": [
+      {
+        "x": 90,
+        "y": 620
+      },
+      {
+        "x": 210,
+        "y": 620
+      },
+      {
+        "x": 330,
+        "y": 620
+      },
+      {
+        "x": 220,
+        "y": 490
+      },
+      {
+        "x": 400,
+        "y": 620
+      }
     ],
-    blueSpawns: [
-      { x: 4800, y: 920 },
-      { x: 4600, y: 920 },
-      { x: 4400, y: 920 },
-      { x: 4700, y: 770 },
-      { x: 4500, y: 770 }
+    "blueSpawns": [
+      {
+        "x": 3310,
+        "y": 620
+      },
+      {
+        "x": 3190,
+        "y": 620
+      },
+      {
+        "x": 3070,
+        "y": 620
+      },
+      {
+        "x": 3180,
+        "y": 490
+      },
+      {
+        "x": 3000,
+        "y": 620
+      }
     ],
-    platforms: [
-      // Continuous ground lane (bases + center floor)
-      { x: 0, y: 1e3, w: 1200, h: 60 },
-      { x: 3800, y: 1e3, w: 1200, h: 60 },
-      { x: 1200, y: 1040, w: 2600, h: 36 },
-      // Base upper decks (step 150px, thin so bots drop cleanly, NO dead-end ledges!)
-      { x: 180, y: 850, w: 560, h: 26, type: "thin" },
-      { x: 4260, y: 850, w: 560, h: 26, type: "thin" },
-      // Forward bridge decks from base straight toward mid (NO dead-end plat[1]!)
-      { x: 860, y: 760, w: 540, h: 24, type: "thin" },
-      { x: 3600, y: 760, w: 540, h: 24, type: "thin" },
-      // Center lower deck (step 140px above ground floor)
-      { x: 2e3, y: 900, w: 1e3, h: 42 },
-      // Open-sky bounce pads on outer sides of base (clean boost toward forward bridges)
-      { x: 1080, y: 980, w: 96, h: 20, type: "bounce" },
-      { x: 3824, y: 980, w: 96, h: 20, type: "bounce" },
-      // Mid-outer main decks (step 140px above bridge decks)
-      { x: 1500, y: 660, w: 800, h: 40 },
-      { x: 2700, y: 660, w: 800, h: 40 },
-      // Center connecting bridge between left/right mid decks (wide, no narrow pillars!)
-      { x: 2300, y: 660, w: 400, h: 26, type: "thin" },
-      // High center crown deck (step 150px above center bridge)
-      { x: 2260, y: 510, w: 480, h: 28, type: "thin" }
+    "platforms": [
+      {
+        "x": 1160,
+        "y": 1000,
+        "w": 540,
+        "h": 200
+      },
+      {
+        "x": 1700,
+        "y": 1000,
+        "w": 540,
+        "h": 200
+      },
+      {
+        "x": 1300,
+        "y": 980,
+        "w": 96,
+        "h": 20,
+        "type": "bounce"
+      },
+      {
+        "x": 2004,
+        "y": 980,
+        "w": 96,
+        "h": 20,
+        "type": "bounce"
+      },
+      {
+        "x": 820,
+        "y": 900,
+        "w": 340,
+        "h": 300
+      },
+      {
+        "x": 1550,
+        "y": 900,
+        "w": 300,
+        "h": 100
+      },
+      {
+        "x": 2240,
+        "y": 900,
+        "w": 340,
+        "h": 300
+      },
+      {
+        "x": 520,
+        "y": 800,
+        "w": 300,
+        "h": 400
+      },
+      {
+        "x": 880,
+        "y": 800,
+        "w": 200,
+        "h": 100
+      },
+      {
+        "x": 2320,
+        "y": 800,
+        "w": 200,
+        "h": 100
+      },
+      {
+        "x": 2580,
+        "y": 800,
+        "w": 300,
+        "h": 400
+      },
+      {
+        "x": 1060,
+        "y": 760,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2100,
+        "y": 760,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 0,
+        "y": 700,
+        "w": 520,
+        "h": 500
+      },
+      {
+        "x": 2880,
+        "y": 700,
+        "w": 520,
+        "h": 500
+      },
+      {
+        "x": 1440,
+        "y": 640,
+        "w": 520,
+        "h": 140
+      },
+      {
+        "x": 640,
+        "y": 600,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2520,
+        "y": 600,
+        "w": 240,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 180,
+        "y": 570,
+        "w": 260,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 2960,
+        "y": 570,
+        "w": 260,
+        "h": 24,
+        "type": "thin"
+      },
+      {
+        "x": 1590,
+        "y": 550,
+        "w": 220,
+        "h": 90
+      },
+      {
+        "x": 1490,
+        "y": 420,
+        "w": 420,
+        "h": 24,
+        "type": "thin"
+      }
     ],
-    fixedWeapons: [
-      { x: 2500, y: 460, type: "awp" },
-      { x: 2500, y: 610, type: "laser" },
-      { x: 4500, y: 800, type: "rocket" },
-      { x: 500, y: 800, type: "rocket" },
-      { x: 300, y: 800, type: "sword" },
-      { x: 4700, y: 800, type: "sword" },
-      { x: 4400, y: 950, type: "bow" },
-      { x: 600, y: 950, type: "bow" },
-      { x: 4600, y: 950, type: "m4" },
-      { x: 400, y: 950, type: "m4" },
-      { x: 4800, y: 950, type: "ak47" },
-      { x: 200, y: 950, type: "ak47" },
-      { x: 4700, y: 800, type: "shotgun" },
-      { x: 300, y: 800, type: "shotgun" }
+    "fixedWeapons": [
+      {
+        "x": 150,
+        "y": 650,
+        "type": "ak47"
+      },
+      {
+        "x": 3250,
+        "y": 650,
+        "type": "ak47"
+      },
+      {
+        "x": 460,
+        "y": 650,
+        "type": "shotgun"
+      },
+      {
+        "x": 2940,
+        "y": 650,
+        "type": "shotgun"
+      },
+      {
+        "x": 280,
+        "y": 520,
+        "type": "m4"
+      },
+      {
+        "x": 3120,
+        "y": 520,
+        "type": "m4"
+      },
+      {
+        "x": 660,
+        "y": 750,
+        "type": "bow"
+      },
+      {
+        "x": 2740,
+        "y": 750,
+        "type": "bow"
+      },
+      {
+        "x": 780,
+        "y": 550,
+        "type": "harpoon"
+      },
+      {
+        "x": 2620,
+        "y": 550,
+        "type": "harpoon"
+      },
+      {
+        "x": 1300,
+        "y": 950,
+        "type": "sword"
+      },
+      {
+        "x": 2100,
+        "y": 950,
+        "type": "sword"
+      },
+      {
+        "x": 1700,
+        "y": 370,
+        "type": "awp"
+      },
+      {
+        "x": 1700,
+        "y": 850,
+        "type": "rocket"
+      }
     ],
-    boxes: [
-      { x: 1e3, y: 950 },
-      { x: 4e3, y: 950 },
-      { x: 2e3, y: 610 },
-      { x: 3e3, y: 610 },
-      { x: 1700, y: 610 },
-      { x: 1750, y: 610 },
-      { x: 3200, y: 610 },
-      { x: 3250, y: 610 },
-      { x: 2380, y: 460 },
-      { x: 2620, y: 460 }
-    ],
-    capsules: []
+    "boxes": [
+      {
+        "x": 600,
+        "y": 750
+      },
+      {
+        "x": 2800,
+        "y": 750
+      },
+      {
+        "x": 1260,
+        "y": 950
+      },
+      {
+        "x": 2140,
+        "y": 950
+      },
+      {
+        "x": 1470,
+        "y": 590
+      },
+      {
+        "x": 1930,
+        "y": 590
+      }
+    ]
   }
 ];
 const WARMUP_STAGE = {

@@ -1180,6 +1180,7 @@ function drawPreview() {
     dy: 0,
     _hideWeapon: true,
     _allowHeadTrack: true,
+    _lobbyPreview: true,
     _faceShift: -(1 - absFace) * 4.2,
     emote: null,
     angle: previewAngle,
@@ -5877,7 +5878,7 @@ function draw() {
         ctx.clip();
         const spd = p.beltSpeed > 0 ? 1 : -1;
         const activeBelt = !gameState.countdown || gameState.countdown <= 0;
-        const flow = activeBelt ? Date.now() * 0.09 * Math.abs(p.beltSpeed) % 28 * spd : 0;
+        const flow = activeBelt ? Date.now() * 0.06 * Math.abs(p.beltSpeed) % 28 * spd : 0;
         ctx.strokeStyle = activeBelt ? "#f59e0b" : "rgba(148, 163, 184, 0.45)";
         ctx.lineWidth = 2.4;
         ctx.beginPath();
@@ -6062,14 +6063,11 @@ function draw() {
     ctx.restore();
   }
   if (gameState.portals) {
-    for (const [key, col, glow, bright] of [
-      ["blue", "#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe"],
-      ["orange", "#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5"]
-    ]) {
-      const pt = gameState.portals[key];
-      if (!pt) continue;
+    const _drawPortalOval = (pt, col, glow, bright, darkFill) => {
+      if (!pt) return;
       ctx.save();
       ctx.translate(pt.x, pt.y);
+      if (pt.dir === "up" || pt.dir === "down") ctx.rotate(Math.PI * 0.5);
       const t = now * 4e-3;
       const pulse = 1 + Math.sin(t * 2.2) * 0.05;
       const rx = 20 * pulse, ry = 34 * pulse;
@@ -6077,7 +6075,7 @@ function draw() {
       ctx.beginPath();
       ctx.ellipse(0, 0, rx + 8, ry + 8, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = key === "blue" ? "rgba(7, 25, 48, 0.90)" : "rgba(48, 18, 6, 0.90)";
+      ctx.fillStyle = darkFill;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -6108,6 +6106,21 @@ function draw() {
         ctx.fill();
       }
       ctx.restore();
+    };
+    _drawPortalOval(gameState.portals.blue, "#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe", "rgba(7, 25, 48, 0.90)");
+    _drawPortalOval(gameState.portals.orange, "#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5", "rgba(48, 18, 6, 0.90)");
+    if (Array.isArray(gameState.portals.pairs)) {
+      const pairPalettes = [
+        [["#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe", "rgba(7, 25, 48, 0.90)"], ["#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5", "rgba(48, 18, 6, 0.90)"]],
+        [["#a855f7", "rgba(168, 85, 247, 0.28)", "#f3e8ff", "rgba(38, 10, 56, 0.90)"], ["#10b981", "rgba(16, 185, 129, 0.28)", "#d1fae5", "rgba(6, 42, 30, 0.90)"]]
+      ];
+      for (let pi = 0; pi < gameState.portals.pairs.length; pi++) {
+        const pr = gameState.portals.pairs[pi];
+        if (!pr) continue;
+        const pal = pairPalettes[pi % pairPalettes.length];
+        _drawPortalOval(pr.a, pal[0][0], pal[0][1], pal[0][2], pal[0][3]);
+        _drawPortalOval(pr.b, pal[1][0], pal[1][1], pal[1][2], pal[1][3]);
+      }
     }
   }
   if (window._portalShots && window._portalShots.length > 0) {
@@ -9190,11 +9203,13 @@ socket.on("gameOver", (data) => {
           scoreContainer.style.display = "none";
         }
       }
+      window._lastMatchOverData = data;
       modal.classList.remove("hidden");
     }
   }
 });
 document.getElementById("matchContinueBtn")?.addEventListener("click", () => {
+  const data = window._lastMatchOverData || null;
   if (data && data.mode === "deathmatch") {
     ["dm-respawn-center", "dm-action-bar", "dm-weapon-modal"].forEach((id) => {
       const el = document.getElementById(id);
