@@ -2438,7 +2438,8 @@ function drawCharacter(x, y, f, now) {
     pState.swordSmoothP = 0;
     pState.swordActive = true;
     pState.swordTrail = [];
-    advanceCombo();
+    if (f._swordCombo !== void 0) pState.comboStep = f._swordCombo ? 1 : 0;
+    else advanceCombo();
   }
   const hasSwordWep = !!(f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword"));
   if (!hasSwordWep || (f.anim && f.anim !== "sword_swing" && f.anim !== "idle" && f.anim !== "walk" && f.anim !== "jump" && f.anim !== "fall" && f.anim !== "crouch")) {

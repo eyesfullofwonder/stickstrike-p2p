@@ -2606,6 +2606,7 @@ class GameRoom {
       if (f.dashTimer > 0 || f.isDashing) o.dash = 1;
       if (f.anim) o.an = f.anim;
       if (f.animT) o.at = f.animT | 0;
+      if (f._swordCombo) o.sc = 1;
       if (f.weapon) o.w = { t: f.weapon.type, a: f.weapon.ammo };
       if (f.weapon && f.weapon.type === "bow" && f._bowCharge) o.bc = +Math.min(1, f._bowCharge / 45).toFixed(2);
       if (f.weapon && f.weapon.type === "hammer" && f._hammerCharge) o.hc = +Math.min(1, f._hammerCharge / 90).toFixed(2);

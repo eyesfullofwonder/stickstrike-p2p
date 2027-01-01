@@ -1397,7 +1397,7 @@ function getWeaponPickupDelayMs(wType) {
     const canThrowNow = this.input.throw && this._throwReleased !== false && now >= (this.pickupDelay || 0);
     const isThrownConsumable = !!(this.weapon && this.weapon.type === "javelin");
     if (canThrowNow && this.weapon && !isThrownConsumable) {
-      this.throwWeapon(room);
+      this.throwWeapon(room, false, now);
       this.input.throw = false;
       this._throwReleased = false;
       this._prevAttack = !!this.input.attack;
@@ -2010,15 +2010,18 @@ function getWeaponPickupDelayMs(wType) {
       const weaponY = (this.isCrouching ? 8 : -2) * scale;
       const isBareFist = this.perk === "martial_artist" || this.isJuggernaut;
       const isKnifeSlash = !isHeavy && !isBareFist;
-      const isMaLight = !isHeavy && this.perk === "martial_artist";
+      const isMa = this.perk === "martial_artist" && !this.isJuggernaut;
       const pw = isKnifeSlash ? 14 : 10;
       const ph = isKnifeSlash ? 16 : 10;
-      const reach = isMaLight ? 10 : (isKnifeSlash ? 14 : 15);
+      const reach = isMa ? (isHeavy ? 14 : 10) : (isKnifeSlash ? 14 : 15);
+      // Separate projectile travel speed from knockback so Martial Artist's _punchKb=14 doesn't overshoot knife reach!
+      const projSpd = isMa ? (isHeavy ? 10 : 8) : punchKb;
+      const punchHitKb = isMa ? (isHeavy ? 8 : 5) : 0;
       projectiles.push(new Projectile(this, {
         x: centerX + Math.cos(this.angle) * reach - Math.sin(this.angle) * weaponY - pw / 2,
         y: centerY + Math.sin(this.angle) * reach + Math.cos(this.angle) * weaponY - ph / 2,
-        dx: this.dx + Math.cos(this.angle) * punchKb,
-        dy: this.dy + Math.sin(this.angle) * punchKb,
+        dx: this.dx + Math.cos(this.angle) * projSpd,
+        dy: this.dy + Math.sin(this.angle) * projSpd,
         dmg: punchDmg,
         col: this.color,
         type: "punch",
@@ -2026,6 +2029,7 @@ function getWeaponPickupDelayMs(wType) {
         h: ph,
         life: 3,
         angle: this.angle,
+        hitKb: punchHitKb,
         isPunch: true,
         isHeavy
       }));
@@ -2401,13 +2405,14 @@ function getWeaponPickupDelayMs(wType) {
     room.pickups.push(pickup);
     if (room._createP2BodyForPickup) room._createP2BodyForPickup(pickup);
   }
-  throwWeapon(room) {
+  throwWeapon(room, isDisarm = false, now = 0) {
     if (!this.weapon) return;
     clearSpecialWeaponStates(this);
     const type = this.weapon.type;
     const ammo = this.weapon.ammo;
     this.weapon = null;
     this.throwCooldown = 30;
+    if (!isDisarm && now) this.lastFireTime = now;
     if (room) room.io.to(room.id).emit("sfx", { type: "weapon_throw", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
     const speed = 20;
     const vx = Math.cos(this.angle) * speed;
@@ -3263,7 +3268,7 @@ class Projectile {
         const nowMs = Date.now();
         if ((!target._disarmImmuneUntil || nowMs >= target._disarmImmuneUntil) && typeof target.throwWeapon === "function" && room) {
           target._disarmImmuneUntil = nowMs + 5e3;
-          target.throwWeapon(room);
+          target.throwWeapon(room, true);
           room.io.to(room.id).emit("sfx", { type: "disarm", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
         }
       }

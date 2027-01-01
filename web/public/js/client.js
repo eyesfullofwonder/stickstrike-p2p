@@ -4427,6 +4427,7 @@ socket.on("s", (s) => {
     if (src.c !== void 0) t.color = src.c;
     t.anim = src.an || null;
     t.animT = src.at || 0;
+    t._swordCombo = src.sc ? 1 : 0;
     if (src.w) {
       if (!t.weapon) t.weapon = {};
       t.weapon.type = src.w.t;

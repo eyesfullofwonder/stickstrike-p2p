@@ -1,6 +1,8 @@
 const boomSprite = new Image();
 let boomBlueCanvas = null;
+let boomBlueBitmap = null;
 function getBlueBoomSprite() {
+  if (boomBlueBitmap) return boomBlueBitmap;
   if (boomBlueCanvas) return boomBlueCanvas;
   if (!boomSprite.complete || boomSprite.naturalWidth === 0) return null;
   try {
@@ -12,10 +14,17 @@ function getBlueBoomSprite() {
     bctx.drawImage(boomSprite, 0, 0);
     bctx.filter = "none";
     boomBlueCanvas = c;
+    // Promote 2048x2048 offscreen canvas to GPU-resident ImageBitmap so Firefox doesn't re-upload 16MB per frame!
+    if (typeof createImageBitmap === "function") {
+      createImageBitmap(c).then((bmp) => {
+        boomBlueBitmap = bmp;
+        boomBlueCanvas = null;
+      }).catch(() => {});
+    }
   } catch {
     return boomSprite;
   }
-  return boomBlueCanvas;
+  return boomBlueBitmap || boomBlueCanvas;
 }
 boomSprite.onload = () => {
   setTimeout(() => {
@@ -55,7 +64,7 @@ function renderExplosions(ctx, explosions) {
     else if (ex.type === "grenade") scl = 1.3;
     ctx.scale(scl, scl);
     const spriteSrc = ex.type === "freeze" ? getBlueBoomSprite() || boomSprite : boomSprite;
-    if (spriteSrc && (spriteSrc instanceof HTMLCanvasElement || spriteSrc.complete && spriteSrc.naturalWidth !== 0)) {
+    if (spriteSrc && (spriteSrc instanceof HTMLCanvasElement || (typeof ImageBitmap !== "undefined" && spriteSrc instanceof ImageBitmap) || spriteSrc.complete && spriteSrc.naturalWidth !== 0)) {
       const frame = Math.max(0, Math.min(63, 64 - ex.life));
       const col = frame % 8;
       const row = Math.floor(frame / 8);
