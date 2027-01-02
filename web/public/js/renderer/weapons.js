@@ -81,6 +81,15 @@ function wpZap(x1, y1, x2, y2, seed, amp, color, width) {
 }
 function wpGlow(x, y, r, rgb, alpha) {
   if (r <= 1 || alpha <= 0.01) return;
+  if (typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled()) {
+    let kind = "cyan";
+    if (rgb.startsWith("255,43") || rgb.startsWith("235,") || rgb.startsWith("220,")) kind = "red";
+    else if (rgb.startsWith("255,138") || rgb.startsWith("255,140") || rgb.startsWith("251,146")) kind = "fire";
+    else if (rgb.startsWith("250,204") || rgb.startsWith("253,224")) kind = "gold";
+    else if (rgb.startsWith("168,85") || rgb.startsWith("217,70")) kind = "purple";
+    window.SSGlow.drawRadial(ctx, kind, x, y, r * 1.65, Math.min(1, alpha * 1.15));
+    return;
+  }
   ctx.fillStyle = `rgba(${rgb},${(alpha * 0.35).toFixed(3)})`;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -663,11 +672,10 @@ function _drawWeaponModelRaw(type, opts) {
     wpLine([[22, -1], [27, 1], [31, -1], [35, 1]], "#8ff6ff", 1);
     for (const m of [1, -1]) wpShape([[40, -3 * m], [46, -11 * m], [57, -13 * m], [66, -8 * m], [57, -9 * m], [49, -7 * m], [46, -2 * m]], gold);
     wpGlow(55, 0, 14 + k * 18, "102,255,255", 0.35 + k * 0.35);
-    const orb = ctx.createRadialGradient(53, -2, 0, 55, 0, 8 + k * 4);
-    orb.addColorStop(0, "#ffffff");
-    orb.addColorStop(0.4, "#fef08a");
-    orb.addColorStop(1, "#22d3ee");
-    wpDisc(55, 0, 5.5 + k * 3 + Math.sin(t * 8) * 0.6, orb);
+    const orbR = 5.5 + k * 3 + Math.sin(t * 8) * 0.6;
+    wpDisc(55, 0, orbR, "#22d3ee");
+    wpDisc(54.5, -0.5, orbR * 0.66, "#fef08a");
+    wpDisc(53.8, -1.2, orbR * 0.34, "#ffffff");
     for (let i = 0; i < 2; i++) {
       const q = Math.floor(t * 12) * 9 + i, a = wpNoise(q) * Math.PI * 2;
       wpZap(55, 0, 55 + Math.cos(a) * (10 + k * 18), Math.sin(a) * (10 + k * 18), q, 7, "#bbffff", 1.2);

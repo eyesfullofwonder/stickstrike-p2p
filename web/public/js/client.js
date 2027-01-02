@@ -497,6 +497,14 @@ let dpr = 1;
       b.classList.toggle("active", b.dataset.debris === (on ? "on" : "off"));
     });
   };
+  window.setGlowFx = function(enabled) {
+    const on = !!enabled;
+    window.SS_GLOW_FX = on;
+    try { localStorage.setItem("ss_glow_fx", on ? "1" : "0"); } catch {}
+    document.querySelectorAll(".glow-seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.glow === (on ? "on" : "off"));
+    });
+  };
   window.setSpatialAudio = function(enabled) {
     const on = !!enabled;
     window.SS_SPATIAL_AUDIO = on;
@@ -512,6 +520,7 @@ let dpr = 1;
   window.setParallaxBg(localStorage.getItem("ss_parallax_bg") !== "0");
   window.setShowAuras(localStorage.getItem("ss_show_auras") !== "0");
   window.setShowDebris(localStorage.getItem("ss_show_debris") !== "0");
+  window.setGlowFx(localStorage.getItem("ss_glow_fx") !== "0");
   window.setSpatialAudio(localStorage.getItem("ss_spatial_audio") !== "0");
   window.setGameQuality(initial, false, !saved);
   document.addEventListener("DOMContentLoaded", () => {
@@ -529,6 +538,9 @@ let dpr = 1;
     });
     document.querySelectorAll(".debris-seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.debris === (window.SS_SHOW_DEBRIS !== false ? "on" : "off"));
+    });
+    document.querySelectorAll(".glow-seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.glow === (window.SS_GLOW_FX !== false ? "on" : "off"));
     });
     document.querySelectorAll(".spatial-seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.spatial === (window.SS_SPATIAL_AUDIO !== false ? "on" : "off"));
@@ -5525,6 +5537,7 @@ function draw() {
   // stays at a constant sub-pixel phase while moving instead of missing cache and demoting to CPU!
   ctx.translate(snapCamOffX, snapCamOffY);
   ctx.scale(scale, scale);
+  if (window.SSGlow && window.SSGlow.isEnabled()) window.SSGlow.beginBatch(ctx);
   const cullLeft = camX - VIEW_W * 0.65;
   const cullRight = camX + VIEW_W * 0.65;
   const cullTop = camY - VIEW_H * 0.68;
@@ -5535,6 +5548,14 @@ function draw() {
   _cullBox.top = cullTop - 140;
   _cullBox.bottom = cullBottom + 140;
   const frameNow = Date.now();
+  if (!window._platBmpCache) {
+    window._platBmpCache = { key: "", map: new Map() };
+  }
+  const _platCacheKey = `${gameState.stageId || ""}_${gameState.stageTheme || ""}`;
+  if (window._platBmpCache.key !== _platCacheKey) {
+    window._platBmpCache.key = _platCacheKey;
+    window._platBmpCache.map.clear();
+  }
   if (gameState.platforms) {
     gameState.platforms.forEach((p) => {
       if (!snapInterpActive && p.targetX !== void 0) {
@@ -5658,93 +5679,93 @@ function draw() {
           strokeCol = "#11141a";
         }
       }
-      const drawBeveledDeck = (rx, ry, rw, rh) => {
+      const drawBeveledDeck = (tctx, rx, ry, rw, rh) => {
         if (p.type === "glass" || p.breakable) {
           const jL = !!p._jaggedL;
           const jR = !!p._jaggedR;
           const jT = !!p._jaggedT;
           const jB = !!p._jaggedB;
           const buildGlassPath = () => {
-            ctx.beginPath();
-            ctx.moveTo(rx, ry);
+            tctx.beginPath();
+            tctx.moveTo(rx, ry);
             if (jT) {
-              ctx.lineTo(rx + rw * 0.28, ry + 6);
-              ctx.lineTo(rx + rw * 0.54, ry - 3);
-              ctx.lineTo(rx + rw * 0.78, ry + 5);
-              ctx.lineTo(rx + rw, ry);
+              tctx.lineTo(rx + rw * 0.28, ry + 6);
+              tctx.lineTo(rx + rw * 0.54, ry - 3);
+              tctx.lineTo(rx + rw * 0.78, ry + 5);
+              tctx.lineTo(rx + rw, ry);
             } else {
-              ctx.lineTo(rx + rw, ry);
+              tctx.lineTo(rx + rw, ry);
             }
             if (jR) {
-              ctx.lineTo(rx + rw - 6, ry + rh * 0.28);
-              ctx.lineTo(rx + rw + 3, ry + rh * 0.54);
-              ctx.lineTo(rx + rw - 5, ry + rh * 0.78);
-              ctx.lineTo(rx + rw, ry + rh);
+              tctx.lineTo(rx + rw - 6, ry + rh * 0.28);
+              tctx.lineTo(rx + rw + 3, ry + rh * 0.54);
+              tctx.lineTo(rx + rw - 5, ry + rh * 0.78);
+              tctx.lineTo(rx + rw, ry + rh);
             } else {
-              ctx.lineTo(rx + rw, ry + rh);
+              tctx.lineTo(rx + rw, ry + rh);
             }
             if (jB) {
-              ctx.lineTo(rx + rw * 0.74, ry + rh - 6);
-              ctx.lineTo(rx + rw * 0.48, ry + rh + 3);
-              ctx.lineTo(rx + rw * 0.24, ry + rh - 5);
-              ctx.lineTo(rx, ry + rh);
+              tctx.lineTo(rx + rw * 0.74, ry + rh - 6);
+              tctx.lineTo(rx + rw * 0.48, ry + rh + 3);
+              tctx.lineTo(rx + rw * 0.24, ry + rh - 5);
+              tctx.lineTo(rx, ry + rh);
             } else {
-              ctx.lineTo(rx, ry + rh);
+              tctx.lineTo(rx, ry + rh);
             }
             if (jL) {
-              ctx.lineTo(rx + 6, ry + rh * 0.74);
-              ctx.lineTo(rx - 3, ry + rh * 0.48);
-              ctx.lineTo(rx + 5, ry + rh * 0.24);
+              tctx.lineTo(rx + 6, ry + rh * 0.74);
+              tctx.lineTo(rx - 3, ry + rh * 0.48);
+              tctx.lineTo(rx + 5, ry + rh * 0.24);
             }
-            ctx.closePath();
+            tctx.closePath();
           };
           buildGlassPath();
-          ctx.fillStyle = "rgba(147, 197, 253, 0.24)";
-          ctx.fill();
-          ctx.fillStyle = "rgba(224, 242, 254, 0.80)";
-          ctx.fillRect(rx + 1, ry, Math.max(0, rw - 2), Math.min(4, rh * 0.25));
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
+          tctx.fillStyle = "rgba(147, 197, 253, 0.24)";
+          tctx.fill();
+          tctx.fillStyle = "rgba(224, 242, 254, 0.80)";
+          tctx.fillRect(rx + 1, ry, Math.max(0, rw - 2), Math.min(4, rh * 0.25));
+          tctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+          tctx.lineWidth = 1.5;
+          tctx.beginPath();
           for (let sx = rx + 24; sx < rx + rw - 16; sx += 95) {
-            ctx.moveTo(sx, ry + rh - 2);
-            ctx.lineTo(sx + 14, ry + 3);
+            tctx.moveTo(sx, ry + rh - 2);
+            tctx.lineTo(sx + 14, ry + 3);
           }
-          ctx.stroke();
+          tctx.stroke();
           if (Array.isArray(p._cracks) && p._cracks.length > 0) {
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.90)";
-            ctx.lineWidth = 1.3;
+            tctx.strokeStyle = "rgba(255, 255, 255, 0.90)";
+            tctx.lineWidth = 1.3;
             const cy = ry + rh * 0.5;
             for (let ci = 0; ci < p._cracks.length; ci++) {
               const cx = p._cracks[ci];
               if (cx < rx || cx > rx + rw) continue;
-              ctx.beginPath();
-              ctx.moveTo(cx - 14, ry + 2);
-              ctx.lineTo(cx - 3, cy + 1);
-              ctx.lineTo(cx + 12, ry + rh - 2);
-              ctx.moveTo(cx - 3, cy + 1);
-              ctx.lineTo(cx + 13, ry + 3);
-              ctx.moveTo(cx - 3, cy + 1);
-              ctx.lineTo(cx - 11, ry + rh - 2);
-              ctx.stroke();
+              tctx.beginPath();
+              tctx.moveTo(cx - 14, ry + 2);
+              tctx.lineTo(cx - 3, cy + 1);
+              tctx.lineTo(cx + 12, ry + rh - 2);
+              tctx.moveTo(cx - 3, cy + 1);
+              tctx.lineTo(cx + 13, ry + 3);
+              tctx.moveTo(cx - 3, cy + 1);
+              tctx.lineTo(cx - 11, ry + rh - 2);
+              tctx.stroke();
             }
           }
           buildGlassPath();
-          ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
-          ctx.lineWidth = 1.8;
-          ctx.stroke();
+          tctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
+          tctx.lineWidth = 1.8;
+          tctx.stroke();
           return;
         }
         const rad = isThin ? Math.min(6, rh * 0.45) : 4;
-        ctx.fillStyle = fillCol;
-        ctx.beginPath();
-        ctx.roundRect(rx, ry, rw, rh, rad);
-        ctx.fill();
+        tctx.fillStyle = fillCol;
+        tctx.beginPath();
+        tctx.roundRect(rx, ry, rw, rh, rad);
+        tctx.fill();
         const capH = isThin ? Math.min(4, rh * 0.35) : Math.min(6, rh * 0.25);
-        ctx.fillStyle = capCol;
-        ctx.beginPath();
-        ctx.roundRect(rx, ry, rw, capH, [rad, rad, 1, 1]);
-        ctx.fill();
+        tctx.fillStyle = capCol;
+        tctx.beginPath();
+        tctx.roundRect(rx, ry, rw, capH, [rad, rad, 1, 1]);
+        tctx.fill();
         const rimMap = {
           volcano: "rgba(255, 165, 85, 0.55)",
           ice: "rgba(186, 230, 253, 0.62)",
@@ -5761,70 +5782,70 @@ function draw() {
           industrial: "rgba(251, 146, 60, 0.42)"
         };
         const rimCol = p.type === "bounce" ? "rgba(110, 231, 183, 0.72)" : (rimMap[gameState.stageTheme] || "rgba(255, 255, 255, 0.30)");
-        ctx.fillStyle = rimCol;
-        ctx.fillRect(rx + 2, ry + 1, Math.max(0, rw - 4), 2);
+        tctx.fillStyle = rimCol;
+        tctx.fillRect(rx + 2, ry + 1, Math.max(0, rw - 4), 2);
         if (!isThin && rh >= 18) {
-          ctx.fillStyle = "rgba(0,0,0,0.42)";
-          ctx.fillRect(rx + 1, ry + rh - Math.min(7, rh * 0.25), Math.max(0, rw - 2), Math.min(7, rh * 0.25));
-          ctx.fillStyle = "rgba(0,0,0,0.22)";
-          ctx.fillRect(rx + 3, ry + rh, Math.max(0, rw - 6), 4);
+          tctx.fillStyle = "rgba(0,0,0,0.42)";
+          tctx.fillRect(rx + 1, ry + rh - Math.min(7, rh * 0.25), Math.max(0, rw - 2), Math.min(7, rh * 0.25));
+          tctx.fillStyle = "rgba(0,0,0,0.22)";
+          tctx.fillRect(rx + 3, ry + rh, Math.max(0, rw - 6), 4);
         }
         if (isThin && rw >= 60) {
-          ctx.fillStyle = "rgba(255,255,255,0.12)";
+          tctx.fillStyle = "rgba(255,255,255,0.12)";
           for (let tx = rx + 18; tx < rx + rw - 18; tx += 28) {
-            ctx.fillRect(tx, ry + rh - 4, 10, 2);
+            tctx.fillRect(tx, ry + rh - 4, 10, 2);
           }
         }
         if (typeof drawPlatformSurface === "function") {
-          drawPlatformSurface(ctx, p, rx, ry, rw, rh, gameState.stageTheme);
+          drawPlatformSurface(tctx, p, rx, ry, rw, rh, gameState.stageTheme);
         }
         if (p.type === "bounce" && rw >= 30) {
-          ctx.strokeStyle = "#a7f3d0";
-          ctx.lineWidth = 2;
+          tctx.strokeStyle = "#a7f3d0";
+          tctx.lineWidth = 2;
           const midX = rx + rw / 2;
-          ctx.beginPath();
-          ctx.moveTo(midX - 8, ry + rh * 0.68);
-          ctx.lineTo(midX, ry + rh * 0.34);
-          ctx.lineTo(midX + 8, ry + rh * 0.68);
-          ctx.stroke();
+          tctx.beginPath();
+          tctx.moveTo(midX - 8, ry + rh * 0.68);
+          tctx.lineTo(midX, ry + rh * 0.34);
+          tctx.lineTo(midX + 8, ry + rh * 0.68);
+          tctx.stroke();
         }
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(rx, ry, rw, rh, rad);
-        ctx.stroke();
+        tctx.strokeStyle = strokeCol;
+        tctx.lineWidth = 2;
+        tctx.beginPath();
+        tctx.roundRect(rx, ry, rw, rh, rad);
+        tctx.stroke();
         if (p._isCrown) {
           const hasKing = gameState.fighters.some((ff) => !ff.isDead && !ff.spec && ff.isKing);
           const cx = rx + rw / 2;
           if (!hasKing) {
             const bob = Math.sin(frameNow * 5e-3) * 5;
-            ctx.fillStyle = "rgba(251, 191, 36, 0.14)";
-            ctx.fillRect(rx + 12, ry - 110, Math.max(0, rw - 24), 110);
-            ctx.save();
-            ctx.translate(cx, ry - 38 + bob);
-            ctx.fillStyle = "#fbbf24";
-            ctx.strokeStyle = "#92400e";
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(-20, 12);
-            ctx.lineTo(-24, -10);
-            ctx.lineTo(-10, 0);
-            ctx.lineTo(0, -16);
-            ctx.lineTo(10, 0);
-            ctx.lineTo(24, -10);
-            ctx.lineTo(20, 12);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = "#ef4444";
-            ctx.beginPath();
-            ctx.arc(0, 4, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-            ctx.font = "800 10px Orbitron";
-            ctx.textAlign = "center";
-            ctx.fillStyle = "#fde68a";
-            ctx.fillText("KING'S THRONE", cx, ry - 64 + bob * 0.4);
+            tctx.fillStyle = "rgba(251, 191, 36, 0.14)";
+            tctx.fillRect(rx + 12, ry - 110, Math.max(0, rw - 24), 110);
+            tctx.save();
+            tctx.translate(cx, ry - 38 + bob);
+            tctx.fillStyle = "#fbbf24";
+            tctx.strokeStyle = "#92400e";
+            tctx.lineWidth = 2.5;
+            tctx.beginPath();
+            tctx.moveTo(-20, 12);
+            tctx.lineTo(-24, -10);
+            tctx.lineTo(-10, 0);
+            tctx.lineTo(0, -16);
+            tctx.lineTo(10, 0);
+            tctx.lineTo(24, -10);
+            tctx.lineTo(20, 12);
+            tctx.closePath();
+            tctx.fill();
+            tctx.stroke();
+            tctx.fillStyle = "#ef4444";
+            tctx.beginPath();
+            tctx.arc(0, 4, 3.5, 0, Math.PI * 2);
+            tctx.fill();
+            tctx.restore();
+            tctx.font = "800 10px Orbitron";
+            tctx.textAlign = "center";
+            tctx.fillStyle = "#fde68a";
+            tctx.fillText("KING'S THRONE", cx, ry - 64 + bob * 0.4);
           }
         }
       };
@@ -5860,7 +5881,33 @@ function draw() {
         ctx.stroke();
         ctx.restore();
       } else {
-        drawBeveledDeck(p.x, p.y, p.w, p.h);
+        // Firefox DrawTargetWebgl has a strict shared texture atlas cap; skip per-platform ImageBitmap on Gecko so it never demotes to CPU
+        const isGecko = typeof navigator !== "undefined" && /Firefox/i.test(navigator.userAgent);
+        const isStaticPlat = !isGecko && !p._isCrown && !p.breakable && p.type !== "glass" && p.type !== "conveyor" && p.targetX === void 0 && !p.moving && !p.vx && !p.vy && !p.speed && p.w > 0 && p.h > 0 && p.w <= 2400 && p.h <= 600;
+        if (isStaticPlat) {
+          const pKey = `${p.type || "solid"}_${Math.round(p.w)}_${Math.round(p.h)}_${Math.round(p.x)}_${Math.round(p.y)}`;
+          let entry = window._platBmpCache.map.get(pKey);
+          if (!entry) {
+            const padX = 4, padTop = 4, padBot = 24;
+            const cw = Math.ceil(p.w + padX * 2);
+            const ch = Math.ceil(p.h + padTop + padBot);
+            const pc = document.createElement("canvas");
+            pc.width = cw;
+            pc.height = ch;
+            const pctx = pc.getContext("2d");
+            pctx.translate(padX - p.x, padTop - p.y);
+            drawBeveledDeck(pctx, p.x, p.y, p.w, p.h);
+            entry = { img: pc, padX, padTop, cw, ch };
+            if (window._platBmpCache.map.size > 64) window._platBmpCache.map.clear();
+            window._platBmpCache.map.set(pKey, entry);
+            if (typeof createImageBitmap === "function") {
+              createImageBitmap(pc).then((bmp) => { entry.img = bmp; }).catch(() => {});
+            }
+          }
+          ctx.drawImage(entry.img, p.x - entry.padX, p.y - entry.padTop, entry.cw, entry.ch);
+        } else {
+          drawBeveledDeck(ctx, p.x, p.y, p.w, p.h);
+        }
         if (p._iceJammed) {
           ctx.save();
           ctx.strokeStyle = "#7fe9ff";
@@ -6030,8 +6077,13 @@ function draw() {
     const lavaY = gameState.hazards.lavaY;
     const dw = WORLD_W || 1600;
     const dh = WORLD_H || 800;
-    ctx.fillStyle = "rgba(255, 71, 87, 0.25)";
-    ctx.fillRect(-1e3, lavaY - 14, dw + 2e3, 14);
+    if (window.SSGlow && window.SSGlow.isEnabled()) {
+      const lavaPulse = 0.72 + Math.sin(now * 0.005) * 0.14;
+      window.SSGlow.drawRect(ctx, "strip_fire", -1e3, lavaY - 96, dw + 2e3, 98, lavaPulse);
+    } else {
+      ctx.fillStyle = "rgba(255, 71, 87, 0.25)";
+      ctx.fillRect(-1e3, lavaY - 14, dw + 2e3, 14);
+    }
     ctx.fillStyle = "#ff4757";
     ctx.fillRect(-1e3, lavaY, dw + 2e3, dh * 2);
     ctx.fillStyle = "#ffa502";
@@ -6042,6 +6094,10 @@ function draw() {
     const r = bh.r || 30;
     ctx.save();
     ctx.translate(bh.x, bh.y);
+    if (window.SSGlow && window.SSGlow.isEnabled()) {
+      const bhPulse = 1 + Math.sin(now * 0.006) * 0.12;
+      window.SSGlow.drawRadial(ctx, "purple", 0, 0, r * 3.1 * bhPulse, 0.85);
+    }
     ctx.rotate(now * 3e-3);
     ctx.strokeStyle = "rgba(168, 85, 247, 0.42)";
     ctx.lineWidth = 10;
@@ -6063,7 +6119,7 @@ function draw() {
     ctx.restore();
   }
   if (gameState.portals) {
-    const _drawPortalOval = (pt, col, glow, bright, darkFill) => {
+    const _drawPortalOval = (pt, col, glow, bright, darkFill, glowKind) => {
       if (!pt) return;
       ctx.save();
       ctx.translate(pt.x, pt.y);
@@ -6071,10 +6127,14 @@ function draw() {
       const t = now * 4e-3;
       const pulse = 1 + Math.sin(t * 2.2) * 0.05;
       const rx = 20 * pulse, ry = 34 * pulse;
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx + 8, ry + 8, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (window.SSGlow && window.SSGlow.isEnabled()) {
+        window.SSGlow.drawEllipse(ctx, glowKind || "cyan", 0, 0, rx * 2.4, ry * 2.1, 0.85);
+      } else {
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx + 8, ry + 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = darkFill;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
@@ -6107,19 +6167,19 @@ function draw() {
       }
       ctx.restore();
     };
-    _drawPortalOval(gameState.portals.blue, "#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe", "rgba(7, 25, 48, 0.90)");
-    _drawPortalOval(gameState.portals.orange, "#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5", "rgba(48, 18, 6, 0.90)");
+    _drawPortalOval(gameState.portals.blue, "#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe", "rgba(7, 25, 48, 0.90)", "cyan");
+    _drawPortalOval(gameState.portals.orange, "#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5", "rgba(48, 18, 6, 0.90)", "fire");
     if (Array.isArray(gameState.portals.pairs)) {
       const pairPalettes = [
-        [["#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe", "rgba(7, 25, 48, 0.90)"], ["#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5", "rgba(48, 18, 6, 0.90)"]],
-        [["#a855f7", "rgba(168, 85, 247, 0.28)", "#f3e8ff", "rgba(38, 10, 56, 0.90)"], ["#10b981", "rgba(16, 185, 129, 0.28)", "#d1fae5", "rgba(6, 42, 30, 0.90)"]]
+        [["#0ea5e9", "rgba(56, 189, 248, 0.28)", "#e0f2fe", "rgba(7, 25, 48, 0.90)", "cyan"], ["#f97316", "rgba(251, 146, 60, 0.28)", "#ffedd5", "rgba(48, 18, 6, 0.90)", "fire"]],
+        [["#a855f7", "rgba(168, 85, 247, 0.28)", "#f3e8ff", "rgba(38, 10, 56, 0.90)", "purple"], ["#10b981", "rgba(16, 185, 129, 0.28)", "#d1fae5", "rgba(6, 42, 30, 0.90)", "green"]]
       ];
       for (let pi = 0; pi < gameState.portals.pairs.length; pi++) {
         const pr = gameState.portals.pairs[pi];
         if (!pr) continue;
         const pal = pairPalettes[pi % pairPalettes.length];
-        _drawPortalOval(pr.a, pal[0][0], pal[0][1], pal[0][2], pal[0][3]);
-        _drawPortalOval(pr.b, pal[1][0], pal[1][1], pal[1][2], pal[1][3]);
+        _drawPortalOval(pr.a, pal[0][0], pal[0][1], pal[0][2], pal[0][3], pal[0][4]);
+        _drawPortalOval(pr.b, pal[1][0], pal[1][1], pal[1][2], pal[1][3], pal[1][4]);
       }
     }
   }
@@ -6136,6 +6196,10 @@ function draw() {
       ctx.save();
       ctx.globalAlpha = al;
       ctx.lineCap = "round";
+      if (window.SSGlow && window.SSGlow.isEnabled()) {
+        const pKind = (ps.col && (ps.col.includes("f973") || ps.col.includes("fb92"))) ? "fire" : "cyan";
+        window.SSGlow.drawRadial(ctx, pKind, ps.x2, ps.y2, 34 + prog * 48, al * 0.85);
+      }
       ctx.strokeStyle = ps.col;
       ctx.lineWidth = 10 * al;
       ctx.beginPath();
@@ -6800,6 +6864,10 @@ function draw() {
     const py = gameState.hazards.poisonY;
     const dw = WORLD_W || 1600;
     const dh = WORLD_H || 800;
+    if (window.SSGlow && window.SSGlow.isEnabled()) {
+      const pPulse = 0.65 + Math.sin(now * 0.004) * 0.12;
+      window.SSGlow.drawRect(ctx, "strip_green", 100, py - 76, dw - 200, 78, pPulse);
+    }
     ctx.fillStyle = "rgba(34, 197, 94, 0.42)";
     ctx.fillRect(100, py, dw - 200, dh);
     ctx.fillStyle = "rgba(134, 239, 172, 0.72)";
@@ -7189,6 +7257,65 @@ function draw() {
     }
   }
   if (_lightningBolts.length > 0) {
+    const _wh = WORLD_H || 800;
+    const _glowOn = !!(window.SSGlow && window.SSGlow.isEnabled());
+    // Deterministic fast hash for crisp fractal lightning vertices (no smooth sine waves!)
+    const _lHash = (n) => {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+    const _buildFractalBolt = (lx, yTop, yBot, seed) => {
+      const segs = 8;
+      const pts = new Array(segs + 1);
+      pts[0] = [lx + (_lHash(seed) - 0.5) * 16, yTop];
+      pts[segs] = [lx + (_lHash(seed + 1) - 0.5) * 10, yBot];
+      // Midpoint displacement (3 levels = 8 crisp segments, fast & angular)
+      const subdivide = (i0, i1, amp, s) => {
+        if (i1 - i0 <= 1) return;
+        const mid = (i0 + i1) >> 1;
+        const p0 = pts[i0], p1 = pts[i1];
+        const jit = (_lHash(s + mid * 13.7) - 0.5) * 2 * amp;
+        pts[mid] = [(p0[0] + p1[0]) * 0.5 + jit, (p0[1] + p1[1]) * 0.5];
+        subdivide(i0, mid, amp * 0.55, s + 31);
+        subdivide(mid, i1, amp * 0.55, s + 73);
+      };
+      subdivide(0, segs, 44, seed + 5);
+      // 2-3 forked side-branches shooting downward at sharp angles
+      const branches = [];
+      const bCount = 2 + (Math.floor(_lHash(seed + 99) * 2));
+      for (let b = 0; b < bCount; b++) {
+        const startIdx = 2 + Math.floor(_lHash(seed + b * 23 + 11) * (segs - 4));
+        const origin = pts[startIdx];
+        const dir = (_lHash(seed + b * 41 + 7) > 0.5 ? 1 : -1);
+        const lenY = 70 + _lHash(seed + b * 19 + 3) * 120;
+        const bPts = [origin];
+        let bx = origin[0], by = origin[1];
+        for (let st = 1; st <= 3; st++) {
+          bx += dir * (18 + _lHash(seed + b * 53 + st * 7) * 28);
+          by += (lenY / 3) * (0.75 + _lHash(seed + b * 67 + st * 11) * 0.5);
+          bPts.push([bx, by]);
+        }
+        branches.push(bPts);
+      }
+      return { pts, branches };
+    };
+    const _findStrikeY = (lx) => {
+      let bestY = _wh - 28;
+      if (gameState.platforms) {
+        for (let pi = 0; pi < gameState.platforms.length; pi++) {
+          const pl = gameState.platforms[pi];
+          if (!pl || pl._broken || pl._hidden || pl.type === "thin") continue;
+          if (lx >= pl.x && lx <= pl.x + (pl.w || 0) && pl.y > 140 && pl.y < bestY) {
+            bestY = pl.y;
+          }
+        }
+      }
+      return bestY;
+    };
+
+    ctx.save();
+    ctx.lineJoin = "bevel";
+    ctx.lineCap = "butt";
     for (let i = _lightningBolts.length - 1; i >= 0; i--) {
       const lb = _lightningBolts[i];
       lb.life--;
@@ -7196,46 +7323,135 @@ function draw() {
         _lightningBolts.splice(i, 1);
         continue;
       }
-      for (let li = 0; li < lb.xs.length; li++) {
-        const lx = lb.xs[li];
-        if (lb.warn) {
-          const urgency = 1 - lb.life / lb.maxLife;
-          const blink = 0.2 + 0.22 * Math.sin(now * (0.025 + urgency * 0.04));
-          const halfW = 54 * (1 - urgency * 0.45);
-          ctx.fillStyle = `rgba(239, 68, 68, ${blink.toFixed(3)})`;
-          ctx.fillRect(lx - halfW, -200, halfW * 2, (WORLD_H || 800) + 400);
-          ctx.strokeStyle = urgency > 0.6 ? "#fef08a" : "#f87171";
-          ctx.lineWidth = 3;
+      const prog = 1 - lb.life / (lb.maxLife || 26);
+      if (lb.warn) {
+        const urgency = prog;
+        const pulse = 0.5 + 0.5 * Math.sin(now * (0.022 + urgency * 0.05));
+        const halfW = 48 * (1 - urgency * 0.62);
+        for (let li = 0; li < lb.xs.length; li++) {
+          const lx = lb.xs[li];
+          const groundY = (lb.ys && lb.ys[li]) || _findStrikeY(lx);
+          if (_glowOn) {
+            window.SSGlow.drawRect(ctx, "strip_lightning", lx - halfW * 1.4, -180, halfW * 2.8, _wh + 360, (0.14 + urgency * 0.24) * (0.65 + pulse * 0.35));
+            window.SSGlow.drawEllipse(ctx, urgency > 0.65 ? "gold" : "cyan", lx, groundY, 24 + halfW * 0.8, 12 + halfW * 0.25, 0.35 + urgency * 0.45);
+          } else {
+            ctx.fillStyle = `rgba(239, 68, 68, ${(0.12 + urgency * 0.22 * pulse).toFixed(3)})`;
+            ctx.fillRect(lx - halfW, -180, halfW * 2, _wh + 360);
+          }
+          ctx.strokeStyle = urgency > 0.68 ? `rgba(254, 240, 138, ${(0.45 + pulse * 0.45).toFixed(2)})` : `rgba(56, 189, 248, ${(0.35 + pulse * 0.35).toFixed(2)})`;
+          ctx.lineWidth = 1.6 + urgency * 1.2;
           ctx.beginPath();
-          ctx.moveTo(lx, -200);
-          ctx.lineTo(lx, (WORLD_H || 800) + 200);
+          ctx.moveTo(lx - halfW, -180); ctx.lineTo(lx - halfW * 0.35, groundY);
+          ctx.moveTo(lx + halfW, -180); ctx.lineTo(lx + halfW * 0.35, groundY);
           ctx.stroke();
-          ctx.font = "900 13px Orbitron";
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#fef08a";
-          ctx.fillText("\u26A1 DANGER \u26A1", lx, 95);
-        } else {
-          const al = lb.life / lb.maxLife;
-          ctx.globalAlpha = al;
-          ctx.fillStyle = "rgba(186, 230, 253, 0.48)";
-          ctx.fillRect(lx - 48, -200, 96, (WORLD_H || 800) + 400);
-          ctx.strokeStyle = "#38bdf8";
-          ctx.lineWidth = 14;
+          ctx.strokeStyle = urgency > 0.68 ? "#fef08a" : "#7dd3fc";
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          let curX = lx;
-          ctx.moveTo(curX, -150);
-          for (let ly = -100; ly <= (WORLD_H || 800) + 100; ly += 45) {
-            curX = lx + Math.sin(ly * 0.19 + lb.life * 2) * 24;
-            ctx.lineTo(curX, ly);
+          ctx.ellipse(lx, groundY, Math.max(8, halfW * 0.9), Math.max(4, halfW * 0.26), 0, 0, Math.PI * 2);
+          ctx.stroke();
+          if (urgency > 0.45) {
+            const pSeed = Math.floor(now / 55) + li * 17;
+            ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(lx + (_lHash(pSeed) - 0.5) * halfW, groundY);
+            ctx.lineTo(lx + (_lHash(pSeed + 1) - 0.5) * halfW * 0.7, groundY - 26 - urgency * 40);
+            ctx.lineTo(lx + (_lHash(pSeed + 2) - 0.5) * halfW * 0.5, groundY - 60 - urgency * 75);
+            ctx.stroke();
+          }
+          ctx.font = "900 12px Orbitron";
+          ctx.textAlign = "center";
+          ctx.fillStyle = urgency > 0.68 ? "#fef08a" : "#bae6fd";
+          ctx.fillText("\u26A1 STRIKE \u26A1", lx, 95);
+        }
+      } else {
+        // Multi-stage strike envelope: blinding initial flash -> double re-strike flicker -> smooth plasma decay
+        let flicker = 1;
+        if (prog < 0.14) flicker = 1.0;
+        else if (prog < 0.22) flicker = 0.48;
+        else if (prog < 0.34) flicker = 0.96;
+        else if (prog < 0.42) flicker = 0.55;
+        else flicker = Math.max(0, Math.pow(1 - (prog - 0.42) / 0.58, 1.35));
+        if (flicker <= 0.02) continue;
+
+        const stepKey = Math.floor(lb.life / 4);
+        if (!lb._cache || lb._cacheStep !== stepKey) {
+          lb._cacheStep = stepKey;
+          lb._cache = [];
+          for (let k = 0; k < lb.xs.length; k++) {
+            const gY = (lb.ys && lb.ys[k]) || _findStrikeY(lb.xs[k]);
+            lb._cache.push({
+              bolt: _buildFractalBolt(lb.xs[k], -180, _wh + 80, (i + 1) * 97 + k * 53 + stepKey * 19),
+              groundY: gY
+            });
+          }
+        }
+
+        // 1. Batched ImageBitmap sky-to-ground electric bloom + ground impact flash
+        const colW = 135 + (prog < 0.2 ? 80 : 0);
+        for (let li = 0; li < lb.xs.length; li++) {
+          const lx = lb.xs[li];
+          const groundY = lb._cache[li].groundY;
+          if (_glowOn) {
+            window.SSGlow.drawRect(ctx, "strip_lightning", lx - colW, -180, colW * 2, _wh + 360, flicker * 0.88);
+            window.SSGlow.drawRadial(ctx, prog < 0.2 ? "gold" : "cyan", lx, groundY, 70 + prog * 64, flicker * 0.95);
+          } else {
+            ctx.globalAlpha = flicker * 0.38;
+            ctx.fillStyle = "#bae6fd";
+            ctx.fillRect(lx - 42, -180, 84, _wh + 360);
+          }
+        }
+
+        // 2. All forked side-branches in ONE batched stroke
+        const branchAl = Math.max(0, flicker * (1 - prog * 0.65));
+        if (branchAl > 0.05) {
+          ctx.globalAlpha = branchAl * 0.88;
+          ctx.strokeStyle = "#bae6fd";
+          ctx.lineWidth = Math.max(1.2, 2.6 * (1 - prog * 0.4));
+          ctx.beginPath();
+          for (let li = 0; li < lb._cache.length; li++) {
+            const branches = lb._cache[li].bolt.branches;
+            for (let b = 0; b < branches.length; b++) {
+              const bp = branches[b];
+              ctx.moveTo(bp[0][0], bp[0][1]);
+              for (let s = 1; s < bp.length; s++) ctx.lineTo(bp[s][0], bp[s][1]);
+            }
           }
           ctx.stroke();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 6;
-          ctx.stroke();
-          ctx.globalAlpha = 1;
         }
+
+        // 3. All main fractal trunks in ONE path (2 crisp strokes: electric cyan + blinding white core)
+        ctx.beginPath();
+        for (let li = 0; li < lb._cache.length; li++) {
+          const pts = lb._cache[li].bolt.pts;
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+        }
+        const trunkScale = prog < 0.16 ? 1.28 : (1 - prog * 0.45);
+        ctx.globalAlpha = flicker * 0.88;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 9.5 * trunkScale;
+        ctx.stroke();
+        ctx.globalAlpha = flicker;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(1.6, 4.0 * trunkScale);
+        ctx.stroke();
+
+        // 4. All expanding ground shockwave rings in ONE stroke
+        const ringR = 16 + prog * 88;
+        ctx.globalAlpha = Math.max(0, (1 - prog) * 0.88);
+        ctx.strokeStyle = prog < 0.25 ? "#ffffff" : "#67e8f9";
+        ctx.lineWidth = Math.max(1.2, 3.6 * (1 - prog));
+        ctx.beginPath();
+        for (let li = 0; li < lb.xs.length; li++) {
+          const lx = lb.xs[li], gY = lb._cache[li].groundY;
+          ctx.moveTo(lx + ringR, gY);
+          ctx.ellipse(lx, gY, ringR, ringR * 0.28, 0, 0, Math.PI * 2);
+        }
+        ctx.stroke();
       }
     }
+    ctx.restore();
   }
   for (let i = 0; i < gameState.fighters.length; i++) {
     const f = gameState.fighters[i];
@@ -7412,8 +7628,12 @@ function draw() {
           ctx.lineTo(Math.cos(sa) * dIn, Math.sin(sa) * dIn);
           ctx.stroke();
         }
-        ctx.fillStyle = "rgba(34,211,238,0.45)";
-        ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill();
+        if (window.SSGlow && window.SSGlow.isEnabled()) {
+          window.SSGlow.drawRadial(ctx, "cyan", 0, 0, r * 3.1, 0.5 + ck * 0.45);
+        } else {
+          ctx.fillStyle = "rgba(34,211,238,0.45)";
+          ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.arc(0, 0, r * (0.45 + ck * 0.25), 0, Math.PI * 2); ctx.fill();
       } else if (ls.p === 2) {
@@ -7427,11 +7647,17 @@ function draw() {
         const pulse = 1 + Math.sin(tSec * 62) * 0.14;
         const baseW = 44 * taper * pulse;
         const alphaScale = 0.35 + 0.65 * Math.min(1, rem * 2.2);
+        const useGlowFx = !!(window.SSGlow && window.SSGlow.isEnabled());
         ctx.lineCap = "round";
-        // 1. Wide deep-blue outer halo (zero shadowBlur!)
-        ctx.strokeStyle = `rgba(2,132,199,${0.28 * alphaScale})`;
-        ctx.lineWidth = baseW * 2.2;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(beamLen, 0); ctx.stroke();
+        // 1. Wide deep-blue outer halo (pre-baked ImageBitmap additive glow when GLOW FX is ON, flat stroke when OFF)
+        if (useGlowFx) {
+          const haloHalfH = baseW * 2.15;
+          window.SSGlow.drawRect(ctx, "strip_cyan", -baseW * 0.5, -haloHalfH, beamLen + baseW, haloHalfH * 2, 0.78 * alphaScale);
+        } else {
+          ctx.strokeStyle = `rgba(2,132,199,${0.28 * alphaScale})`;
+          ctx.lineWidth = baseW * 2.2;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(beamLen, 0); ctx.stroke();
+        }
         // 2. Electric cyan body
         ctx.strokeStyle = `rgba(34,211,238,${0.86 * alphaScale})`;
         ctx.lineWidth = baseW * 1.25;
@@ -7469,10 +7695,14 @@ function draw() {
           }
           ctx.stroke();
         }
-        // 7. Massive Kamehameha muzzle sphere + real animated laser sprite overlay (normal blend = fast!)
+        // 7. Massive Kamehameha muzzle sphere + real animated laser sprite overlay
         const mR = baseW * 0.92;
-        ctx.fillStyle = `rgba(14,165,233,${0.48 * alphaScale})`;
-        ctx.beginPath(); ctx.arc(mR * 0.15, 0, mR * 1.55, 0, Math.PI * 2); ctx.fill();
+        if (useGlowFx) {
+          window.SSGlow.drawRadial(ctx, "cyan", mR * 0.15, 0, mR * 2.85, 0.92 * alphaScale);
+        } else {
+          ctx.fillStyle = `rgba(14,165,233,${0.48 * alphaScale})`;
+          ctx.beginPath(); ctx.arc(mR * 0.15, 0, mR * 1.55, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.fillStyle = `rgba(125,211,252,${0.85 * alphaScale})`;
         ctx.beginPath(); ctx.arc(mR * 0.15, 0, mR * 1.05, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = `rgba(255,255,255,${alphaScale})`;
@@ -7490,6 +7720,9 @@ function draw() {
         }
         // Leading rounded wave head when shooting out
         if (launch < 0.98) {
+          if (useGlowFx) {
+            window.SSGlow.drawRadial(ctx, "cyan", beamLen, 0, baseW * 2.2, 0.85 * alphaScale);
+          }
           ctx.fillStyle = "#e0f2fe";
           ctx.beginPath(); ctx.arc(beamLen, 0, baseW * 0.95, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#ffffff";
@@ -7776,6 +8009,10 @@ function draw() {
       } else if (v.type === "hammer_impact") {
         const fade = 1 - p;
         const isWall = !!v.wall;
+        if (window.SSGlow && window.SSGlow.isEnabled()) {
+          const hRad = (isWall ? 34 : 52) + (v.k || 0) * (isWall ? 38 : 68) + p * 32;
+          window.SSGlow.drawRadial(ctx, (v.k || 0) >= 0.7 ? "fire" : "gold", v.x, v.y, hRad, fade * 0.82);
+        }
         if (p < 0.15) {
           ctx.save();
           ctx.translate(v.x, v.y);
@@ -7808,10 +8045,14 @@ function draw() {
         const fade = 1 - p;
         const skyY = Math.max(-40, v.y - 260 * Math.min(1, p * 2.4));
         const flashA = p < 0.22 ? 1 : Math.max(0, 1 - (p - 0.22) / 0.78);
-        ctx.fillStyle = `rgba(186,248,255,${(flashA * 0.65).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, 14 * (1 - p * 0.4), 0, Math.PI * 2);
-        ctx.fill();
+        if (window.SSGlow && window.SSGlow.isEnabled()) {
+          window.SSGlow.drawRadial(ctx, "cyan", v.x, v.y, 44 * (1 - p * 0.3), flashA * 0.85);
+        } else {
+          ctx.fillStyle = `rgba(186,248,255,${(flashA * 0.65).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, 14 * (1 - p * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.strokeStyle = `rgba(103,232,249,${(fade * 0.9).toFixed(2)})`;
         ctx.lineWidth = 3.2 * fade + 0.8;
         ctx.beginPath();
@@ -8012,10 +8253,14 @@ function draw() {
     const bob = Math.sin(now * 0.006) * 5;
     const cx = cr.x, cy = cr.y + bob;
     ctx.save();
-    ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, 28 + Math.sin(now * 0.008) * 4, 0, Math.PI * 2);
-    ctx.fill();
+    if (window.SSGlow && window.SSGlow.isEnabled()) {
+      window.SSGlow.drawRadial(ctx, "gold", cx, cy, 46 + Math.sin(now * 0.008) * 6, 0.72);
+    } else {
+      ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28 + Math.sin(now * 0.008) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
     ctx.lineWidth = 2;
     ctx.stroke();
@@ -8037,6 +8282,7 @@ function draw() {
     ctx.stroke();
     ctx.restore();
   }
+  if (window.SSGlow && window.SSGlow.flush) window.SSGlow.flush(ctx);
   ctx.restore();
   const _pHud0 = _profOn ? performance.now() : 0;
   if (hasWideClip || hasTallClip) {

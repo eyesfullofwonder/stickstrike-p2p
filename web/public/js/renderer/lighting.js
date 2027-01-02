@@ -1,3 +1,209 @@
+// Pre-baked GPU-resident ImageBitmap glow sprites for additive ("lighter") Canvas2D bloom
+// (laser, lightning, explosions, projectiles, portals, weapons, hazards, map decors).
+// Never creates gradients on the main canvas.
+const _glowSprites = {};
+function _bakeGlowCanvas(kind) {
+  const c = document.createElement("canvas");
+  if (kind === "strip_cyan") {
+    c.width = 16;
+    c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0.0, "rgba(2, 132, 199, 0)");
+    grad.addColorStop(0.18, "rgba(14, 165, 233, 0.22)");
+    grad.addColorStop(0.36, "rgba(34, 211, 238, 0.58)");
+    grad.addColorStop(0.5, "rgba(224, 242, 254, 0.92)");
+    grad.addColorStop(0.64, "rgba(34, 211, 238, 0.58)");
+    grad.addColorStop(0.82, "rgba(14, 165, 233, 0.22)");
+    grad.addColorStop(1.0, "rgba(2, 132, 199, 0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 16, 128);
+  } else if (kind === "strip_lightning") {
+    c.width = 128;
+    c.height = 16;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 128, 0);
+    grad.addColorStop(0.0, "rgba(56, 189, 248, 0)");
+    grad.addColorStop(0.2, "rgba(56, 189, 248, 0.24)");
+    grad.addColorStop(0.38, "rgba(125, 211, 252, 0.62)");
+    grad.addColorStop(0.5, "rgba(240, 249, 255, 0.95)");
+    grad.addColorStop(0.62, "rgba(125, 211, 252, 0.62)");
+    grad.addColorStop(0.8, "rgba(56, 189, 248, 0.24)");
+    grad.addColorStop(1.0, "rgba(56, 189, 248, 0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 16);
+  } else if (kind === "strip_fire" || kind === "strip_green") {
+    // Bottom-up horizon glow strip for rising lava / toxic acid
+    c.width = 16;
+    c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    if (kind === "strip_fire") {
+      grad.addColorStop(0.0, "rgba(220, 38, 38, 0)");
+      grad.addColorStop(0.35, "rgba(255, 84, 0, 0.16)");
+      grad.addColorStop(0.72, "rgba(255, 145, 25, 0.48)");
+      grad.addColorStop(1.0, "rgba(255, 220, 110, 0.85)");
+    } else {
+      grad.addColorStop(0.0, "rgba(22, 163, 74, 0)");
+      grad.addColorStop(0.35, "rgba(34, 197, 94, 0.16)");
+      grad.addColorStop(0.72, "rgba(132, 204, 22, 0.46)");
+      grad.addColorStop(1.0, "rgba(187, 247, 208, 0.82)");
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 16, 128);
+  } else {
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    if (kind === "fire") {
+      grad.addColorStop(0.0, "rgba(255, 250, 220, 0.95)");
+      grad.addColorStop(0.22, "rgba(255, 190, 70, 0.72)");
+      grad.addColorStop(0.52, "rgba(255, 95, 20, 0.34)");
+      grad.addColorStop(0.8, "rgba(220, 38, 38, 0.10)");
+      grad.addColorStop(1.0, "rgba(220, 38, 38, 0)");
+    } else if (kind === "red") {
+      grad.addColorStop(0.0, "rgba(255, 228, 230, 0.92)");
+      grad.addColorStop(0.24, "rgba(255, 55, 85, 0.70)");
+      grad.addColorStop(0.56, "rgba(220, 20, 50, 0.30)");
+      grad.addColorStop(0.84, "rgba(153, 27, 27, 0.08)");
+      grad.addColorStop(1.0, "rgba(153, 27, 27, 0)");
+    } else if (kind === "purple") {
+      grad.addColorStop(0.0, "rgba(250, 232, 255, 0.92)");
+      grad.addColorStop(0.24, "rgba(217, 70, 239, 0.68)");
+      grad.addColorStop(0.56, "rgba(147, 51, 234, 0.30)");
+      grad.addColorStop(0.84, "rgba(88, 28, 135, 0.08)");
+      grad.addColorStop(1.0, "rgba(88, 28, 135, 0)");
+    } else if (kind === "green") {
+      grad.addColorStop(0.0, "rgba(236, 253, 245, 0.92)");
+      grad.addColorStop(0.24, "rgba(52, 211, 153, 0.68)");
+      grad.addColorStop(0.56, "rgba(16, 185, 129, 0.30)");
+      grad.addColorStop(0.84, "rgba(6, 95, 70, 0.08)");
+      grad.addColorStop(1.0, "rgba(6, 95, 70, 0)");
+    } else if (kind === "gold") {
+      grad.addColorStop(0.0, "rgba(255, 253, 232, 0.92)");
+      grad.addColorStop(0.25, "rgba(253, 224, 71, 0.66)");
+      grad.addColorStop(0.56, "rgba(245, 158, 11, 0.28)");
+      grad.addColorStop(0.84, "rgba(180, 83, 9, 0.08)");
+      grad.addColorStop(1.0, "rgba(180, 83, 9, 0)");
+    } else {
+      // "cyan" (laser, freeze explosion, lightning cast, blue portal, ice)
+      grad.addColorStop(0.0, "rgba(236, 254, 255, 0.95)");
+      grad.addColorStop(0.24, "rgba(56, 225, 248, 0.72)");
+      grad.addColorStop(0.54, "rgba(14, 165, 233, 0.32)");
+      grad.addColorStop(0.82, "rgba(2, 132, 199, 0.10)");
+      grad.addColorStop(1.0, "rgba(2, 132, 199, 0)");
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  return c;
+}
+
+function getGlowSprite(kind) {
+  let entry = _glowSprites[kind];
+  if (entry) return entry.bmp || entry.canvas;
+  const canvas = _bakeGlowCanvas(kind);
+  entry = { canvas, bmp: null };
+  _glowSprites[kind] = entry;
+  if (typeof createImageBitmap === "function") {
+    createImageBitmap(canvas).then((bmp) => {
+      entry.bmp = bmp;
+      entry.canvas = null;
+    }).catch(() => {});
+  }
+  return entry.canvas;
+}
+
+function isGlowFxEnabled() {
+  return typeof window !== "undefined" && window.SS_GLOW_FX !== false && window.SS_EFFECTS !== "clean";
+}
+
+// Single-pass batched glow queue: avoids breaking GPU draw batches by switching
+// globalCompositeOperation to "lighter" at most ONCE per frame instead of 20-40x.
+const _glowQueue = [];
+let _glowBatching = false;
+let _glowBatchCtx = null;
+
+function _enqueueOrDraw(ctx, kind, x, y, w, h, alpha) {
+  if (alpha <= 0.01 || w <= 0 || h <= 0) return;
+  const spr = getGlowSprite(kind);
+  if (!spr) return;
+  const effAlpha = Math.min(1, ctx.globalAlpha * alpha);
+  if (effAlpha <= 0.01) return;
+  if (_glowBatching && ctx === _glowBatchCtx && typeof ctx.getTransform === "function") {
+    const m = ctx.getTransform();
+    _glowQueue.push(spr, x, y, w, h, effAlpha, m.a, m.b, m.c, m.d, m.e, m.f);
+    return;
+  }
+  const prevComp = ctx.globalCompositeOperation;
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = effAlpha;
+  ctx.drawImage(spr, x, y, w, h);
+  ctx.globalAlpha = prevAlpha;
+  ctx.globalCompositeOperation = prevComp;
+}
+
+function drawGlowRadial(ctx, kind, x, y, radius, alpha) {
+  if (radius <= 0.5) return;
+  _enqueueOrDraw(ctx, kind, x - radius, y - radius, radius * 2, radius * 2, alpha);
+}
+
+function drawGlowEllipse(ctx, kind, x, y, rx, ry, alpha) {
+  if (rx <= 0.5 || ry <= 0.5) return;
+  _enqueueOrDraw(ctx, kind, x - rx, y - ry, rx * 2, ry * 2, alpha);
+}
+
+function drawGlowRect(ctx, kind, x, y, w, h, alpha) {
+  _enqueueOrDraw(ctx, kind, x, y, w, h, alpha);
+}
+
+function beginGlowBatch(ctx) {
+  _glowQueue.length = 0;
+  _glowBatching = true;
+  _glowBatchCtx = ctx;
+}
+
+function flushGlowBatch(ctx) {
+  _glowBatching = false;
+  _glowBatchCtx = null;
+  const len = _glowQueue.length;
+  if (len === 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < len; i += 12) {
+    ctx.setTransform(
+      _glowQueue[i + 6], _glowQueue[i + 7],
+      _glowQueue[i + 8], _glowQueue[i + 9],
+      _glowQueue[i + 10], _glowQueue[i + 11]
+    );
+    ctx.globalAlpha = _glowQueue[i + 5];
+    ctx.drawImage(_glowQueue[i], _glowQueue[i + 1], _glowQueue[i + 2], _glowQueue[i + 3], _glowQueue[i + 4]);
+  }
+  ctx.restore();
+  _glowQueue.length = 0;
+}
+
+if (typeof window !== "undefined") {
+  window.SSGlow = {
+    isEnabled: isGlowFxEnabled,
+    getSprite: getGlowSprite,
+    drawRadial: drawGlowRadial,
+    drawEllipse: drawGlowEllipse,
+    drawRect: drawGlowRect,
+    beginBatch: beginGlowBatch,
+    flush: flushGlowBatch,
+    warmup: function () {
+      const kinds = ["fire", "cyan", "red", "purple", "green", "gold", "strip_cyan", "strip_lightning", "strip_fire", "strip_green"];
+      for (let i = 0; i < kinds.length; i++) getGlowSprite(kinds[i]);
+    }
+  };
+  if (typeof document !== "undefined") {
+    setTimeout(() => { try { window.SSGlow.warmup(); } catch {} }, 150);
+  }
+}
+
 let _lightStamp = null;
 function _getLightStamp() {
   if (_lightStamp) return _lightStamp;
@@ -14,6 +220,9 @@ function _getLightStamp() {
   gctx.fillStyle = grad;
   gctx.fillRect(0, 0, 128, 128);
   _lightStamp = c;
+  if (typeof createImageBitmap === "function") {
+    createImageBitmap(c).then((bmp) => { _lightStamp = bmp; }).catch(() => {});
+  }
   return _lightStamp;
 }
 

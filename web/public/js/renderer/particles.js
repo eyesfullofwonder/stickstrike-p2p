@@ -41,12 +41,17 @@ boomSprite.src = "assets/effects/boom.png";
 const laserHitSprite = new Image();
 laserHitSprite.src = "assets/effects/laser_hit.png";
 function renderExplosions(ctx, explosions) {
+  const useGlow = typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled();
   for (let i = explosions.length - 1; i >= 0; i--) {
     const ex = explosions[i];
     ctx.save();
     ctx.translate(ex.x, ex.y);
     ctx.rotate(ex.rot || 0);
     if (ex.type === "laser_hit") {
+      if (useGlow) {
+        const t = Math.max(0, Math.min(1, ex.life / (ex.maxLife || 10)));
+        window.SSGlow.drawRadial(ctx, "cyan", 0, 0, 26 + (1 - t) * 18, t * 0.72);
+      }
       if (laserHitSprite.complete && laserHitSprite.naturalWidth !== 0) {
         const frame = Math.floor((10 - ex.life) / 2);
         if (frame < 5) {
@@ -69,6 +74,13 @@ function renderExplosions(ctx, explosions) {
       const col = frame % 8;
       const row = Math.floor(frame / 8);
       ctx.drawImage(spriteSrc, col * 256, row * 256, 256, 256, -128, -128, 256, 256);
+    }
+    if (useGlow) {
+      const maxL = ex.maxLife || 64;
+      const rem = Math.max(0, Math.min(1, ex.life / maxL));
+      const glowAlpha = rem > 0.7 ? 0.82 : Math.pow(rem / 0.7, 1.35) * 0.82;
+      const glowRad = 96 + (1 - rem) * 58;
+      window.SSGlow.drawRadial(ctx, ex.type === "freeze" ? "cyan" : "fire", 0, 0, glowRad, glowAlpha);
     }
     ctx.restore();
     ex.life--;

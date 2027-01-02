@@ -333,6 +333,15 @@ function _drawGravestoneDecor(ctx, d, pal) {
   ctx.restore();
 }
 
+function _decorGlowKind(pal) {
+  const g = (pal && (pal.glow || pal.accent)) || "";
+  if (g.includes("56, 189") || g.includes("94, 234") || g.includes("145, 220") || g.includes("#38bdf8") || g.includes("#5eead4")) return "cyan";
+  if (g.includes("196, 181") || g.includes("244, 114") || g.includes("#f472b6")) return "purple";
+  if (g.includes("163, 230") || g.includes("#a3e635")) return "green";
+  if (g.includes("255, 130") || g.includes("#fb923c")) return "fire";
+  return "gold";
+}
+
 function _drawLanternPostDecor(ctx, d, pal) {
   ctx.save();
   ctx.translate(d.x, d.y);
@@ -342,13 +351,19 @@ function _drawLanternPostDecor(ctx, d, pal) {
   ctx.fillRect(-3, -78, 6, 78);
   ctx.fillRect(-12, -4, 24, 4);
   ctx.fillRect(-3, -78, 22, 4);
-  // Fixed lantern glow (layered circles avoid per-frame createRadialGradient)
-  ctx.fillStyle = pal.glow;
-  ctx.globalAlpha = 0.28;
-  ctx.beginPath(); ctx.arc(16, -64, 26, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 0.52;
-  ctx.beginPath(); ctx.arc(16, -64, 14, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
+  // Soft pre-baked ImageBitmap glow when GLOW FX is ON, layered circles fallback when OFF
+  if (typeof window !== "undefined" && window._bakingDecorBody) {
+    // Solid body only — live SSGlow is emitted after drawImage
+  } else if (typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled()) {
+    window.SSGlow.drawRadial(ctx, _decorGlowKind(pal), 16, -64, 44, 0.62);
+  } else {
+    ctx.fillStyle = pal.glow;
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath(); ctx.arc(16, -64, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.52;
+    ctx.beginPath(); ctx.arc(16, -64, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.fillStyle = "#1b1d24";
   ctx.fillRect(11, -72, 10, 14);
   ctx.fillStyle = pal.accent;
@@ -451,6 +466,9 @@ function _drawIceCrystalDecor(ctx, d, pal) {
   ctx.translate(d.x, d.y);
   ctx.scale((d.w || 44) / 44, (d.h || 58) / 58);
   _drawShadow(ctx, 20, 4);
+  if (typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled()) {
+    window.SSGlow.drawRadial(ctx, "cyan", 0, -28, 38, 0.36);
+  }
   for (const [ox, w, h] of [[-12, 9, 34], [0, 12, 54], [12, 8, 28]]) {
     ctx.fillStyle = pal.rLit;
     ctx.beginPath();
@@ -491,8 +509,14 @@ function _drawLavaVentDecor(ctx, d, pal) {
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = "#ff9b42";
   ctx.fillRect(-10, -19, 20, 4);
-  ctx.fillStyle = "rgba(255, 130, 50, 0.25)";
-  ctx.beginPath(); ctx.arc(0, -18, 18, Math.PI, 0); ctx.fill();
+  if (typeof window !== "undefined" && window._bakingDecorBody) {
+    // Solid body only
+  } else if (typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled()) {
+    window.SSGlow.drawEllipse(ctx, "fire", 0, -22, 34, 24, 0.72);
+  } else {
+    ctx.fillStyle = "rgba(255, 130, 50, 0.25)";
+    ctx.beginPath(); ctx.arc(0, -18, 18, Math.PI, 0); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -523,12 +547,18 @@ function _drawStreetLampDecor(ctx, d, pal) {
   ctx.fillRect(-2.5, -94, 5, 94);
   ctx.fillRect(-9, -6, 18, 6);
   ctx.fillRect(-2.5, -94, 18, 4);
-  ctx.fillStyle = pal.glow;
-  ctx.globalAlpha = 0.26;
-  ctx.beginPath(); ctx.arc(13, -86, 28, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 0.5;
-  ctx.beginPath(); ctx.arc(13, -86, 15, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
+  if (typeof window !== "undefined" && window._bakingDecorBody) {
+    // Solid body only
+  } else if (typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled()) {
+    window.SSGlow.drawRadial(ctx, _decorGlowKind(pal), 13, -84, 48, 0.62);
+  } else {
+    ctx.fillStyle = pal.glow;
+    ctx.globalAlpha = 0.26;
+    ctx.beginPath(); ctx.arc(13, -86, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.arc(13, -86, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   ctx.fillStyle = pal.accent;
   ctx.fillRect(9, -90, 8, 5);
   ctx.restore();
@@ -544,6 +574,9 @@ function _drawAntennaDecor(ctx, d, pal) {
   ctx.moveTo(-7, -24); ctx.lineTo(7, -24);
   ctx.moveTo(-4, -48); ctx.lineTo(4, -48);
   ctx.stroke();
+  if (typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled()) {
+    window.SSGlow.drawRadial(ctx, _decorGlowKind(pal), 0, -82, 16, 0.55);
+  }
   ctx.fillStyle = pal.accent;
   ctx.fillRect(-2, -84, 4, 4);
   ctx.restore();
@@ -834,16 +867,108 @@ function _getMergedDecors(existingDecors, platforms, theme, stageId) {
   return out;
 }
 
+// Per-(type, theme) ImageBitmap sprite cache for static decors (eliminates per-frame vector paths).
+// Animated decors (banner, tree, grass_tuft, vine) stay live. Glowing decors queue SSGlow separately.
+const _decorBmpCache = new Map();
+const _DECOR_CACHE_BOUNDS = {
+  rock:             { w: 68, h: 40, lx: -42, ty: -46, bw: 84, bh: 54 },
+  stump:            { w: 50, h: 36, lx: -32, ty: -44, bw: 64, bh: 52 },
+  mushroom_cluster: { w: 46, h: 34, lx: -30, ty: -42, bw: 60, bh: 50 },
+  gravestone:       { w: 44, h: 52, lx: -28, ty: -60, bw: 56, bh: 68 },
+  lantern_post:     { w: 40, h: 90, lx: -22, ty: -86, bw: 62, bh: 94 },
+  cactus:           { w: 48, h: 76, lx: -30, ty: -80, bw: 60, bh: 88 },
+  dry_shrub:        { w: 40, h: 26, lx: -26, ty: -32, bw: 52, bh: 38 },
+  skull:            { w: 34, h: 22, lx: -26, ty: -28, bw: 52, bh: 36 },
+  sand_drift:       { w: 90, h: 20, lx: -50, ty: -24, bw: 100, bh: 28 },
+  wooden_sign:      { w: 42, h: 56, lx: -26, ty: -60, bw: 56, bh: 68 },
+  ice_crystal:      { w: 44, h: 58, lx: -28, ty: -62, bw: 56, bh: 70 },
+  snow_pile:        { w: 80, h: 18, lx: -44, ty: -22, bw: 88, bh: 26 },
+  lava_vent:        { w: 52, h: 24, lx: -32, ty: -40, bw: 64, bh: 44 },
+  charred_pillar:   { w: 34, h: 70, lx: -24, ty: -74, bw: 48, bh: 82 },
+  street_lamp:      { w: 36, h: 105, lx: -20, ty: -102, bw: 58, bh: 110 },
+  antenna:          { w: 30, h: 84, lx: -18, ty: -90, bw: 36, bh: 96 },
+  pipe_vent:        { w: 64, h: 32, lx: -36, ty: -32, bw: 72, bh: 36 },
+  crate_prop:       { w: 36, h: 32, lx: -24, ty: -34, bw: 48, bh: 42 },
+  sandbag:          { w: 58, h: 24, lx: -34, ty: -24, bw: 68, bh: 32 },
+  broken_pillar:    { w: 40, h: 76, lx: -26, ty: -78, bw: 52, bh: 86 },
+  bush:             { w: 72, h: 36, lx: -44, ty: -44, bw: 88, bh: 52 }
+};
+
+const _isGeckoDecor = typeof navigator !== "undefined" && /Firefox/i.test(navigator.userAgent);
+function _getStaticDecorBmp(type, effTheme, pal, drawFn, skipGlow) {
+  if (_isGeckoDecor) return null;
+  const b = _DECOR_CACHE_BOUNDS[type];
+  if (!b) return null;
+  const key = `${type}_${effTheme}_${skipGlow ? 1 : 0}`;
+  let entry = _decorBmpCache.get(key);
+  if (entry) return entry;
+  if (_decorBmpCache.size > 96) _decorBmpCache.clear();
+  const S = 1.5;
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(b.bw * S);
+  c.height = Math.ceil(b.bh * S);
+  const g = c.getContext("2d");
+  g.scale(S, S);
+  g.translate(-b.lx, -b.ty);
+  const prevBake = typeof window !== "undefined" ? window._bakingDecorBody : false;
+  if (skipGlow && typeof window !== "undefined") window._bakingDecorBody = true;
+  try {
+    drawFn(g, { type, x: 0, y: 0, w: b.w, h: b.h }, pal, 0);
+  } finally {
+    if (skipGlow && typeof window !== "undefined") window._bakingDecorBody = prevBake;
+  }
+  entry = { img: c, b };
+  _decorBmpCache.set(key, entry);
+  if (typeof createImageBitmap === "function") {
+    createImageBitmap(c).then((bmp) => { entry.img = bmp; }).catch(() => {});
+  }
+  return entry;
+}
+
+function _emitDecorGlow(ctx, d, pal) {
+  if (typeof window === "undefined" || !window.SSGlow || !window.SSGlow.isEnabled()) return;
+  const type = d.type;
+  if (type === "lantern_post") {
+    const sx = (d.w || 40) / 40, sy = (d.h || 90) / 90;
+    window.SSGlow.drawRadial(ctx, _decorGlowKind(pal), d.x + 16 * sx, d.y - 64 * sy, 44 * Math.max(sx, sy), 0.62);
+  } else if (type === "street_lamp") {
+    const sx = (d.w || 36) / 36, sy = (d.h || 105) / 105;
+    window.SSGlow.drawRadial(ctx, _decorGlowKind(pal), d.x + 13 * sx, d.y - 84 * sy, 48 * Math.max(sx, sy), 0.62);
+  } else if (type === "lava_vent") {
+    const sx = (d.w || 52) / 52, sy = (d.h || 24) / 24;
+    window.SSGlow.drawEllipse(ctx, "fire", d.x, d.y - 22 * sy, 34 * sx, 24 * sy, 0.72);
+  } else if (type === "ice_crystal") {
+    const sx = (d.w || 44) / 44, sy = (d.h || 58) / 58;
+    window.SSGlow.drawRadial(ctx, "cyan", d.x, d.y - 28 * sy, 38 * Math.max(sx, sy), 0.36);
+  } else if (type === "antenna") {
+    const sx = (d.w || 30) / 30, sy = (d.h || 84) / 84;
+    window.SSGlow.drawRadial(ctx, _decorGlowKind(pal), d.x, d.y - 82 * sy, 16 * Math.max(sx, sy), 0.55);
+  }
+}
+
 function drawBackDecors(ctx, decors, theme, cullLeft, cullRight, now, _platforms, stageId) {
   if (!decors || decors.length === 0) return;
   const effTheme = (stageId && _DECOR_STAGE_THEME_MAP[stageId]) || theme || "nature";
   const pal = _getDecorPalette(effTheme);
   const t = now || 0;
+  const glowOn = typeof window !== "undefined" && window.SSGlow && window.SSGlow.isEnabled();
   for (let i = 0; i < decors.length; i++) {
     const d = decors[i];
     if (d.x < cullLeft - 140 || d.x > cullRight + 140) continue;
     const fn = _BACK_DECOR_MAP[d.type];
-    if (fn) fn(ctx, d, pal, t);
+    if (!fn) continue;
+    if (d.type !== "banner" && _DECOR_CACHE_BOUNDS[d.type]) {
+      const entry = _getStaticDecorBmp(d.type, effTheme, pal, fn, glowOn);
+      if (entry) {
+        const b = entry.b;
+        const sx = (d.w || b.w) / b.w;
+        const sy = (d.h || b.h) / b.h;
+        ctx.drawImage(entry.img, d.x + b.lx * sx, d.y + b.ty * sy, b.bw * sx, b.bh * sy);
+        if (glowOn) _emitDecorGlow(ctx, d, pal);
+        continue;
+      }
+    }
+    fn(ctx, d, pal, t);
   }
 }
 
@@ -856,7 +981,17 @@ function drawFrontDecors(ctx, decors, theme, cullLeft, cullRight, now, _platform
     const d = decors[i];
     if (d.x < cullLeft - 140 || d.x > cullRight + 140) continue;
     if (d.type === "tree") _drawTreeDecor(ctx, d, pal, t);
-    else if (d.type === "bush") _drawBushDecor(ctx, d, pal);
+    else if (d.type === "bush") {
+      const entry = _getStaticDecorBmp("bush", effTheme, pal, _drawBushDecor, false);
+      if (entry) {
+        const b = entry.b;
+        const sx = (d.w || b.w) / b.w;
+        const sy = (d.h || b.h) / b.h;
+        ctx.drawImage(entry.img, d.x + b.lx * sx, d.y + b.ty * sy, b.bw * sx, b.bh * sy);
+      } else {
+        _drawBushDecor(ctx, d, pal);
+      }
+    }
     else if (d.type === "grass_tuft") _drawGrassTuftDecor(ctx, d, pal, t);
     else if (d.type === "vine") _drawVineDecor(ctx, d, pal, t);
   }
