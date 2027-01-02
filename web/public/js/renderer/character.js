@@ -2463,7 +2463,7 @@ function drawCharacter(x, y, f, now) {
   const isJugg = f.jg;
   const isCrouching = !!f.isCrouching;
   const cO = 0;
-  const centerX = isJugg ? x + 24 : x + 12;
+  const centerX = isJugg ? x + 18 : x + 12;
   const centerY = isJugg ? y + 38 - (isCrouching ? 28 : 0) : y + 25 - (isCrouching ? 20 : 0);
   ctx.translate(centerX, centerY);
   if (isJugg) ctx.scale(1.5, 1.5);

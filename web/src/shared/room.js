@@ -462,8 +462,9 @@ class GameRoom {
       if (player.isJuggernaut) {
         const oldH = player.h || 56;
         player.isCrouching = false;
-        player.w = 48;
+        player.w = 36;
         player.h = 84;
+        player.x -= 6;
         player.y -= player.h - oldH;
         player.maxHealth = 480;
         player.health = 480;
@@ -478,6 +479,7 @@ class GameRoom {
         player.isCrouching = false;
         player.w = 24;
         player.h = 56;
+        player.x += 6;
         player.y += oldH - player.h;
         player.maxHealth = 100;
         player.health = 100;
@@ -822,7 +824,18 @@ class GameRoom {
       this.isJuggernautRound = !this.isMenuDemo && this.modeType === "ffa" && Object.keys(this.players).length >= 4 && !(this._juggCdRounds > 0) && Math.random() < 0.1;
       if (this.isJuggernautRound) this._juggCdRounds = 4;
       let juggernautIndex = -1;
-      if (this.isJuggernautRound) juggernautIndex = Math.floor(Math.random() * this.fighters.length);
+      if (this.isJuggernautRound) {
+        const eligibleIdx = [];
+        for (let i = 0; i < this.fighters.length; i++) {
+          const ff = this.fighters[i];
+          if (ff && !ff.isSpectator && !ff.trainingDummy) eligibleIdx.push(i);
+        }
+        if (eligibleIdx.length > 0) {
+          juggernautIndex = eligibleIdx[Math.floor(Math.random() * eligibleIdx.length)];
+        } else {
+          this.isJuggernautRound = false;
+        }
+      }
       let _perkChanged = false;
       const _demoUsedNames = [];
       const _demoPalette = ["#ed4245", "#5865f2", "#3ba55d", "#f59e0b", "#a855f7", "#06b6d4", "#ec4899", "#84cc16"];
@@ -872,7 +885,7 @@ class GameRoom {
           const jgHp = Object.keys(this.players).length * 120;
           f.maxHealth = jgHp;
           f.health = jgHp;
-          f.w = 48;
+          f.w = 36;
           f.h = 84;
           f.weapon = null;
           f._speedMult = 0.72;
@@ -913,9 +926,11 @@ class GameRoom {
       f._spawnShieldTicks = 0;
       f._dmUpgradeType = null;
       f._dmJuggTicks = 0;
-      f.isJuggernaut = false;
-      f.w = 24;
-      f.h = 56;
+      if (!this.isJuggernautRound || !f.isJuggernaut) {
+        f.isJuggernaut = false;
+        f.w = 24;
+        f.h = 56;
+      }
       f._dmDeathStreak = 0;
       f._dmCountedDeath = false;
       f._warmupRespawnT = 0;
@@ -1227,7 +1242,7 @@ class GameRoom {
       f.isJuggernaut = true;
       f.maxHealth = 250;
       f.health = 250;
-      f.w = 48;
+      f.w = 36;
       f.h = 84;
       f._speedMult = 0.82;
       f._baseSpeedMult = 0.82;
@@ -1396,7 +1411,7 @@ class GameRoom {
       const pw = p.w || 50;
       const occupied = this.fighters.some((f) => {
         if (f.isDead || f.isSpectator) return false;
-        const fw = f.w || (f.isJuggernaut ? 48 : 24);
+        const fw = f.w || (f.isJuggernaut ? 36 : 24);
         const fh = f.h || (f.isJuggernaut ? 84 : 56);
         if (f.x + fw <= p.x - 4 || f.x >= p.x + pw + 4) return false;
         const footY = f.y + fh;
@@ -2335,7 +2350,7 @@ class GameRoom {
             f._recordedDeathPos = false;
             if (!f.isSpectator) {
               if (!f._posHist) f._posHist = [];
-              f._posHist.push({ ts: now, x: f.x, y: f.y, w: f.w || 32, h: f.h || 56 });
+              f._posHist.push({ ts: now, x: f.x, y: f.y, w: f.w || 24, h: f.h || 56, c: !!f.isCrouching, jg: !!f.isJuggernaut });
               if (f._posHist.length > 22) f._posHist.shift();
             }
           }
@@ -2511,10 +2526,10 @@ class GameRoom {
         let winMsg = winner ? winner.name : "NOBODY";
         if (this.isJuggernautRound) {
           const jugg = this.fighters.find((f) => f.isJuggernaut);
-          if (jugg && jugg.isDead) {
+          if (!jugg || jugg.isDead) {
             isGameOver = true;
             winMsg = "PEOPLE WIN";
-          } else if (jugg && !jugg.isDead && aliveCount === 1) {
+          } else if (!jugg.isDead && aliveCount <= 1) {
             isGameOver = true;
             winMsg = "JUGGERNAUT WINS";
           }

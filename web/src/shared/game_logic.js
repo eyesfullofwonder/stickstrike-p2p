@@ -104,6 +104,18 @@ function resolveCircleAABBCollision(circle, rect, isThin, prevY) {
     }
   }
 }
+function getFighterHurtbox(x, y, isCrouching, isJuggernaut) {
+  if (isJuggernaut) {
+    if (isCrouching) {
+      return { x, y: y - 19, w: 36, h: 75, headH: 30, legRatio: 0.72 };
+    }
+    return { x, y: y - 8, w: 36, h: 92, headH: 30, legRatio: 0.72 };
+  }
+  if (isCrouching) {
+    return { x, y: y - 14, w: 24, h: 50, headH: 20, legRatio: 0.72 };
+  }
+  return { x, y: y - 6, w: 24, h: 62, headH: 20, legRatio: 0.72 };
+}
 function getActivePlatforms(platforms) {
   if (!platforms) return [];
   const active = [];
@@ -570,9 +582,12 @@ function getWeaponPickupDelayMs(wType) {
             touchedWall = true;
             continue;
           }
-          touchedWall = true;
           const overlapLeft = this.x + this.w - ent.x;
           const overlapRight = ent.x + ew - this.x;
+          if (prevX < ent.x + ew - 2 && prevX + this.w > ent.x + 2 && Math.min(overlapLeft, overlapRight) > 16) {
+            continue;
+          }
+          touchedWall = true;
           if (overlapLeft < overlapRight) {
             this.x = ent.x - this.w;
             wallSide = -1;
@@ -682,7 +697,7 @@ function getWeaponPickupDelayMs(wType) {
             this.dy = 0;
             grounded = true;
             restingOn = ent;
-          } else if (this.dy < 0 && localPrevY >= ent.y + eh - 5) {
+          } else if (this.dy < 0 && localPrevY >= ent.y + eh - 20) {
             const pushY = ent.y + eh - localY;
             this.y += isRotating ? pushY * invCos : pushY;
             this.x -= isRotating ? pushY * invSin : 0;
@@ -1361,7 +1376,7 @@ function getWeaponPickupDelayMs(wType) {
     if (this.parryTimer > 0) this.parryTimer--;
     if (this.input.mousePos) {
       const sc = this.isJuggernaut ? 1.5 : 1;
-      const centerX = this.isJuggernaut ? this.x + 24 : this.x + 12;
+      const centerX = this.isJuggernaut ? this.x + 18 : this.x + 12;
       const centerY = (this.isJuggernaut ? this.y + 38 : this.y + 25) - (this.isCrouching ? (this.isJuggernaut ? 28 : 20) : 0);
       const rawAng = Math.atan2(this.input.mousePos.y - centerY, this.input.mousePos.x - centerX);
       const facingLeft = Math.abs(rawAng) > Math.PI / 2;
@@ -1473,7 +1488,7 @@ function getWeaponPickupDelayMs(wType) {
         const lFacingLeft = Math.abs(ls.angle) > Math.PI / 2;
         const lWeaponY = (this.isCrouching ? 8 : -2) * scale * (lFacingLeft ? -1 : 1);
         const lCos = Math.cos(ls.angle), lSin = Math.sin(ls.angle);
-        const ox = (this.isJuggernaut ? this.x + 24 : this.x + 12) - lSin * lWeaponY;
+        const ox = (this.isJuggernaut ? this.x + 18 : this.x + 12) - lSin * lWeaponY;
         const oy = ((this.isJuggernaut ? this.y + 38 : this.y + 25) - (this.isCrouching ? (this.isJuggernaut ? 28 : 20) : 0)) + lCos * lWeaponY;
         const range = lw.range || 2000;
         const ex = ox + Math.cos(ls.angle) * range;
@@ -1495,9 +1510,10 @@ function getWeaponPickupDelayMs(wType) {
             if (room.isJuggernautRound && !this.isJuggernaut && !tgt.isJuggernaut) continue;
             const lastHit = ls.hitAt.get(tgt.id) || 0;
             if (ls.elapsed - lastHit < tickEvery) continue;
-            const tcx = tgt.x + (tgt.w || 32) * 0.5;
-            const tcy = tgt.y + (tgt.h || 50) * 0.5;
-            if (distToSeg(tcx, tcy) <= halfW + 18) {
+            const hb = getFighterHurtbox(tgt.x, tgt.y, !!tgt.isCrouching, !!tgt.isJuggernaut);
+            const tcx = hb.x + hb.w * 0.5;
+            const tcy = hb.y + hb.h * 0.5;
+            if (distToSeg(tcx, tcy) <= halfW + hb.w * 0.55) {
               ls.hitAt.set(tgt.id, ls.elapsed);
               const applied = tgt.buffAegis > 0 ? Math.max(1, Math.round(dmg * 0.5)) : dmg;
               tgt.health = Math.max(0, (tgt.health || 0) - applied);
@@ -1652,7 +1668,7 @@ function getWeaponPickupDelayMs(wType) {
   }
   _fireHarpoonShot(projectiles, room, now) {
     const w = WEAPONS.harpoon;
-    const centerX = this.isJuggernaut ? this.x + 24 : this.x + 12;
+    const centerX = this.isJuggernaut ? this.x + 18 : this.x + 12;
     const centerY = (this.isJuggernaut ? this.y + 38 : this.y + 25) - (this.isCrouching ? (this.isJuggernaut ? 28 : 20) : 0);
     const scale = this.isJuggernaut ? 1.5 : 1;
     const facingLeft = Math.abs(this.angle || 0) > Math.PI / 2;
@@ -1754,7 +1770,7 @@ function getWeaponPickupDelayMs(wType) {
     this.animT = k >= 0.35 ? 20 : 14;
     const baseDmg = Math.round(w.dmg + (w.maxDmg - w.dmg) * k);
     const dmg = this.isJuggernaut ? baseDmg * 2 : baseDmg;
-    const centerX = this.isJuggernaut ? this.x + 24 : this.x + 16;
+    const centerX = this.isJuggernaut ? this.x + 18 : this.x + 16;
     const centerY = (this.isJuggernaut ? this.y + 42 : this.y + 25) - (this.isCrouching ? 20 : 0);
     const dir = Math.cos(this.angle) >= 0 ? 1 : -1;
     const reach = (this.isJuggernaut ? 132 : 96);
@@ -1948,7 +1964,7 @@ function getWeaponPickupDelayMs(wType) {
     const w = WEAPONS.lightning_staff;
     if (!room) return;
     this.lastFireTime = now;
-    const centerX = this.isJuggernaut ? this.x + 24 : this.x + 16;
+    const centerX = this.isJuggernaut ? this.x + 18 : this.x + 16;
     const centerY = (this.isJuggernaut ? this.y + 42 : this.y + 25) - (this.isCrouching ? 20 : 0);
     const mp = this.input && this.input.mousePos;
     let tx, ty;
@@ -1993,7 +2009,7 @@ function getWeaponPickupDelayMs(wType) {
   }
   fire(projectiles, room, now, onEvent) {
     if (!now) now = Date.now();
-    const centerX = this.isJuggernaut ? this.x + 24 : this.x + 12;
+    const centerX = this.isJuggernaut ? this.x + 18 : this.x + 12;
     const centerY = (this.isJuggernaut ? this.y + 38 : this.y + 25) - (this.isCrouching ? (this.isJuggernaut ? 28 : 20) : 0);
     if (!this.weapon) {
       const punchCd = this._punchCd || 500;
@@ -2391,7 +2407,7 @@ function getWeaponPickupDelayMs(wType) {
     const ammo = this.weapon.ammo;
     this.weapon = null;
     if (typeof ammo === "number" && ammo <= 0) return;
-    const centerX = this.isJuggernaut ? this.x + 24 : this.x + 16;
+    const centerX = this.isJuggernaut ? this.x + 18 : this.x + 16;
     const centerY = (this.isJuggernaut ? this.y + 42 : this.y + 25) - (this.isCrouching ? 20 : 0);
     const vx = (Math.random() - 0.5) * 4;
     const vy = -(4.5 + Math.random() * 2);
@@ -2417,7 +2433,7 @@ function getWeaponPickupDelayMs(wType) {
     const speed = 20;
     const vx = Math.cos(this.angle) * speed;
     const vy = Math.sin(this.angle) * speed;
-    const centerX = this.isJuggernaut ? this.x + 24 : this.x + 16;
+    const centerX = this.isJuggernaut ? this.x + 18 : this.x + 16;
     const centerY = (this.isJuggernaut ? this.y + 42 : this.y + 25) - (this.isCrouching ? 20 : 0);
     const scale = this.isJuggernaut ? 1.5 : 1;
     const weaponY = (this.isCrouching ? 8 : -2) * scale;
@@ -2776,16 +2792,18 @@ class Projectile {
       if (room && room.modeType === "team" && this.owner && f.team && f.team === this.owner.team) continue;
       if (room && room.isJuggernautRound && this.owner && f !== this.owner && !this.owner.isJuggernaut && !f.isJuggernaut) continue;
       if (this.hitTargets && this.hitTargets.includes(f.id)) continue;
-      let fx = f.x, fy = f.y, fw = f.w, fh = f.h;
+      let hx = f.x, hy = f.y, isC = !!f.isCrouching, isJg = !!f.isJuggernaut;
       if (rewindMs > 0 && f !== this.owner && f._posHist && f._posHist.length > 0) {
         const hist = samplePosHistory(f._posHist, nowRew);
         if (hist) {
-          fx = hist.x;
-          fy = hist.y;
-          fw = hist.w;
-          fh = hist.h;
+          hx = hist.x;
+          hy = hist.y;
+          if (hist.c !== void 0) isC = !!hist.c;
+          if (hist.jg !== void 0) isJg = !!hist.jg;
         }
       }
+      const hb = getFighterHurtbox(hx, hy, isC, isJg);
+      const fx = hb.x, fy = hb.y, fw = hb.w, fh = hb.h;
       if (this.x < fx + fw && this.x + this.w > fx && this.y < fy + fh && this.y + this.h > fy) {
         if (checkParry(f, this)) {
           if (room) {
@@ -2821,14 +2839,14 @@ class Projectile {
         let isHeadshot = false;
         let isLegshot = false;
         const noHeadshot = this.noHeadshot || this.type === "blood_bolt" || this.isPunch && this.owner && this.owner.perk === "martial_artist";
-        const fH = fh || (f.isJuggernaut ? 84 : 56);
-        const headH = f.isJuggernaut ? 22 : 15;
+        const fH = fh;
+        const headH = hb.headH;
         const hitCenterY = this.y + (this.h || 0) * 0.5;
         const relY = (hitCenterY - fy) / fH;
         const isRangedHit = !this.isPunch && this.type !== "blood_bolt" && this.type !== "melee_sword" && this.type !== "melee_javelin" && this.type !== "melee_javelin_throw" && this.type !== "missile" && this.type !== "grenade" && this.type !== "freeze";
         if (!noHeadshot && hitCenterY <= fy + headH) {
           isHeadshot = true;
-        } else if (isRangedHit && !f.isCrouching && relY >= 0.7) {
+        } else if (isRangedHit && !isC && relY >= hb.legRatio) {
           isLegshot = true;
         }
         const isSpleef = room && room.currentStage && room.currentStage.mutator === "spleef";
@@ -3291,7 +3309,7 @@ class Projectile {
       if (this.owner && this.owner.perk === "demolition") area *= 1.2;
       if (this.type === "missile" && room) {
         if (this.owner && !this.owner.isDead && this.owner.perk !== "demolition") {
-          const ownerCX = this.owner.isJuggernaut ? this.owner.x + 24 : this.owner.x + 16;
+          const ownerCX = this.owner.isJuggernaut ? this.owner.x + 18 : this.owner.x + 16;
           const ownerCY = this.owner.isJuggernaut ? this.owner.y + 42 : this.owner.y + 25;
           const ownerDist = Math.hypot(ownerCX - this.x, ownerCY - this.y);
           if (ownerDist < 120) {
@@ -3347,8 +3365,9 @@ class Projectile {
           if (room && room.modeType === "team" && e.team && e.team === this.owner.team) return;
           if (room && room.isJuggernautRound && !this.owner.isJuggernaut && !e.isJuggernaut) return;
         }
-        const centerX = isFighter ? (e.isJuggernaut ? e.x + 24 : e.x + 16) : e.x + (e.w || 50) / 2;
-        const centerY = isFighter ? (e.isJuggernaut ? e.y + 42 : e.y + 25) - (e.isCrouching ? 20 : 0) : e.y + (e.h || 50) / 2;
+        const eHb = isFighter ? getFighterHurtbox(e.x, e.y, !!e.isCrouching, !!e.isJuggernaut) : null;
+        const centerX = isFighter ? (eHb.x + eHb.w * 0.5) : e.x + (e.w || 50) / 2;
+        const centerY = isFighter ? (eHb.y + eHb.h * 0.5) : e.y + (e.h || 50) / 2;
         const d = Math.hypot(centerX - this.x, centerY - this.y);
         if (d < area) {
           if (isFighter && e.buffAegis && (this.type === "grenade" || this.type === "freeze" || (this.type === "missile" && e !== target && e !== this.owner))) {
@@ -4099,7 +4118,9 @@ function samplePosHistory(hist, targetTs) {
         x: a.x + (b.x - a.x) * t,
         y: a.y + (b.y - a.y) * t,
         w: b.w,
-        h: b.h
+        h: b.h,
+        c: b.c,
+        jg: b.jg
       };
     }
   }

@@ -1,6 +1,18 @@
 const VIEW_W = 1600;
 const VIEW_H = 800;
 const PLAYER_BODY_COLOR = "#ed4245";
+function getFighterHurtbox(f) {
+  const x = f.x || 0;
+  const y = f.y || 0;
+  const isC = !!(f.isCrouching || f.anim === "crouch");
+  const isJg = !!(f.jg || f.isJuggernaut);
+  if (isJg) {
+    if (isC) return { x, y: y - 19, w: 36, h: 75, headH: 30, legRatio: 0.72 };
+    return { x, y: y - 8, w: 36, h: 92, headH: 30, legRatio: 0.72 };
+  }
+  if (isC) return { x, y: y - 14, w: 24, h: 50, headH: 20, legRatio: 0.72 };
+  return { x, y: y - 6, w: 24, h: 62, headH: 20, legRatio: 0.72 };
+}
 const PERK_DESC = {
   none: "No perk equipped.",
   vampire: "Heal for a portion of damage dealt with melee.",

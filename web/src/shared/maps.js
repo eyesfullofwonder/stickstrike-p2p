@@ -415,9 +415,9 @@ const STAGES = [
       // Tier 1: outer thin ledges + twin solid escape shelves + central glass hatch
       { x: 245, y: 375, w: 110, h: 18, type: "thin" },
       { x: 1245, y: 375, w: 110, h: 18, type: "thin" },
-      { x: 360, y: 345, w: 300, h: 26 },
-      { x: 940, y: 345, w: 300, h: 26 },
-      { x: 730, y: 345, w: 140, h: 20, type: "glass", breakable: true, hp: 45 },
+      { x: 360, y: 336, w: 300, h: 22 },
+      { x: 940, y: 336, w: 300, h: 22 },
+      { x: 730, y: 336, w: 140, h: 20, type: "glass", breakable: true, hp: 45 },
       // Tier 2: chimney ledges
       { x: 430, y: 255, w: 150, h: 18, type: "thin" },
       { x: 1020, y: 255, w: 150, h: 18, type: "thin" },

@@ -3709,7 +3709,7 @@ function stepLocalGuestPhysics(f, dt) {
     _localPhys.prevY = _localPhys.y;
     _localPhys.dx = 0;
     _localPhys.dy = f.dy || 0;
-    _localPhys.w = f.jg ? 48 : 24;
+    _localPhys.w = f.jg ? 36 : 24;
     _localPhys.h = f.jg ? f.isCrouching ? 56 : 84 : f.isCrouching ? 36 : 56;
     _localPhys.grounded = !!f.grounded;
     _localPhys.jumping = !_localPhys.grounded;
@@ -3902,9 +3902,12 @@ function stepLocalGuestPhysics(f, dt) {
     }
     const checkSolidX = (ent, ew, eh) => {
       if (_localPhys.x < ent.x + ew && _localPhys.x + _localPhys.w > ent.x && _localPhys.y + 5 < ent.y + eh && _localPhys.y + _localPhys.h - 14 > ent.y) {
-        touchedWall = true;
         const overlapLeft = _localPhys.x + _localPhys.w - ent.x;
         const overlapRight = ent.x + ew - _localPhys.x;
+        if (prevLocalX < ent.x + ew - 2 && prevLocalX + _localPhys.w > ent.x + 2 && Math.min(overlapLeft, overlapRight) > 16) {
+          return;
+        }
+        touchedWall = true;
         if (overlapLeft < overlapRight) {
           _localPhys.x = ent.x - _localPhys.w;
           wallSide = -1;
@@ -4187,7 +4190,7 @@ function applySnapshotInterpolation(now) {
       localDeathSlowLag = maxLag * Math.max(0, ease);
     }
   }
-  const dynamicDelay = (inSlowMoInterp ? 76 : (isLocalHost ? 36 : Math.max(55, Math.min(100, (displayPing || 20) * 0.5 + 45)))) + localDeathSlowLag;
+  const dynamicDelay = (inSlowMoInterp ? 145 : (isLocalHost ? 36 : Math.max(55, Math.min(100, (displayPing || 20) * 0.5 + 45)))) + localDeathSlowLag;
   const renderTs = now - snapClockOffset - dynamicDelay;
   let snapA = snapBuffer[0];
   let snapB = snapBuffer[1];
@@ -4209,7 +4212,7 @@ function applySnapshotInterpolation(now) {
   const span = snapB.ts - snapA.ts;
   const alpha = span > 0 ? Math.max(0, Math.min(1, (renderTs - snapA.ts) / span)) : 1;
   snapInterpActive = true;
-  const selfRenderTs = now - snapClockOffset - (inSlowMoInterp ? 76 : 38);
+  const selfRenderTs = now - snapClockOffset - (inSlowMoInterp ? 145 : 38);
   let selfA = snapBuffer[0], selfB = snapBuffer[1];
   if (selfRenderTs <= snapBuffer[0].ts) {
     selfA = snapBuffer[0];
@@ -6073,22 +6076,6 @@ function draw() {
   if (typeof drawBackDecors === "function") {
     drawBackDecors(ctx, gameState.decors, gameState.stageTheme || gameState.theme, cullLeft, cullRight, now, gameState.platforms, gameState.stageId);
   }
-  if (gameState.stageHazard === "lava" && gameState.hazards) {
-    const lavaY = gameState.hazards.lavaY;
-    const dw = WORLD_W || 1600;
-    const dh = WORLD_H || 800;
-    if (window.SSGlow && window.SSGlow.isEnabled()) {
-      const lavaPulse = 0.72 + Math.sin(now * 0.005) * 0.14;
-      window.SSGlow.drawRect(ctx, "strip_fire", -1e3, lavaY - 96, dw + 2e3, 98, lavaPulse);
-    } else {
-      ctx.fillStyle = "rgba(255, 71, 87, 0.25)";
-      ctx.fillRect(-1e3, lavaY - 14, dw + 2e3, 14);
-    }
-    ctx.fillStyle = "#ff4757";
-    ctx.fillRect(-1e3, lavaY, dw + 2e3, dh * 2);
-    ctx.fillStyle = "#ffa502";
-    ctx.fillRect(-1e3, lavaY, dw + 2e3, 10);
-  }
   if (gameState.blackHole) {
     const bh = gameState.blackHole;
     const r = bh.r || 30;
@@ -6244,94 +6231,7 @@ function draw() {
       ctx.restore();
     }
   }
-  if (gameState.suddenDeath > 0) {
-    _sdVisualAlpha = Math.min(1, _sdVisualAlpha + dt * 1.25);
-    if (_sdVisualInset <= 0.1) _sdVisualInset = gameState.suddenDeath;
-    else _sdVisualInset += (gameState.suddenDeath - _sdVisualInset) * (1 - Math.exp(-14 * dt));
-  } else {
-    _sdVisualAlpha = Math.max(0, _sdVisualAlpha - dt * 2.6);
-    if (_sdVisualAlpha <= 0) _sdVisualInset = 0;
-  }
-  if (_sdVisualAlpha > 0.01 && _sdVisualInset > 0) {
-    const sd = _sdVisualInset;
-    const dw = currentWorldW || 1600;
-    const dh = currentWorldH || 800;
-    const pulse = 0.65 + 0.35 * Math.sin(now * 0.012);
-    ctx.save();
-    ctx.globalAlpha = _sdVisualAlpha;
-    const drawZone = (zx, zw, edgeX) => {
-      if (zw <= 0) return;
-      const g = ctx.createLinearGradient(edgeX, 0, edgeX < dw * 0.5 ? edgeX - 240 : edgeX + 240, 0);
-      g.addColorStop(0, "rgba(239, 68, 68, 0.44)");
-      g.addColorStop(1, "rgba(127, 29, 29, 0.78)");
-      ctx.fillStyle = g;
-      ctx.fillRect(zx, -400, zw, dh + 800);
-      ctx.strokeStyle = `rgba(254, 202, 202, ${(0.14 * pulse).toFixed(2)})`;
-      ctx.lineWidth = 2;
-      const shift = (now * 0.05) % 28;
-      for (let sy = -400 + shift; sy < dh + 400; sy += 28) {
-        ctx.beginPath();
-        ctx.moveTo(zx, sy);
-        ctx.lineTo(zx + zw, sy + 18);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(edgeX, -400);
-      ctx.lineTo(edgeX, dh + 400);
-      ctx.stroke();
-      ctx.strokeStyle = "#fff1f2";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(edgeX, -400);
-      ctx.lineTo(edgeX, dh + 400);
-      ctx.stroke();
-    };
-    drawZone(-1200, sd + 1200, sd);
-    drawZone(dw - sd, sd + 1200, dw - sd);
-    ctx.restore();
-  }
-  if (gameState.stageHazard === "saws" && gameState.hazards) {
-    const wl = gameState.hazards.wallL;
-    const wr = gameState.hazards.wallR;
-    const dw = WORLD_W || 1600;
-    const dh = WORLD_H || 800;
-    ctx.fillStyle = "#2f3136";
-    ctx.strokeStyle = "#ed4245";
-    ctx.lineWidth = 4;
-    if (wl > -500) {
-      ctx.fillRect(-1e3, 0, wl + 1e3, dh);
-      ctx.beginPath();
-      ctx.moveTo(wl, 0);
-      ctx.lineTo(wl, dh);
-      ctx.stroke();
-      ctx.fillStyle = "#ed4245";
-      for (let y = 0; y < dh; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(wl, y);
-        ctx.lineTo(wl + 30, y + 20);
-        ctx.lineTo(wl, y + 40);
-        ctx.fill();
-      }
-    }
-    if (wr < dw + 500) {
-      ctx.fillStyle = "#2f3136";
-      ctx.fillRect(wr, 0, dw + 1e3, dh);
-      ctx.beginPath();
-      ctx.moveTo(wr, 0);
-      ctx.lineTo(wr, dh);
-      ctx.stroke();
-      ctx.fillStyle = "#ed4245";
-      for (let y = 0; y < dh; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(wr, y);
-        ctx.lineTo(wr - 30, y + 20);
-        ctx.lineTo(wr, y + 40);
-        ctx.fill();
-      }
-    }
-  }
+  // Sudden Death and Saws are rendered later (after pickups, fighters & weapons) so they always appear in front.
   // Pre-rendered 2x ImageBitmap cache for BOX A (wooden supply crate) & TNT A (red dynamite crate)
   if (!window._boxSprites) {
     const _buildBoxSprite = (isTnt) => {
@@ -6759,7 +6659,7 @@ function draw() {
     for (let i = 0; i < gameState.fighters.length; i++) {
       const f = gameState.fighters[i];
       if (!f.isDead && !f.spec && !(f.phantom > 0 && f.id !== myId) && f.x + 80 >= cullLeft && f.x - 80 <= cullRight && f.y + 80 >= cullTop && f.y - 80 <= cullBottom) {
-        const auraX = f.jg ? f.x + 24 : f.x + 16;
+        const auraX = f.jg ? f.x + 18 : f.x + 16;
         const auraY = f.jg ? f.y + 38 - (f.isCrouching ? 28 : 0) : f.y + 25 - (f.isCrouching ? 20 : 0);
         Cosmetics.spawnAuraParticles(auraX, auraY, f.aura, particles, now);
       }
@@ -6836,7 +6736,7 @@ function draw() {
     if (f.id === myId) {
       const scAim = f.jg ? 1.5 : 1;
       const isCrouchAim = !!f.isCrouching || f.anim === "crouch";
-      const cX = f.jg ? f.x + 24 : f.x + 12;
+      const cX = f.jg ? f.x + 18 : f.x + 12;
       const cY = (f.jg ? f.y + 38 : f.y + 25) - (isCrouchAim ? (f.jg ? 28 : 20) : 0) + (f._weaponBobY || 0) * scAim;
       const rawAng = Math.atan2(mousePos.y - cY, mousePos.x - cX);
       const aimLeft = Math.abs(rawAng) > Math.PI / 2;
@@ -6861,7 +6761,13 @@ function draw() {
   }
   if (typeof renderMeleeSlashes === "function") renderMeleeSlashes(ctx, frameNow);
   if (gameState.stageHazard === "poison_rise" && gameState.hazards && gameState.hazards.poisonY !== void 0) {
-    const py = gameState.hazards.poisonY;
+    const rawPy = gameState.hazards.poisonY;
+    if (typeof window._dispPoisonY !== "number" || Math.abs(rawPy - window._dispPoisonY) > 120) {
+      window._dispPoisonY = rawPy;
+    } else {
+      window._dispPoisonY += (rawPy - window._dispPoisonY) * (1 - Math.exp(-16 * dt));
+    }
+    const py = window._dispPoisonY;
     const dw = WORLD_W || 1600;
     const dh = WORLD_H || 800;
     if (window.SSGlow && window.SSGlow.isEnabled()) {
@@ -6938,7 +6844,7 @@ function draw() {
     if (f._hudY === void 0 || Math.abs(targetHudY - f._hudY) > 120) f._hudY = targetHudY;
     else f._hudY += (targetHudY - f._hudY) * hudLerp;
     const isMeHud = f.id === myId;
-    const centerX = f.jg ? f.x + 24 : f.x + 16;
+    const centerX = f.jg ? f.x + 18 : f.x + 16;
     const isTeamHudF = !!(gameState.mode && gameState.mode.type === "team");
     const nameY = f.jg ? f._hudY - 85 : f._hudY - 55;
     if (isMeHud) {
@@ -7593,7 +7499,7 @@ function draw() {
       const lCrouchT = typeof f._smoothCrouchT === "number" ? f._smoothCrouchT : (f.isCrouching ? 1 : 0);
       const lWeaponY = (-2 + lCrouchT * 10) * sc * (lFacingLeft ? -1 : 1);
       const lCos = Math.cos(dispA), lSin = Math.sin(dispA);
-      const lBaseX = (f.jg ? f.x + 24 : f.x + 12) - lSin * lWeaponY;
+      const lBaseX = (f.jg ? f.x + 18 : f.x + 12) - lSin * lWeaponY;
       const lBaseY = ((f.jg ? f.y + 38 : f.y + 25) - (f.isCrouching ? (f.jg ? 28 : 20) : 0) + (f._weaponBobY || 0) * sc) + lCos * lWeaponY;
       const lx0 = lBaseX + lCos * (46 * sc);
       const ly0 = lBaseY + lSin * (46 * sc);
@@ -7807,8 +7713,8 @@ function draw() {
       for (let i = 0; i < gameState.fighters.length; i++) {
         const f = gameState.fighters[i];
         if (!f || f.id === awpF.id || f.isDead || f.spec) continue;
-        const fw = f.jg ? 48 : 32, fh = f.jg ? 84 : 50;
-        if (px >= f.x && px <= f.x + fw && py >= f.y && py <= f.y + fh) {
+        const hb = typeof getFighterHurtbox === "function" ? getFighterHurtbox(f) : { x: f.x, y: f.y, w: f.jg ? 36 : 24, h: f.jg ? 84 : 56 };
+        if (px >= hb.x && px <= hb.x + hb.w && py >= hb.y && py <= hb.y + hb.h) {
           hitDist = d;
           hitEnemy = true;
           hitEnemyId = f.id;
@@ -7893,8 +7799,8 @@ function draw() {
       for (let i = 0; i < gameState.fighters.length; i++) {
         const f = gameState.fighters[i];
         if (!f || f.id === myId || f.isDead || f.spec) continue;
-        const fw = f.jg ? 48 : 32, fh = f.jg ? 84 : 50;
-        if (px >= f.x && px <= f.x + fw && py >= f.y && py <= f.y + fh) {
+        const hb = typeof getFighterHurtbox === "function" ? getFighterHurtbox(f) : { x: f.x, y: f.y, w: f.jg ? 36 : 24, h: f.jg ? 84 : 56 };
+        if (px >= hb.x && px <= hb.x + hb.w && py >= hb.y && py <= hb.y + hb.h) {
           hitF = true;
           break;
         }
@@ -8282,7 +8188,472 @@ function draw() {
     ctx.stroke();
     ctx.restore();
   }
+  if (gameState.suddenDeath > 0) {
+    _sdVisualAlpha = Math.min(1, _sdVisualAlpha + dt * 1.25);
+    if (_sdVisualInset <= 0.1) _sdVisualInset = gameState.suddenDeath;
+    else _sdVisualInset += (gameState.suddenDeath - _sdVisualInset) * (1 - Math.exp(-14 * dt));
+  } else {
+    _sdVisualAlpha = Math.max(0, _sdVisualAlpha - dt * 2.6);
+    if (_sdVisualAlpha <= 0) _sdVisualInset = 0;
+  }
+  if (_sdVisualAlpha > 0.01 && _sdVisualInset > 0) {
+    const sd = _sdVisualInset;
+    const dw = currentWorldW || 1600;
+    const dh = currentWorldH || 800;
+    const pulse = 0.65 + 0.35 * Math.sin(now * 0.012);
+    ctx.save();
+    ctx.globalAlpha = _sdVisualAlpha;
+    const drawZone = (zx, zw, edgeX) => {
+      if (zw <= 0) return;
+      const g = ctx.createLinearGradient(edgeX, 0, edgeX < dw * 0.5 ? edgeX - 240 : edgeX + 240, 0);
+      g.addColorStop(0, "rgba(239, 68, 68, 0.44)");
+      g.addColorStop(1, "rgba(127, 29, 29, 0.78)");
+      ctx.fillStyle = g;
+      ctx.fillRect(zx, -400, zw, dh + 800);
+      ctx.strokeStyle = `rgba(254, 202, 202, ${(0.14 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      const shift = (now * 0.05) % 28;
+      for (let sy = -400 + shift; sy < dh + 400; sy += 28) {
+        ctx.beginPath();
+        ctx.moveTo(zx, sy);
+        ctx.lineTo(zx + zw, sy + 18);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, -400);
+      ctx.lineTo(edgeX, dh + 400);
+      ctx.stroke();
+      ctx.strokeStyle = "#fff1f2";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, -400);
+      ctx.lineTo(edgeX, dh + 400);
+      ctx.stroke();
+    };
+    drawZone(-1200, sd + 1200, sd);
+    drawZone(dw - sd, sd + 1200, dw - sd);
+    ctx.restore();
+  }
+  if (gameState.stageHazard === "saws" && gameState.hazards) {
+    const rawWl = gameState.hazards.wallL;
+    const rawWr = gameState.hazards.wallR;
+    if (typeof window._dispSawL !== "number" || Math.abs(rawWl - window._dispSawL) > 120) window._dispSawL = rawWl;
+    else window._dispSawL += (rawWl - window._dispSawL) * (1 - Math.exp(-16 * dt));
+    if (typeof window._dispSawR !== "number" || Math.abs(rawWr - window._dispSawR) > 120) window._dispSawR = rawWr;
+    else window._dispSawR += (rawWr - window._dispSawR) * (1 - Math.exp(-16 * dt));
+    const wl = window._dispSawL;
+    const wr = window._dispSawR;
+    const dw = WORLD_W || 1600;
+    const dh = WORLD_H || 800;
+
+    // Pre-baked 128x128 spinning circular saw blade & 28x128 industrial hazard rail (ImageBitmap, 0 per-frame gradients)
+    if (!window._sawSprites) {
+      const bladeC = document.createElement("canvas");
+      bladeC.width = 128;
+      bladeC.height = 128;
+      const bg = bladeC.getContext("2d");
+      bg.translate(64, 64);
+      const teeth = 14;
+      const rOut = 59, rIn = 44;
+      bg.beginPath();
+      for (let t = 0; t < teeth; t++) {
+        const a0 = (t / teeth) * Math.PI * 2;
+        const aTip = a0 + (Math.PI * 2 / teeth) * 0.22;
+        const aBack = a0 + (Math.PI * 2 / teeth) * 0.76;
+        const x0 = Math.cos(a0) * rIn, y0 = Math.sin(a0) * rIn;
+        const xt = Math.cos(aTip) * rOut, yt = Math.sin(aTip) * rOut;
+        const xb = Math.cos(aBack) * (rIn + 2), yb = Math.sin(aBack) * (rIn + 2);
+        if (t === 0) bg.moveTo(x0, y0);
+        else bg.lineTo(x0, y0);
+        bg.lineTo(xt, yt);
+        bg.lineTo(xb, yb);
+      }
+      bg.closePath();
+      const steelG = bg.createRadialGradient(-10, -10, 6, 0, 0, rOut);
+      steelG.addColorStop(0, "#f1f5f9");
+      steelG.addColorStop(0.45, "#94a3b8");
+      steelG.addColorStop(0.82, "#475569");
+      steelG.addColorStop(1, "#cbd5e1");
+      bg.fillStyle = steelG;
+      bg.fill();
+      bg.strokeStyle = "#0f172a";
+      bg.lineWidth = 2.5;
+      bg.stroke();
+      // Subtle crimson heat/danger sheen on outer teeth rim
+      bg.strokeStyle = "rgba(239, 68, 68, 0.55)";
+      bg.lineWidth = 3;
+      bg.beginPath();
+      bg.arc(0, 0, rIn + 6, 0, Math.PI * 2);
+      bg.stroke();
+      // Machined cooling slots
+      bg.strokeStyle = "#1e293b";
+      bg.lineWidth = 2.2;
+      bg.beginPath();
+      bg.arc(0, 0, 32, 0, Math.PI * 2);
+      bg.stroke();
+      for (let s = 0; s < 4; s++) {
+        const sa = s * Math.PI * 0.5;
+        bg.fillStyle = "#1e293b";
+        bg.beginPath();
+        bg.arc(Math.cos(sa) * 26, Math.sin(sa) * 26, 4, 0, Math.PI * 2);
+        bg.fill();
+      }
+      // Heavy center hub & warning core
+      bg.fillStyle = "#1e2433";
+      bg.beginPath();
+      bg.arc(0, 0, 16, 0, Math.PI * 2);
+      bg.fill();
+      bg.strokeStyle = "#64748b";
+      bg.lineWidth = 2;
+      bg.stroke();
+      bg.fillStyle = "#ef4444";
+      bg.beginPath();
+      bg.arc(0, 0, 7.5, 0, Math.PI * 2);
+      bg.fill();
+      bg.fillStyle = "#fecaca";
+      bg.beginPath();
+      bg.arc(-2, -2, 2.5, 0, Math.PI * 2);
+      bg.fill();
+
+      const railC = document.createElement("canvas");
+      railC.width = 28;
+      railC.height = 128;
+      const rg = railC.getContext("2d");
+      rg.fillStyle = "#181c24";
+      rg.fillRect(0, 0, 28, 128);
+      // Yellow/black industrial hazard stripe band down the center
+      rg.save();
+      rg.beginPath();
+      rg.rect(5, 0, 14, 128);
+      rg.clip();
+      rg.fillStyle = "#eab308";
+      rg.fillRect(5, 0, 14, 128);
+      rg.fillStyle = "#111318";
+      for (let sy = -32; sy < 160; sy += 24) {
+        rg.beginPath();
+        rg.moveTo(5, sy);
+        rg.lineTo(19, sy + 12);
+        rg.lineTo(19, sy + 24);
+        rg.lineTo(5, sy + 12);
+        rg.closePath();
+        rg.fill();
+      }
+      rg.restore();
+      // Steel edge rails & rivets
+      rg.fillStyle = "#334155";
+      rg.fillRect(0, 0, 5, 128);
+      rg.fillRect(19, 0, 6, 128);
+      rg.fillStyle = "#ef4444";
+      rg.fillRect(25, 0, 3, 128);
+      rg.fillStyle = "#94a3b8";
+      for (let ry = 16; ry < 128; ry += 32) {
+        rg.fillRect(21, ry, 2, 4);
+      }
+
+      const entry = { blade: bladeC, rail: railC };
+      window._sawSprites = entry;
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(bladeC).then((b) => { entry.blade = b; }).catch(() => {});
+        createImageBitmap(railC).then((b) => { entry.rail = b; }).catch(() => {});
+      }
+    }
+
+    const sawSpr = window._sawSprites;
+    const bladeSize = 96;
+    const bladeStep = 86;
+    const spinAng = now * 0.011;
+    const sawGlowOn = !!(window.SSGlow && window.SSGlow.isEnabled());
+
+    const drawSawWall = (edgeX, isLeft) => {
+      // 1. Semi-transparent dark crimson-charcoal danger veil behind the steel rail
+      ctx.fillStyle = "rgba(12, 10, 18, 0.72)";
+      if (isLeft) ctx.fillRect(-1e3, -200, edgeX + 1e3, dh + 400);
+      else ctx.fillRect(edgeX, -200, dw - edgeX + 1e3, dh + 400);
+
+      // Subtle red hazard tint along the inner edge
+      ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+      if (isLeft) ctx.fillRect(edgeX - 48, -200, 48, dh + 400);
+      else ctx.fillRect(edgeX, -200, 48, dh + 400);
+
+      // 2. Spinning circular saw blades mounted inside the steel rail so teeth tips land exactly on the kill line (edgeX ± 26)
+      const dir = isLeft ? 1 : -1;
+      for (let by = 40; by <= dh - 20; by += bladeStep) {
+        const bx = edgeX - dir * 18;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(isLeft ? spinAng + by * 0.02 : -spinAng - by * 0.02);
+        ctx.drawImage(sawSpr.blade, -bladeSize * 0.5, -bladeSize * 0.5, bladeSize, bladeSize);
+        ctx.restore();
+        if (sawGlowOn) {
+          window.SSGlow.drawRadial(ctx, "red", edgeX + dir * 10, by, 30, 0.38);
+        }
+      }
+
+      // 3. Industrial hazard-stripe steel beam rail (tiled vertically)
+      ctx.save();
+      if (isLeft) {
+        ctx.translate(edgeX - 28, 0);
+      } else {
+        ctx.translate(edgeX + 28, 0);
+        ctx.scale(-1, 1);
+      }
+      for (let ry = -128; ry < dh + 256; ry += 128) {
+        ctx.drawImage(sawSpr.rail, 0, ry, 28, 128);
+      }
+      ctx.restore();
+
+      if (window.SS_HITBOX_DEBUG) {
+        const killX = edgeX + dir * 26;
+        ctx.save();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(killX, -40);
+        ctx.lineTo(killX, dh + 40);
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+
+    if (wl > -180) drawSawWall(wl, true);
+    if (wr < dw + 180) drawSawWall(wr, false);
+  } else {
+    window._dispSawL = void 0;
+    window._dispSawR = void 0;
+  }
+  if (gameState.stageHazard === "lava" && gameState.hazards) {
+    const rawLavaY = gameState.hazards.lavaY;
+    if (typeof window._dispLavaY !== "number" || Math.abs(rawLavaY - window._dispLavaY) > 120) {
+      window._dispLavaY = rawLavaY;
+    } else {
+      window._dispLavaY += (rawLavaY - window._dispLavaY) * (1 - Math.exp(-16 * dt));
+    }
+    const lavaY = window._dispLavaY;
+    const dw = WORLD_W || 1600;
+    const dh = WORLD_H || 800;
+    if (lavaY < dh + 220) {
+      const lavaGlowOn = !!(window.SSGlow && window.SSGlow.isEnabled());
+      const visL = Math.max(-400, (cullLeft || 0) - 120);
+      const visR = Math.min(dw + 400, (cullRight || dw) + 120);
+      const visBottom = dh + 140;
+      const tSec = now * 0.001;
+
+      // 1. Rising heat aura above the surface (batched single-pass SSGlow)
+      if (lavaGlowOn) {
+        const lavaPulse = 0.72 + Math.sin(tSec * 4.5) * 0.14;
+        window.SSGlow.drawRect(ctx, "strip_fire", visL, lavaY - 104, visR - visL, 108, lavaPulse);
+      } else {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.22)";
+        ctx.fillRect(visL, lavaY - 18, visR - visL, 18);
+      }
+
+      // 2. Three non-overlapping undulating magma bands (ZERO ctx.clip(), 1x fill-rate!)
+      const waveY = (wx) => lavaY + Math.sin(wx * 0.022 + tSec * 3.1) * 3.0 + Math.sin(wx * 0.053 - tSec * 2.2) * 1.4;
+      const wave2Y = (wx) => lavaY + 24 + Math.sin(wx * 0.016 - tSec * 2.1) * 5.5 + Math.sin(wx * 0.039 + tSec * 1.5) * 2.4;
+      const wave3Y = (wx) => lavaY + 68 + Math.sin(wx * 0.011 + tSec * 1.3) * 7.5 + Math.cos(wx * 0.027 - tSec * 1.0) * 3.2;
+      const step = 48;
+      const x0 = Math.floor(visL / step) * step;
+      const x1 = Math.ceil(visR / step) * step;
+
+      // Precompute wave Y samples once (reused for bands + crest strokes, zero heap alloc via cached arrays)
+      if (!window._lavaWaveBuf) window._lavaWaveBuf = { x: [], y1: [], y2: [], y3: [] };
+      const wb = window._lavaWaveBuf;
+      let wn = 0;
+      for (let wx = x0; wx <= x1; wx += step) {
+        wb.x[wn] = wx;
+        wb.y1[wn] = waveY(wx);
+        wb.y2[wn] = wave2Y(wx);
+        wb.y3[wn] = wave3Y(wx);
+        wn++;
+      }
+
+      ctx.save();
+      // Band A: Hot molten orange-red upper ribbon (wave1 -> wave2)
+      ctx.beginPath();
+      ctx.moveTo(wb.x[0], wb.y1[0]);
+      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y1[i]);
+      for (let i = wn - 1; i >= 0; i--) ctx.lineTo(wb.x[i], wb.y2[i] + 3);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(220, 48, 22, 0.90)";
+      ctx.fill();
+
+      // Band B: Churning crimson mid-current ribbon (wave2 -> wave3)
+      ctx.beginPath();
+      ctx.moveTo(wb.x[0], wb.y2[0]);
+      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y2[i]);
+      for (let i = wn - 1; i >= 0; i--) ctx.lineTo(wb.x[i], wb.y3[i] + 3);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(148, 20, 22, 0.92)";
+      ctx.fill();
+
+      // Band C: Deep volcanic core (wave3 -> bottom of viewport)
+      ctx.beginPath();
+      ctx.moveTo(wb.x[0], wb.y3[0]);
+      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y3[i]);
+      ctx.lineTo(wb.x[wn - 1], visBottom);
+      ctx.lineTo(wb.x[0], visBottom);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(58, 10, 14, 0.95)";
+      ctx.fill();
+
+      // Subtle glowing current crests on Band B & Band C
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(wb.x[0], wb.y2[0]);
+      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y2[i]);
+      ctx.strokeStyle = "rgba(251, 146, 60, 0.48)";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(wb.x[0], wb.y3[0]);
+      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y3[i]);
+      ctx.strokeStyle = "rgba(220, 38, 38, 0.36)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // 3. Incandescent molten surface crest (orange rim + white-hot core)
+      ctx.beginPath();
+      ctx.moveTo(wb.x[0], wb.y1[0]);
+      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y1[i]);
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Subtle drifting subsurface magma glow pockets (batched SSGlow, zero clip/overdraw)
+      if (lavaGlowOn) {
+        for (let i = 0; i < 6; i++) {
+          const gx = ((i * 290 + tSec * (18 + (i % 3) * 7)) % (dw + 160)) - 80;
+          if (gx < visL - 80 || gx > visR + 80) continue;
+          const gy = lavaY + 48 + (i % 3) * 44 + Math.sin(tSec * 1.4 + i * 2.1) * 10;
+          if (gy < visBottom) {
+            window.SSGlow.drawRadial(ctx, "orange", gx, gy, 54 + (i % 2) * 18, 0.24);
+          }
+        }
+      }
+
+      // 4. Deterministic surface magma bubbles (0 allocations)
+      const bubbleCount = 10;
+      const spanW = Math.max(400, dw - 160);
+      for (let i = 0; i < bubbleCount; i++) {
+        const phase = (tSec * (0.42 + (i % 3) * 0.11) + i * 0.371) % 1;
+        const bx = 80 + ((i * 197.3 + Math.floor(tSec * (0.42 + (i % 3) * 0.11) + i * 0.371) * 131) % spanW);
+        if (bx < visL || bx > visR) continue;
+        const by = waveY(bx) + 2;
+        if (phase < 0.72) {
+          const grow = phase / 0.72;
+          const br = 2.5 + Math.sin(grow * Math.PI * 0.5) * (6.5 + (i % 3) * 2);
+          ctx.fillStyle = "#ea580c";
+          ctx.beginPath();
+          ctx.arc(bx, by - br * 0.35, br, Math.PI, 0);
+          ctx.fill();
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = "#fef9c3";
+          ctx.beginPath();
+          ctx.arc(bx - br * 0.32, by - br * 0.65, Math.max(1.2, br * 0.22), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (phase < 0.92) {
+          const pop = (phase - 0.72) / 0.20;
+          const pr = 7 + pop * 12;
+          ctx.globalAlpha = 1 - pop;
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 1.8 * (1 - pop * 0.6);
+          ctx.beginPath();
+          ctx.arc(bx, by - 3, pr, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+          // Tiny popping droplets
+          const dyDrop = -6 - pop * 18 + pop * pop * 22;
+          ctx.fillStyle = "#fb923c";
+          ctx.fillRect(bx - 5 - pop * 9, by + dyDrop, 3, 3);
+          ctx.fillRect(bx + 4 + pop * 9, by + dyDrop * 0.85, 2.5, 2.5);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // 5. Rising glowing embers (0 allocations)
+      const emberCount = 14;
+      for (let i = 0; i < emberCount; i++) {
+        const ep = (tSec * (0.32 + (i % 4) * 0.08) + i * 0.293) % 1;
+        const ex = 60 + ((i * 149.7 + Math.sin(tSec * 2.1 + i * 1.7) * 26) % spanW);
+        if (ex < visL || ex > visR) continue;
+        const ey = lavaY - 6 - ep * (75 + (i % 3) * 28);
+        const alpha = ep < 0.15 ? ep / 0.15 : 1 - (ep - 0.15) / 0.85;
+        const sz = (1 - ep * 0.55) * (2.2 + (i % 2) * 1.2);
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#fb923c";
+        ctx.fillRect(ex - sz * 0.5, ey - sz * 0.5, sz, sz);
+        if (lavaGlowOn && i % 3 === 0) {
+          window.SSGlow.drawRadial(ctx, "orange", ex, ey, 14, alpha * 0.45);
+        }
+      }
+      ctx.restore();
+
+      if (window.SS_HITBOX_DEBUG) {
+        ctx.save();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(visL, lavaY);
+        ctx.lineTo(visR, lavaY);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  } else {
+    window._dispLavaY = void 0;
+  }
   if (window.SSGlow && window.SSGlow.flush) window.SSGlow.flush(ctx);
+  if (window.SS_HITBOX_DEBUG && gameState.fighters) {
+    ctx.save();
+    for (let i = 0; i < gameState.fighters.length; i++) {
+      const f = gameState.fighters[i];
+      if (!f || f.isDead || f.spec) continue;
+      const isC = !!(f.isCrouching || f.anim === "crouch");
+      const isJg = !!f.jg;
+      const physW = isJg ? 36 : 24;
+      const physH = isJg ? (isC ? 56 : 84) : (isC ? 36 : 56);
+      const hb = typeof getFighterHurtbox === "function" ? getFighterHurtbox(f) : { x: f.x, y: f.y, w: physW, h: physH, headH: 20, legRatio: 0.72 };
+      // Physics box (dashed green)
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.75)";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(f.x, f.y, physW, physH);
+      ctx.setLineDash([]);
+      // Headshot zone (yellow)
+      ctx.fillStyle = "rgba(250, 204, 21, 0.20)";
+      ctx.fillRect(hb.x, hb.y, hb.w, hb.headH);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hb.x, hb.y, hb.w, hb.headH);
+      // Body zone (cyan)
+      const legStart = isC ? hb.h : Math.round(hb.h * hb.legRatio);
+      const bodyH = Math.max(0, legStart - hb.headH);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.fillRect(hb.x, hb.y + hb.headH, hb.w, bodyH);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hb.x, hb.y + hb.headH, hb.w, bodyH);
+      // Legshot zone (orange, standing only)
+      if (!isC && hb.h > legStart) {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.16)";
+        ctx.fillRect(hb.x, hb.y + legStart, hb.w, hb.h - legStart);
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(hb.x, hb.y + legStart, hb.w, hb.h - legStart);
+      }
+    }
+    ctx.restore();
+  }
   ctx.restore();
   const _pHud0 = _profOn ? performance.now() : 0;
   if (hasWideClip || hasTallClip) {

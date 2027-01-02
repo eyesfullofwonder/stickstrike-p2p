@@ -348,7 +348,7 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
         const sFacingLeft = Math.abs(ang) > Math.PI / 2;
         const sCrouchT = typeof f._smoothCrouchT === "number" ? f._smoothCrouchT : (f.isCrouching ? 1 : 0);
         const sWeaponY = (-2 + sCrouchT * 10) * sc * (sFacingLeft ? -1 : 1);
-        const sBaseX = (f.jg ? f.x + 24 : f.x + 12) - sinA * sWeaponY;
+        const sBaseX = (f.jg ? f.x + 18 : f.x + 12) - sinA * sWeaponY;
         const sBaseY = ((f.jg ? f.y + 38 : f.y + 25) - (f.isCrouching ? (f.jg ? 28 : 20) : 0)) + cosA * sWeaponY;
         addLight(sBaseX + cosA * (69 * sc), sBaseY + sinA * (69 * sc), 36 * sc, 0.68, true);
       }
@@ -363,7 +363,7 @@ function renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, d
         const sc = f.jg ? 1.5 : 1;
         const lCrouchT = typeof f._smoothCrouchT === "number" ? f._smoothCrouchT : (f.isCrouching ? 1 : 0);
         const lWeaponY = (-2 + lCrouchT * 10) * sc * (lFacingLeft ? -1 : 1);
-        const lBaseX = (f.jg ? f.x + 24 : f.x + 12) - lSin * lWeaponY;
+        const lBaseX = (f.jg ? f.x + 18 : f.x + 12) - lSin * lWeaponY;
         const lBaseY = ((f.jg ? f.y + 38 : f.y + 25) - (f.isCrouching ? (f.jg ? 28 : 20) : 0)) + lCos * lWeaponY;
         const lx0 = lBaseX + lCos * (46 * sc);
         const ly0 = lBaseY + lSin * (46 * sc);

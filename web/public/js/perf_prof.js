@@ -153,6 +153,10 @@
       if (e.key === "F9" && !e.repeat) {
         e.preventDefault();
         window.SSPerf.toggle();
+      } else if (e.key === "F8" && !e.repeat) {
+        e.preventDefault();
+        window.SS_HITBOX_DEBUG = !window.SS_HITBOX_DEBUG;
+        console.log(`[HITBOX] ${window.SS_HITBOX_DEBUG ? "ON (F8 ile kapat)" : "OFF"}`);
       }
     });
   }
