@@ -2292,9 +2292,10 @@ socket.on("vfx", (data) => {
     window._lightningFlash = 0.42;
     window._lightningLiftUntil = Date.now() + 450;
   }
-  if (data.type === "hammer_swing" || data.type === "hammer_impact" || data.type === "lightning_cast" || data.type === "blood_cost" || data.type === "blood_return" || data.type === "ice_cast" || data.type === "harpoon_snap") {
+  if (data.type === "hammer_swing" || data.type === "hammer_impact" || data.type === "lightning_cast" || data.type === "blood_cost" || data.type === "blood_return" || data.type === "ice_cast" || data.type === "harpoon_snap" || data.type === "portal_warp_vfx") {
     if (!window._specialVfx) window._specialVfx = [];
-    const durMs = data.type === "hammer_impact" ? 460 : data.type === "blood_return" ? 650 : data.type === "ice_cast" || data.type === "harpoon_snap" || data.type === "lightning_cast" ? 420 : data.type === "hammer_swing" ? 280 : 320;
+    if (data.type === "portal_warp_vfx" && window._specialVfx.length >= 24) return;
+    const durMs = data.type === "hammer_impact" ? 460 : data.type === "blood_return" ? 650 : data.type === "ice_cast" || data.type === "harpoon_snap" || data.type === "lightning_cast" ? 420 : data.type === "portal_warp_vfx" ? (data.small ? 180 : 260) : data.type === "hammer_swing" ? 280 : 320;
     window._specialVfx.push(Object.assign({}, data, { startMs: performance.now(), durMs }));
     if (data.type === "hammer_impact") {
       const hk = data.k || 0;
@@ -3700,7 +3701,7 @@ const _localPhys = {
 };
 function stepLocalGuestPhysics(f, dt) {
   const isLocalHost = window.__ssSocket && window.__ssSocket._role === "host";
-  if (isLocalHost || !f || f.isDead || f.spec || gameState.countdown > 0 || f.ice || f.isHarpoonPulled || f.jackTimer > 0) {
+  if (isLocalHost || !f || f.isDead || f.spec || gameState.countdown > 0 || f.ice || f.isHarpoonPulled || f.pw || f.jackTimer > 0) {
     _localPhys.active = false;
     return;
   }
@@ -4543,6 +4544,7 @@ socket.on("s", (s) => {
     t.laserState = src.ls || null;
     t.harpoonTether = src.htp || null;
     t.isHarpoonPulled = !!src.hpul;
+    t.pw = !!src.pw;
     t.lowGrav = !!src.lg;
     t.airDashLocked = !!src.adl;
     t.kills = src.k || 0;
@@ -5622,15 +5624,17 @@ function draw() {
         }
       }
     } else if (ath === "desert" || ath === "rocky_pass") {
-      ctx.fillStyle = "#fde68a";
-      for (let i = 0; i < 22; i++) {
-        const sp = 0.11 + (i % 3) * 0.045;
-        const p = (atSec * sp + i * 0.289) % 1;
-        const x = p * aw;
-        const y = 60 + ((i * 83.1 + Math.sin(atSec * 1.4 + i) * 24) % (ah - 100) + (ah - 100)) % (ah - 100);
-        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
-        ctx.globalAlpha = 0.26 + (i % 3) * 0.10;
-        ctx.fillRect(x, y, 3.5 + (i % 2) * 2, 1.8);
+      if (!gameState.windDir && gameState.stageId !== "wind_canyon") {
+        ctx.fillStyle = "#fde68a";
+        for (let i = 0; i < 22; i++) {
+          const sp = 0.11 + (i % 3) * 0.045;
+          const p = (atSec * sp + i * 0.289) % 1;
+          const x = p * aw;
+          const y = 60 + ((i * 83.1 + Math.sin(atSec * 1.4 + i) * 24) % (ah - 100) + (ah - 100)) % (ah - 100);
+          if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+          ctx.globalAlpha = 0.26 + (i % 3) * 0.10;
+          ctx.fillRect(x, y, 3.5 + (i % 2) * 2, 1.8);
+        }
       }
     } else if (ath === "space" || ath === "sky") {
       for (let i = 0; i < 24; i++) {
@@ -6720,10 +6724,17 @@ function draw() {
   for (let i = 0; i < gameState.pickups.length; i++) {
     const p = gameState.pickups[i];
     if (p.targetX !== void 0) {
-      const lerpFactor = 1 - Math.exp(-25 * dt);
-      p.x += (p.targetX - p.x) * lerpFactor;
-      p.y += (p.targetY - p.y) * lerpFactor;
-      if (p.targetAngle !== void 0) p.angle += (p.targetAngle - p.angle) * lerpFactor;
+      const pdx = p.targetX - p.x;
+      const pdy = p.targetY - p.y;
+      if (pdx * pdx + pdy * pdy > 14400) {
+        p.x = p.targetX;
+        p.y = p.targetY;
+      } else {
+        const lerpFactor = 1 - Math.exp(-25 * dt);
+        p.x += pdx * lerpFactor;
+        p.y += pdy * lerpFactor;
+      }
+      if (p.targetAngle !== void 0) p.angle += (p.targetAngle - p.angle) * (1 - Math.exp(-25 * dt));
     }
     if (p.x + 80 < cullLeft || p.x - 80 > cullRight || p.y + 80 < cullTop || p.y - 80 > cullBottom) continue;
     if (p._bornAt === void 0) p._bornAt = frameNow;
@@ -6734,20 +6745,12 @@ function draw() {
       : 1;
     ctx.save();
     ctx.translate(p.x + (p.w || 40) / 2, p.y + (p.h || 25) / 2);
-    if (popU < 0.85) {
+    if (popU < 0.85 && typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
       const spA = Math.sin((popU / 0.85) * Math.PI);
       ctx.save();
-      ctx.globalAlpha = spA * 0.72;
-      ctx.strokeStyle = "#fde047";
-      ctx.lineWidth = 2.0 * (1 - popU * 0.5);
-      ctx.beginPath();
-      ctx.arc(0, 0, 8 + popU * 20, 0, Math.PI * 2);
-      ctx.stroke();
-      if (typeof Cosmetics !== "undefined" && Cosmetics._drawStar4) {
-        ctx.fillStyle = "#fffef0";
-        ctx.globalAlpha = spA * 0.92;
-        Cosmetics._drawStar4(ctx, 0, 0, 12 * spA, 3.2 * spA, popU * 4.5);
-      }
+      ctx.fillStyle = "#fffef0";
+      ctx.globalAlpha = spA * 0.92;
+      Cosmetics._drawStar4(ctx, 0, 0, 12 * spA, 3.2 * spA, popU * 4.5);
       ctx.restore();
     }
     ctx.rotate(p.angle || 0);
@@ -6951,7 +6954,7 @@ function draw() {
     f._hideWeapon = !!_fp;
     f._isCatchingPickup = !!_fp;
     f._flyingPickup = _fp;
-    if (f.isDead && !f.spec) continue;
+    if ((f.isDead && !f.spec) || f.pw) continue;
     if (f.x + 140 < cullLeft || f.x - 140 > cullRight || f.y + 140 < cullTop || f.y - 140 > cullBottom) continue;
     // Dash & high-speed bumper launch afterimage ghost trail (lightweight stylized silhouette, capped pool)
     if (window.SS_EFFECTS !== "clean" && window.SS_QUALITY !== "low") {
@@ -7456,43 +7459,92 @@ function draw() {
       const prog = 1 - lb.life / (lb.maxLife || 26);
       if (lb.warn) {
         const urgency = prog;
-        const pulse = 0.5 + 0.5 * Math.sin(now * (0.022 + urgency * 0.05));
-        const halfW = 48 * (1 - urgency * 0.62);
+        const easeU = urgency * urgency;
+        const pulse = 0.5 + 0.5 * Math.sin(now * (0.018 + urgency * 0.055));
+        const halfW = 54 - easeU * 34; // Smoothly locks in from 54px -> 20px
+        const colTop = -180;
+        const colBot = _wh + 180;
+        const isHot = urgency > 0.72;
+        const tSec = now * 0.001;
         for (let li = 0; li < lb.xs.length; li++) {
           const lx = lb.xs[li];
-          const groundY = (lb.ys && lb.ys[li]) || _findStrikeY(lx);
+          // 1. Full-column ionized atmosphere glow + hot tightening core
           if (_glowOn) {
-            window.SSGlow.drawRect(ctx, "strip_lightning", lx - halfW * 1.4, -180, halfW * 2.8, _wh + 360, (0.14 + urgency * 0.24) * (0.65 + pulse * 0.35));
-            window.SSGlow.drawEllipse(ctx, urgency > 0.65 ? "gold" : "cyan", lx, groundY, 24 + halfW * 0.8, 12 + halfW * 0.25, 0.35 + urgency * 0.45);
+            window.SSGlow.drawRect(ctx, "strip_lightning", lx - halfW * 1.5, colTop, halfW * 3.0, colBot - colTop, (0.16 + easeU * 0.34) * (0.72 + pulse * 0.28));
+            if (urgency > 0.35) {
+              window.SSGlow.drawRect(ctx, "strip_lightning", lx - 10, colTop, 20, colBot - colTop, (urgency - 0.35) * 0.55 * (0.65 + pulse * 0.35));
+            }
+            window.SSGlow.drawRadial(ctx, isHot ? "gold" : "cyan", lx, 28, 46 + urgency * 32, 0.35 + easeU * 0.45);
           } else {
-            ctx.fillStyle = `rgba(239, 68, 68, ${(0.12 + urgency * 0.22 * pulse).toFixed(3)})`;
-            ctx.fillRect(lx - halfW, -180, halfW * 2, _wh + 360);
+            ctx.fillStyle = isHot
+              ? `rgba(254, 240, 138, ${(0.10 + easeU * 0.20 * pulse).toFixed(3)})`
+              : `rgba(56, 189, 248, ${(0.08 + easeU * 0.16 * pulse).toFixed(3)})`;
+            ctx.fillRect(lx - halfW, colTop, halfW * 2, colBot - colTop);
           }
-          ctx.strokeStyle = urgency > 0.68 ? `rgba(254, 240, 138, ${(0.45 + pulse * 0.45).toFixed(2)})` : `rgba(56, 189, 248, ${(0.35 + pulse * 0.35).toFixed(2)})`;
-          ctx.lineWidth = 1.6 + urgency * 1.2;
+
+          // 2. Subtle luminous central lock-on beam (brightens sharply right before strike)
+          ctx.fillStyle = isHot
+            ? `rgba(254, 249, 195, ${(0.14 + easeU * 0.32 * pulse).toFixed(3)})`
+            : `rgba(186, 230, 253, ${(0.06 + easeU * 0.16).toFixed(3)})`;
+          ctx.fillRect(lx - Math.max(2, halfW * 0.12), colTop, Math.max(4, halfW * 0.24), colBot - colTop);
+
+          // 3. Softly contracting outer energy rails (tapered alpha, clean high-tech feel)
+          ctx.strokeStyle = isHot
+            ? `rgba(254, 240, 138, ${(0.42 + pulse * 0.42).toFixed(2)})`
+            : `rgba(125, 211, 252, ${(0.28 + urgency * 0.34).toFixed(2)})`;
+          ctx.lineWidth = 1.4 + easeU * 1.4;
           ctx.beginPath();
-          ctx.moveTo(lx - halfW, -180); ctx.lineTo(lx - halfW * 0.35, groundY);
-          ctx.moveTo(lx + halfW, -180); ctx.lineTo(lx + halfW * 0.35, groundY);
+          ctx.moveTo(lx - halfW, colTop); ctx.lineTo(lx - halfW, colBot);
+          ctx.moveTo(lx + halfW, colTop); ctx.lineTo(lx + halfW, colBot);
           ctx.stroke();
-          ctx.strokeStyle = urgency > 0.68 ? "#fef08a" : "#7dd3fc";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(lx, groundY, Math.max(8, halfW * 0.9), Math.max(4, halfW * 0.26), 0, 0, Math.PI * 2);
-          ctx.stroke();
-          if (urgency > 0.45) {
-            const pSeed = Math.floor(now / 55) + li * 17;
-            ctx.strokeStyle = "rgba(224, 242, 254, 0.8)";
-            ctx.lineWidth = 1.4;
+
+          // 4. Flickering vertical ionized plasma filaments running top-to-bottom of the column
+          const fSeed = Math.floor(now / 48) + li * 31;
+          const strandCount = urgency > 0.55 ? 2 : 1;
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+          for (let st = 0; st < strandCount; st++) {
+            const sAlpha = (0.28 + easeU * 0.56) * (st === 0 ? 1 : 0.65);
+            ctx.strokeStyle = isHot
+              ? `rgba(254, 249, 195, ${sAlpha.toFixed(2)})`
+              : `rgba(186, 230, 253, ${sAlpha.toFixed(2)})`;
+            ctx.lineWidth = st === 0 ? (1.2 + easeU * 1.3) : 1.0;
             ctx.beginPath();
-            ctx.moveTo(lx + (_lHash(pSeed) - 0.5) * halfW, groundY);
-            ctx.lineTo(lx + (_lHash(pSeed + 1) - 0.5) * halfW * 0.7, groundY - 26 - urgency * 40);
-            ctx.lineTo(lx + (_lHash(pSeed + 2) - 0.5) * halfW * 0.5, groundY - 60 - urgency * 75);
+            const segStep = 58;
+            let sy = -40;
+            const spread = halfW * (0.72 - st * 0.25);
+            ctx.moveTo(lx + (_lHash(fSeed + st * 97) - 0.5) * spread, sy);
+            for (let k = 1; sy < _wh + 40; k++) {
+              sy += segStep;
+              const jx = (_lHash(fSeed + st * 97 + k * 13) - 0.5) * spread * 2;
+              ctx.lineTo(lx + jx, sy);
+            }
             ctx.stroke();
           }
-          ctx.font = "900 12px Orbitron";
-          ctx.textAlign = "center";
-          ctx.fillStyle = urgency > 0.68 ? "#fef08a" : "#bae6fd";
-          ctx.fillText(">> STRIKE <<", lx, 95);
+
+          // 5. Rising pre-strike static charge sparks drifting upward along the full column
+          for (let sp = 0; sp < 8; sp++) {
+            const spP = (tSec * (0.7 + (sp % 3) * 0.25) + sp * 0.29 + li * 0.17) % 1;
+            const sx = lx + Math.sin(tSec * 5 + sp * 2.3) * halfW * 0.85;
+            const sy = _wh - spP * (_wh + 40);
+            const sa = Math.sin(spP * Math.PI) * (0.45 + urgency * 0.5);
+            ctx.fillStyle = isHot ? `rgba(254, 240, 138, ${sa.toFixed(2)})` : `rgba(224, 242, 254, ${sa.toFixed(2)})`;
+            ctx.fillRect(sx - 1.2, sy - 4, 2.4, 8);
+          }
+
+          // 6. Animated downward chevron markers near top of column (clear visual telegraph without noisy text)
+          const chevShift = (tSec * 70) % 24;
+          ctx.strokeStyle = isHot ? "#fef08a" : "#7dd3fc";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          for (let c = 0; c < 3; c++) {
+            const cy = 28 + c * 22 + chevShift;
+            const cw = 11 + (1 - urgency) * 6;
+            ctx.moveTo(lx - cw, cy - 6);
+            ctx.lineTo(lx, cy + 4);
+            ctx.lineTo(lx + cw, cy - 6);
+          }
+          ctx.stroke();
         }
       } else {
         // Multi-stage strike envelope: blinding initial flash -> double re-strike flicker -> smooth plasma decay
@@ -8257,6 +8309,40 @@ function draw() {
             ctx.fill();
           }
         }
+      } else if (v.type === "portal_warp_vfx") {
+        const isIn = v.kind === "in";
+        const isHoriz = v.dir === "up" || v.dir === "down";
+        const sm = v.small ? 0.68 : 1;
+        const col = v.col || "#38bdf8";
+        const glowKind = col.includes("fb92") || col.includes("f973") ? "fire" : "cyan";
+        const fade = 1 - p;
+        const rX = (isIn ? (28 * (1 - p) + 4) : (6 + 34 * p)) * sm;
+        const rY = (isIn ? (40 * (1 - p) + 6) : (8 + 46 * p)) * sm;
+        if (window.SSGlow && window.SSGlow.isEnabled()) {
+          window.SSGlow.drawRadial(ctx, glowKind, v.x, v.y, (isIn ? (42 * (1 - p) + 12) : (18 + 46 * p)) * sm, fade * (v.small ? 0.55 : 0.85));
+        }
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        if (isHoriz) ctx.rotate(Math.PI * 0.5);
+        ctx.globalAlpha = fade * 0.92;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(1.2, (v.small ? 3.2 : 4.5) * fade);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rX, rY, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(0.9, (v.small ? 1.4 : 2) * fade);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rX * 0.65, rY * 0.65, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        const sparkN = v.small ? 4 : 6;
+        ctx.fillStyle = "#ffffff";
+        for (let s = 0; s < sparkN; s++) {
+          const ang = s * (Math.PI * 2 / sparkN) + p * (isIn ? 3.2 : -2.6);
+          const dist = (isIn ? (36 * (1 - p)) : (8 + 38 * p)) * sm;
+          ctx.fillRect(Math.cos(ang) * dist - 1.5, Math.sin(ang) * dist * 1.25 - 1.5, 3, 3);
+        }
+        ctx.restore();
       } else if (v.type === "ice_cast") {
         const cx = v.bx + v.bw * 0.5;
         const cy = v.by + v.bh * 0.5;

@@ -325,8 +325,12 @@ function renderProjectiles(ctx, projectiles, dt) {
       ctx.rotate((p.spinAngle || 0) + Math.PI / 4);
       const sp = _getProjSprite("melee_ninja_star");
       ctx.drawImage(sp.img, -sp.ox, -sp.oy, sp.w, sp.h);
-    } else if (p.type === "melee_javelin_throw" || p.type === "melee_bow_arrow") {
+    } else if (p.type === "melee_javelin_throw") {
       ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      drawWeaponModel(p.type);
+    } else if (p.type === "melee_bow_arrow") {
+      ctx.translate(p.x + 5, p.y + 5);
       ctx.rotate(p.angle);
       drawWeaponModel(p.type);
     } else if (p.type === "harpoon_hook") {

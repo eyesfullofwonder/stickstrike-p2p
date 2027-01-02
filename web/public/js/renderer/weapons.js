@@ -543,25 +543,26 @@ function _drawWeaponModelRaw(type, opts) {
       }
     }
   } else if (type === "melee_bow_arrow") {
+    // Centered around arrowhead tip (0,0) so 10x10 physics hitbox matches visual tip symmetrically in all 360° directions
     const wood = "#d35400";
     ctx.fillStyle = wood;
-    ctx.fillRect(-10, -1, 40, 2);
+    ctx.fillRect(-38, -1, 38, 2);
     ctx.fillStyle = "#bdc3c7";
     ctx.beginPath();
-    ctx.moveTo(30, -2.5);
-    ctx.lineTo(38, 0);
-    ctx.lineTo(30, 2.5);
+    ctx.moveTo(0, -2.6);
+    ctx.lineTo(7, 0);
+    ctx.lineTo(0, 2.6);
     ctx.fill();
     ctx.fillStyle = "#ecf0f1";
     ctx.beginPath();
-    ctx.moveTo(-10, -1);
-    ctx.lineTo(-4, -4);
-    ctx.lineTo(-2, -1);
+    ctx.moveTo(-38, -1);
+    ctx.lineTo(-32, -4);
+    ctx.lineTo(-30, -1);
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(-10, 1);
-    ctx.lineTo(-4, 4);
-    ctx.lineTo(-2, 1);
+    ctx.moveTo(-38, 1);
+    ctx.lineTo(-32, 4);
+    ctx.lineTo(-30, 1);
     ctx.fill();
   } else if (type === "ninjaStar" || type === "melee_ninja_star") {
     const metal = createGradient(ctx, -5, -5, 5, 5, [[0, "#fff"], [0.5, "#aaa"], [1, "#555"]]);

@@ -286,6 +286,7 @@ class Fighter {
         }
       }
     }
+    if (this._portalWarp) return;
     if (this.isCPU) this.updateCPU(fighters, projectiles, currentStage, now);
     else this.updateHuman(projectiles, room, now, onEvent);
     if (this.dashCooldown > 0) this.dashCooldown--;
@@ -1065,6 +1066,9 @@ function getWeaponPickupDelayMs(wType) {
           room.io.to(room.id).emit("vfx", { type: "harpoon_snap", x1: sx, y1: sy, x2: ex, y2: ey });
           room.io.to(room.id).emit("sfx", { type: "harpoon_snap", x: ex, y: ey });
         }
+        if (this.weapon && this.weapon.type === "harpoon") {
+          this.weapon.ammo = 0;
+        }
         this._harpoon = null;
         return;
       }
@@ -1083,6 +1087,7 @@ function getWeaponPickupDelayMs(wType) {
     } else if (h.phase === "latched_fighter") {
       const tgt = fighters ? fighters.find((f) => f.id === h.targetId) : null;
       if (!tgt || tgt.isDead || tgt.isSpectator || Date.now() >= h.expiresAt) {
+        const snappedUnused = !!(tgt && !tgt.isDead && !tgt.isSpectator && Date.now() >= h.expiresAt);
         if (room && room.io) {
           const sx = Math.round(this.x + (this.w || 32) * 0.5 + Math.cos(this.angle || 0) * 34);
           const sy = Math.round(this.y + (this.h || 50) * 0.5 + Math.sin(this.angle || 0) * 34);
@@ -1090,6 +1095,9 @@ function getWeaponPickupDelayMs(wType) {
           const ey = Math.round(tgt ? tgt.y + (tgt.h || 50) * 0.5 : (h.y || sy));
           room.io.to(room.id).emit("vfx", { type: "harpoon_snap", x1: sx, y1: sy, x2: ex, y2: ey });
           room.io.to(room.id).emit("sfx", { type: "harpoon_snap", x: ex, y: ey });
+        }
+        if (snappedUnused && this.weapon && this.weapon.type === "harpoon") {
+          this.weapon.ammo = 0;
         }
         this._harpoon = null;
         return;
@@ -1743,7 +1751,6 @@ function getWeaponPickupDelayMs(wType) {
       const tgt = room && room.fighters ? room.fighters.find((f) => f.id === h.targetId) : null;
       if (!tgt || tgt.isDead || tgt.isSpectator) {
         this._harpoon = null;
-        this.weapon = null;
         return;
       }
       const ocx = this.x + (this.w || 32) * 0.5;
@@ -1992,7 +1999,7 @@ function getWeaponPickupDelayMs(wType) {
     if (room.io) {
       const tipX = Math.round(centerX + Math.cos(this.angle) * 56);
       const tipY = Math.round(centerY + Math.sin(this.angle) * 56);
-      room.io.to(room.id).emit("vfx", { type: "lightning_warn", xs: [tx], ys: [ty], life: w.warnTicks || 54 });
+      room.io.to(room.id).emit("vfx", { type: "lightning_warn", xs: [tx], life: w.warnTicks || 54 });
       room.io.to(room.id).emit("vfx", { type: "lightning_cast", x: tipX, y: tipY, tx, ty });
       room.io.to(room.id).emit("sfx", { type: "lightning_warn", x: tx, y: ty });
     }
@@ -2670,6 +2677,27 @@ class Projectile {
   }
   // YENİ: Yerdeki silahları itebilmesi için pickups eklendi
   update(fighters, currentStage, boxes, room, pickups, onEvent) {
+    if (this._portalWarp) {
+      const nowMs = Date.now();
+      if (nowMs >= this._portalWarp.endMs) {
+        const w = this._portalWarp;
+        const dst = w.dst;
+        const dirOff = dst.dir === "up" ? [0, -30] : dst.dir === "down" ? [0, 30] : dst.dir === "left" ? [-30, 0] : dst.dir === "right" ? [30, 0] : [Math.cos(this.angle) * 28, Math.sin(this.angle) * 28];
+        this.x = dst.x + dirOff[0];
+        this.y = dst.y + dirOff[1];
+        this.prevX = this.x;
+        this.prevY = this.y;
+        this.id = _nextProjId++;
+        this._portalCd = 14;
+        this.ownerGrace = 0;
+        this._portalWarp = null;
+        if (room && room.io && (!dst._lastProjVfxAt || nowMs - dst._lastProjVfxAt >= 65)) {
+          dst._lastProjVfxAt = nowMs;
+          room.io.to(room.id).emit("vfx", { type: "portal_warp_vfx", x: Math.round(dst.x), y: Math.round(dst.y), dir: dst.dir || null, kind: "out", col: w.outCol, small: 1 });
+        }
+      }
+      return;
+    }
     if (this.type === "blood_bolt" && fighters && fighters.length) {
       const spd = Math.hypot(this.dx, this.dy);
       if (spd > 1) {
@@ -2759,15 +2787,16 @@ class Projectile {
           }
           break;
         }
+        const src = hitA ? pb : po;
         const dst = hitA ? po : pb;
-        const dirOff = dst.dir === "up" ? [0, -30] : dst.dir === "down" ? [0, 30] : dst.dir === "left" ? [-30, 0] : dst.dir === "right" ? [30, 0] : [Math.cos(this.angle) * 28, Math.sin(this.angle) * 28];
-        this.x = dst.x + dirOff[0];
-        this.y = dst.y + dirOff[1];
-        this.prevX = this.x;
-        this.prevY = this.y;
-        this.id = _nextProjId++;
-        this._portalCd = 14;
-        this.ownerGrace = 0;
+        const nowMs = Date.now();
+        const inCol = hitA ? "#38bdf8" : "#fb923c";
+        const outCol = hitA ? "#fb923c" : "#38bdf8";
+        this._portalWarp = { dst, endMs: nowMs + 140, outCol };
+        if (room && room.io && (!src._lastProjVfxAt || nowMs - src._lastProjVfxAt >= 65)) {
+          src._lastProjVfxAt = nowMs;
+          room.io.to(room.id).emit("vfx", { type: "portal_warp_vfx", x: Math.round(src.x), y: Math.round(src.y), dir: src.dir || null, kind: "in", col: inCol, small: 1 });
+        }
         break;
       }
     }
@@ -2788,7 +2817,7 @@ class Projectile {
     const rewindMs = canRewind ? Math.min(150, Math.round(this.owner._rttMs * 0.5 + 40)) : 0;
     const nowRew = rewindMs > 0 ? performance.now() - rewindMs : 0;
     for (const f of fighters) {
-      if (f === this.owner && this.ownerGrace > 0 || f.isDead || f.isSpectator) continue;
+      if (f === this.owner && this.ownerGrace > 0 || f.isDead || f.isSpectator || f._portalWarp) continue;
       if (room && room.modeType === "team" && this.owner && f.team && f.team === this.owner.team) continue;
       if (room && room.isJuggernautRound && this.owner && f !== this.owner && !this.owner.isJuggernaut && !f.isJuggernaut) continue;
       if (this.hitTargets && this.hitTargets.includes(f.id)) continue;
@@ -2931,6 +2960,25 @@ class Projectile {
           }
           return true;
         }
+        if (this.type === "melee_javelin_throw") {
+          b.hp = 0;
+          this.hit(b, room, fighters, boxes, false, pickups, onEvent);
+          if (pickups && room) {
+            const jx = (this.prevX !== void 0 ? this.prevX : this.x) + (this.w || 0) * 0.5;
+            const jy = (this.prevY !== void 0 ? this.prevY : this.y) + (this.h || 0) * 0.5;
+            const jp = new WeaponPickup("javelin", jx, jy, -(this.dx || 0) * 0.14, -2.8, null, 1);
+            jp._bonusApplied = true;
+            jp.angle = this.angle;
+            jp.roomRef = room;
+            jp._spawnSafeUntil = Date.now() + 260;
+            if (room._createP2BodyForPickup) {
+              room._createP2BodyForPickup(jp);
+              jp.useP2 = true;
+            }
+            pickups.push(jp);
+          }
+          return true;
+        }
         if (this.type === "grenade" && room) room.io.to(room.id).emit("sfx", { type: "grenade_hit", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
         this.hit(b, room, fighters, boxes, false, pickups, onEvent);
         return true;
@@ -2941,6 +2989,32 @@ class Projectile {
       for (const p of pickups) {
         if (p._spawnSafeUntil && nowMs < p._spawnSafeUntil) continue;
         if (this.x < p.x + p.w && this.x + this.w > p.x && this.y < p.y + p.h && this.y + this.h > p.y) {
+          if (this.type === "melee_ninja_star") {
+            if (p.type === "ninjaStar" && (p.ammo || 1) < 3) {
+              p.ammo = (p.ammo || 1) + 1;
+              p._bonusApplied = true;
+              if (room && room.io) {
+                const hx = Math.round(p.x + (p.w || 20) * 0.5);
+                const hy = Math.round(p.y + (p.h || 20) * 0.5);
+                room.io.to(room.id).emit("sfx", { type: "ninjastar_wall", x: hx, y: hy });
+                room.io.to(room.id).emit("vfx", { type: "hit", x: hx, y: hy, col: "wall", pType: this.type });
+              }
+              this.dead = true;
+              return true;
+            }
+            if (!p.stuck) {
+              p.dx = Math.max(-4, Math.min(4, (p.dx || 0) + Math.max(-2.5, Math.min(2.5, this.dx * 0.08))));
+              p.dy = Math.max(-3, (p.dy || 0) - 1.2);
+            }
+            continue;
+          }
+          if (this.type === "melee_javelin_throw") {
+            if (!p.stuck) {
+              p.dx = Math.max(-4, Math.min(4, (p.dx || 0) + Math.max(-2.5, Math.min(2.5, this.dx * 0.08))));
+              p.dy = Math.max(-3, (p.dy || 0) - 1.2);
+            }
+            continue;
+          }
           p.dx = Math.max(-4, Math.min(4, (p.dx || 0) + Math.max(-2.5, Math.min(2.5, this.dx * 0.08))));
           p.dy = Math.max(-3, (p.dy || 0) - 1.2);
           if (this.type === "grenade" && room) room.io.to(room.id).emit("sfx", { type: "grenade_hit", x: Math.round(this.x || 0), y: Math.round(this.y || 0) });
@@ -3270,7 +3344,6 @@ class Projectile {
               };
             } else {
               this.owner._harpoon = null;
-              if (this.owner.weapon && this.owner.weapon.type === "harpoon") this.owner.weapon = null;
             }
           }
           if (this.type === "punch" && this.isHeavy && room) {

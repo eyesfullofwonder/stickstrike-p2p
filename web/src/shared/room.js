@@ -1978,9 +1978,31 @@ class GameRoom {
           }
         }
         if (_allPortalPairs.length > 0) {
+          const warpNow = Date.now();
           for (const f of this.fighters) {
+            if (f.isDead || f.isSpectator) { f._portalWarp = null; continue; }
+            if (f._portalWarp) {
+              const w = f._portalWarp;
+              f.dx = 0; f.dy = 0;
+              if (warpNow >= w.endMs) {
+                const dst = w.dst;
+                const offX = dst.dir === "left" ? -34 : dst.dir === "right" ? 34 : 0;
+                const offY = dst.dir === "up" ? -38 : dst.dir === "down" ? 38 : 0;
+                f.x = dst.x - f.w / 2 + offX;
+                f.y = dst.y - f.h / 2 + offY;
+                if (dst.dir === "up") f.dy = -Math.max(10, Math.abs(w.inDy || 0));
+                else if (dst.dir === "down") f.dy = Math.max(6, Math.abs(w.inDy || 0));
+                else { f.dx = w.inDx || 0; f.dy = w.inDy || 0; }
+                f._portalCd = w.cd;
+                f._portalWarp = null;
+                f._forcePosSeq = (f._forcePosSeq || 0) + 1;
+                this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(dst.x), y: Math.round(dst.y) });
+                this.io.to(this.id).emit("vfx", { type: "portal_warp_vfx", x: Math.round(dst.x), y: Math.round(dst.y), dir: dst.dir || null, kind: "out", col: w.outCol });
+              }
+              continue;
+            }
             if (f._portalCd > 0) f._portalCd--;
-            if (f.isDead || f.isSpectator || f._portalCd > 0) continue;
+            if (f._portalCd > 0) continue;
             const fcx = f.x + f.w / 2, fcy = f.y + f.h / 2;
             for (let pi = 0; pi < _allPortalPairs.length; pi++) {
               const pair = _allPortalPairs[pi];
@@ -1988,20 +2010,79 @@ class GameRoom {
               const hitA = Math.hypot(fcx - pb.x, fcy - pb.y) < 34;
               const hitB = !hitA && Math.hypot(fcx - po.x, fcy - po.y) < 34;
               if (!hitA && !hitB) continue;
+              const src = hitA ? pb : po;
               const dst = hitA ? po : pb;
-              const offX = dst.dir === "left" ? -34 : dst.dir === "right" ? 34 : 0;
-              const offY = dst.dir === "up" ? -38 : dst.dir === "down" ? 38 : 0;
-              f.x = dst.x - f.w / 2 + offX;
-              f.y = dst.y - f.h / 2 + offY;
-              if (dst.dir === "up" && f.dy > -6) f.dy = -Math.max(10, Math.abs(f.dy || 0));
-              else if (dst.dir === "down" && f.dy < 4) f.dy = Math.max(6, Math.abs(f.dy || 0));
-              f._portalCd = pair.cd;
+              const inCol = hitA ? "#38bdf8" : "#fb923c";
+              const outCol = hitA ? "#fb923c" : "#38bdf8";
+              f._portalWarp = { dst, inDx: f.dx || 0, inDy: f.dy || 0, endMs: warpNow + 220, cd: pair.cd, outCol };
+              f.x = src.x - f.w / 2;
+              f.y = src.y - f.h / 2;
+              f.dx = 0; f.dy = 0;
               f._forcePosSeq = (f._forcePosSeq || 0) + 1;
               clearHarpoonTether(f);
               for (const of2 of this.fighters) {
                 if (of2._harpoon && of2._harpoon.targetId === f.id) clearHarpoonTether(of2);
               }
-              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(dst.x), y: Math.round(dst.y) });
+              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(src.x), y: Math.round(src.y) });
+              this.io.to(this.id).emit("vfx", { type: "portal_warp_vfx", x: Math.round(src.x), y: Math.round(src.y), dir: src.dir || null, kind: "in", col: inCol });
+              break;
+            }
+          }
+          // Teleport thrown/moving weapon pickups through portals with 220ms wormhole transit
+          for (const pk of this.pickups) {
+            if (!pk || pk.stuck) continue;
+            if (pk._portalWarp) {
+              const w = pk._portalWarp;
+              if (warpNow >= w.endMs) {
+                const dst = w.dst;
+                const pw = pk.w || 40, ph = pk.h || 25;
+                const offX = dst.dir === "left" ? -32 : dst.dir === "right" ? 32 : 0;
+                const offY = dst.dir === "up" ? -34 : dst.dir === "down" ? 34 : 0;
+                pk.x = dst.x - pw * 0.5 + offX;
+                pk.y = dst.y - ph * 0.5 + offY;
+                const spd = Math.max(5, Math.hypot(w.vx || 0, w.vy || 0));
+                if (dst.dir === "up") { pk.dx = (w.vx || 0) * 0.4; pk.dy = -Math.max(8, spd * 0.85); }
+                else if (dst.dir === "down") { pk.dx = (w.vx || 0) * 0.4; pk.dy = Math.max(6, spd * 0.85); }
+                else if (dst.dir === "left") { pk.dx = -Math.max(6, spd * 0.85); pk.dy = (w.vy || 0) * 0.5; }
+                else if (dst.dir === "right") { pk.dx = Math.max(6, spd * 0.85); pk.dy = (w.vy || 0) * 0.5; }
+                else { pk.dx = w.vx || 0; pk.dy = w.vy || 0; }
+                if (pk._p2body) {
+                  pk._p2body.position[0] = pk.x + pw * 0.5;
+                  pk._p2body.position[1] = pk.y + ph * 0.5;
+                  pk._p2body.velocity[0] = (pk.dx || 0) * 60;
+                  pk._p2body.velocity[1] = (pk.dy || 0) * 60;
+                  if (pk._p2body.wakeUp) pk._p2body.wakeUp();
+                }
+                pk._portalCd = w.cd;
+                pk._portalWarp = null;
+                this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(dst.x), y: Math.round(dst.y) });
+                this.io.to(this.id).emit("vfx", { type: "portal_warp_vfx", x: Math.round(dst.x), y: Math.round(dst.y), dir: dst.dir || null, kind: "out", col: w.outCol });
+              }
+              continue;
+            }
+            if (pk._portalCd > 0) { pk._portalCd--; continue; }
+            const pw = pk.w || 40, ph = pk.h || 25;
+            const pcx = pk.x + pw * 0.5, pcy = pk.y + ph * 0.5;
+            for (let pi = 0; pi < _allPortalPairs.length; pi++) {
+              const pair = _allPortalPairs[pi];
+              const pb = pair.a, po = pair.b;
+              const hitA = Math.hypot(pcx - pb.x, pcy - pb.y) < 34;
+              const hitB = !hitA && Math.hypot(pcx - po.x, pcy - po.y) < 34;
+              if (!hitA && !hitB) continue;
+              const src = hitA ? pb : po;
+              const dst = hitA ? po : pb;
+              const inCol = hitA ? "#38bdf8" : "#fb923c";
+              const outCol = hitA ? "#fb923c" : "#38bdf8";
+              pk._portalWarp = { dst, vx: pk.dx || 0, vy: pk.dy || 0, endMs: warpNow + 220, cd: pair.cd, outCol };
+              pk.x = -9999; pk.y = -9999; pk.dx = 0; pk.dy = 0;
+              if (pk._p2body) {
+                pk._p2body.position[0] = -9999;
+                pk._p2body.position[1] = -9999;
+                pk._p2body.velocity[0] = 0;
+                pk._p2body.velocity[1] = 0;
+              }
+              this.io.to(this.id).emit("sfx", { type: "portal_warp", x: Math.round(src.x), y: Math.round(src.y) });
+              this.io.to(this.id).emit("vfx", { type: "portal_warp_vfx", x: Math.round(src.x), y: Math.round(src.y), dir: src.dir || null, kind: "in", col: inCol });
               break;
             }
           }
@@ -2725,6 +2806,7 @@ class GameRoom {
       if (f.grounded) o.g = 1;
       if (f.isCrouching) o.cr = 1;
       if (f._isHarpoonPulled) o.hpul = 1;
+      if (f._portalWarp) o.pw = 1;
       const perfNow = performance.now();
       if (f._lowGravUntil && perfNow < f._lowGravUntil) o.lg = 1;
       if (f._airDashLockUntil && perfNow < f._airDashLockUntil) o.adl = 1;
@@ -2734,6 +2816,7 @@ class GameRoom {
     const pOut = [];
     for (let i = 0; i < this.projectiles.length; i++) {
       const p = this.projectiles[i];
+      if (p._portalWarp) continue;
       const po = { id: p.id, x: p.x | 0, y: p.y | 0, t: p.type, a: +p.angle.toFixed(2), c: p.col };
       const vx = +(p.dx || 0).toFixed(1);
       const vy = +(p.dy || 0).toFixed(1);
