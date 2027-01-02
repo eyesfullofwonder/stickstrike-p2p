@@ -556,6 +556,14 @@ function _drawJavelinArm(ctx2, f, pState, javPose, facingLeft, crouchT, aimPitch
 }
 // Warhammer 2D Keyframe Animations: Iconic shoulder-rested idle, live charge windup, light cleave, and charged earth-shattering slam!
 const _HAM_IDLE = { hx: 9, hy: -5, ba: -2.72, ox: -4, oy: 8, sx: 0, hd: 0, tp: -0.04, hp: 0, ff: 5, bf: -5, bl: 0 };
+// Equip animation: heavy two-handed catch low in front -> weight dip -> mighty heave up & settle onto shoulder!
+const _HAM_EQUIP_KEYS = [
+  { t: 0.00, hx: 11,  hy: 5,   ba: 0.36,  ox: 16, oy: 8,   sx: 2.0,  hd: 2.6, tp: 0.12,  hp: -0.04, ff: 7,   bf: -7,   bl: 0.85, ease: "out" },
+  { t: 0.24, hx: 10,  hy: 7,   ba: 0.56,  ox: 15, oy: 11,  sx: 2.5,  hd: 3.8, tp: 0.18,  hp: -0.06, ff: 7.5, bf: -7.5, bl: 0.90, ease: "inOut" },
+  { t: 0.56, hx: 8,   hy: -11, ba: -1.32, ox: 2,  oy: -12, sx: -0.5, hd: 0.4, tp: -0.06, hp: 0.03,  ff: 6,   bf: -6,   bl: 0.65, ease: "inOut" },
+  { t: 0.84, hx: 9.5, hy: -6,  ba: -2.86, ox: -3, oy: 4,   sx: -0.6, hd: 1.5, tp: -0.09, hp: 0.02,  ff: 5.5, bf: -5.5, bl: 0.25, ease: "out" },
+  { t: 1.00, hx: 9,   hy: -5,  ba: -2.72, ox: -4, oy: 8,   sx: 0,    hd: 0,   tp: -0.04, hp: 0,     ff: 5,   bf: -5,   bl: 0,    ease: "out" }
+];
 // Light left-click: launches right off the shoulder -> crisp overhead-to-front cleave (stops cleanly in front, not into the floor!) -> heft back onto shoulder
 const _HAM_LIGHT_KEYS = [
   { t: 0.00, hx: 9,   hy: -5,  ba: -2.72, ox: -4, oy: 8,  sx: 0,    hd: 0,   tp: -0.04, hp: 0,     ff: 5,   bf: -5,   bl: 0,   ease: "out" },
@@ -715,35 +723,36 @@ function _drawHammerArm(ctx2, f, pState, hamPose, facingLeft, crouchT, aimPitch,
   ctx2.restore();
   ctx2.restore();
 }
-// Martial Artist two-fisted 1-2 combo + heavy haymaker!
-const _MA_IDLE = { hx: 10, hy: -2, ba: 0, ox: 3, oy: 4, sx: 0, hd: 0, tp: 0.04, hp: 0, ff: 4, bf: -4, bl: 0 };
-// Hit 1: Snappy front-hand jab (rear hand guards tight!)
+// Martial Artist / Juggernaut two-fisted 1-2 combo + heavy haymaker!
+const _MA_IDLE = { hx: 10, hy: -2, ba: 0, ox: 15.5, oy: 6, sx: 0, hd: 0, tp: 0.04, hp: 0, ff: 4, bf: -4, bl: 0 };
+// Hit 1: Snappy front-hand jab (lead back hand holds guard!)
 const _MA_JAB_KEYS = [
-  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4, sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
-  { t: 0.14, hx: 2,   hy: -3, ba: 0, ox: 6,   oy: 3, sx: -1.5, hd: 0.8, tp: -0.06, hp: 0.03,  ff: 4,   bf: -5.5, bl: 0.7, ease: "out" },
-  { t: 0.30, hx: 21,  hy: -3, ba: 0, ox: -5,  oy: 4, sx: 4.5,  hd: 1.8, tp: 0.16,  hp: -0.06, ff: 7.5, bf: -7.5, bl: 0.9, ease: "whip" },
-  { t: 0.56, hx: 18,  hy: -2, ba: 0, ox: -3,  oy: 4, sx: 3.2,  hd: 1.2, tp: 0.10,  hp: -0.04, ff: 6.5, bf: -6.5, bl: 0.7, ease: "out" },
-  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4, sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 15.5, oy: 6,   sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
+  { t: 0.14, hx: 2,   hy: -3, ba: 0, ox: 16.5, oy: 5,   sx: -1.5, hd: 0.8, tp: -0.06, hp: 0.03,  ff: 4,   bf: -5.5, bl: 0.7, ease: "out" },
+  { t: 0.30, hx: 21,  hy: -3, ba: 0, ox: 11.5, oy: 7,   sx: 4.5,  hd: 1.8, tp: 0.16,  hp: -0.06, ff: 7.5, bf: -7.5, bl: 0.9, ease: "whip" },
+  { t: 0.56, hx: 18,  hy: -2, ba: 0, ox: 13.0, oy: 6.5, sx: 3.2,  hd: 1.2, tp: 0.10,  hp: -0.04, ff: 6.5, bf: -6.5, bl: 0.7, ease: "out" },
+  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 15.5, oy: 6,   sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
 ];
 // Hit 2: Explosive rear-hand cross (front hand pulls back to guard while back fist rockets forward!)
 const _MA_CROSS_KEYS = [
-  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
-  { t: 0.16, hx: 12,  hy: -1, ba: 0, ox: -10, oy: 5,  sx: -2.2, hd: 1.6, tp: -0.12, hp: 0.05,  ff: 4.5, bf: -6.5, bl: 0.85, ease: "out" },
-  { t: 0.32, hx: -6,  hy: 4,  ba: 0, ox: 21,  oy: -1, sx: 5.5,  hd: 2.2, tp: 0.22,  hp: -0.09, ff: 8.5, bf: -8.5, bl: 1.0, ease: "whip" },
-  { t: 0.58, hx: -4,  hy: 4,  ba: 0, ox: 17,  oy: 0,  sx: 4.0,  hd: 1.5, tp: 0.14,  hp: -0.05, ff: 7,   bf: -7,   bl: 0.8, ease: "out" },
-  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 15.5, oy: 6,   sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
+  { t: 0.16, hx: 12,  hy: -1, ba: 0, ox: 6.5,  oy: 7.5, sx: -2.2, hd: 1.6, tp: -0.12, hp: 0.05,  ff: 4.5, bf: -6.5, bl: 0.85, ease: "out" },
+  { t: 0.32, hx: -4,  hy: 3,  ba: 0, ox: 22.5, oy: 3,   sx: 5.5,  hd: 2.2, tp: 0.22,  hp: -0.09, ff: 8.5, bf: -8.5, bl: 1.0, ease: "whip" },
+  { t: 0.58, hx: -2,  hy: 3,  ba: 0, ox: 19.0, oy: 4,   sx: 4.0,  hd: 1.5, tp: 0.14,  hp: -0.05, ff: 7,   bf: -7,   bl: 0.8, ease: "out" },
+  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 15.5, oy: 6,   sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
 ];
 // Heavy: Coiled double-palm / lunging rear haymaker
 const _MA_HEAVY_KEYS = [
-  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
-  { t: 0.26, hx: -9,  hy: 4,  ba: 0, ox: -12, oy: 2,  sx: -4.0, hd: 3.2, tp: -0.20, hp: 0.10,  ff: 5,   bf: -8.5, bl: 1.0, ease: "out" },
-  { t: 0.42, hx: 20,  hy: -4, ba: 0, ox: 20,  oy: 2,  sx: 7.5,  hd: 3.8, tp: 0.26,  hp: -0.13, ff: 10,  bf: -10.5,bl: 1.0, ease: "whip" },
-  { t: 0.66, hx: 17,  hy: -3, ba: 0, ox: 16,  oy: 3,  sx: 5.5,  hd: 2.8, tp: 0.18,  hp: -0.08, ff: 8.5, bf: -9,   bl: 0.85,ease: "out" },
-  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 3,   oy: 4,  sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
+  { t: 0.00, hx: 10,  hy: -2, ba: 0, ox: 15.5, oy: 6,   sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0.3, ease: "out" },
+  { t: 0.26, hx: -9,  hy: 4,  ba: 0, ox: 3.0,  oy: 7,   sx: -4.0, hd: 3.2, tp: -0.20, hp: 0.10,  ff: 5,   bf: -8.5, bl: 1.0, ease: "out" },
+  { t: 0.42, hx: 20,  hy: -4, ba: 0, ox: 22.5, oy: 4.5, sx: 7.5,  hd: 3.8, tp: 0.26,  hp: -0.13, ff: 10,  bf: -10.5,bl: 1.0, ease: "whip" },
+  { t: 0.66, hx: 17,  hy: -3, ba: 0, ox: 19.0, oy: 5.5, sx: 5.5,  hd: 2.8, tp: 0.18,  hp: -0.08, ff: 8.5, bf: -9,   bl: 0.85,ease: "out" },
+  { t: 1.00, hx: 10,  hy: -2, ba: 0, ox: 15.5, oy: 6,   sx: 0,    hd: 0,   tp: 0.04,  hp: 0,     ff: 4,   bf: -4,   bl: 0,   ease: "inOut" }
 ];
 function _drawMartialArtistArm(ctx2, f, pState, maPose, facingLeft, crouchT, aimPitch, drawColor, now, activePunchType, punchP) {
   const outlineC = "#0d0f17";
-  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor("martial_artist", null) : "#dc2626";
+  const perk = f.perk || "none";
+  const gloveColor = typeof _getGloveColor === "function" ? _getGloveColor(perk, null) : "#1e293b";
   const p = maPose || _MA_IDLE;
   const shX = -4.2;
   const shY = -5.5 + crouchT * 9.5;
@@ -800,11 +809,11 @@ function _drawMartialArtistArm(ctx2, f, pState, maPose, facingLeft, crouchT, aim
     }
     ctx2.restore();
   }
-  // Same shared weapon IK arm used by all weapons in arms.js (keeps red forearm wrap!)
+  // Same shared weapon IK arm used by all weapons in arms.js (respects fighter's own perk!)
   if (typeof drawStyledIKArm === "function") {
-    drawStyledIKArm(ctx2, shX, shY, hx, hy, "martial_artist", null, false, 0, true);
+    drawStyledIKArm(ctx2, shX, shY, hx, hy, perk, null, false, 0, true);
   }
-  // Taped/gloved karate fist
+  // Taped/gloved fist
   ctx2.fillStyle = gloveColor;
   ctx2.strokeStyle = outlineC;
   ctx2.lineWidth = 1.6;
@@ -1824,12 +1833,15 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
   const headPitch = pose.headPitch + pState.headAim + (_swP ? _swP.headPitch : 0);
   const isFiringNow = f.lastFireTime && now - f.lastFireTime < 180;
   f._weaponBobY = isFiringNow ? 0 : Math.max(-1.8, Math.min(1.8, (shoulderY - (isCrouching ? 1.5 : -10.2)) * 0.45));
+  const _shFaceSign = facingLeft ? -1 : 1;
+  const _shLeanX = _shFaceSign * Math.sin(torsoPitch || 0) * Math.max(8, (hipY - shoulderY) * 0.72);
+  f._animShoulder = { y: shoulderY - (f._weaponBobY || 0) + 1.0, leanX: _shLeanX };
   let lFootX = pose.lFootX, lFootY = pose.lFootY, lKnee = pose.lKnee;
   let rFootX = pose.rFootX, rFootY = pose.rFootY, rKnee = pose.rKnee;
   let bShX = pose.bShX, bShY = pose.bShY, bElbX = pose.bElbX, bElbY = pose.bElbY, bHandX = pose.bHandX, bHandY = pose.bHandY;
   const fShX = pose.fShX, fShY = pose.fShY, fElbX = pose.fElbX, fElbY = pose.fElbY, fHandX = pose.fHandX, fHandY = pose.fHandY;
   // Full-body warrior sword/knife/MA stance: wide planted lunge legs (only when standing!) + counterweight/combat back arm!
-  if (_swP && (_swP.blend > 0.01 || _swP.backArmOnly)) {
+  if (_swP && (_swP.blend > 0.01 || _swP.backArmOnly || _swP.maGuard)) {
     const bl = _swP.backArmOnly ? 0.9 : _swP.blend;
     const floorY = 29 - (_swP.hipDrop || 0);
     if (!_swP.backArmOnly && f.grounded && !isCrouching && (pState.moveSpeed || 0) < 28) {
@@ -1877,17 +1889,26 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
         tBHX = bShX + rx * ca - ry * sa;
         tBHY = bShY + rx * sa + ry * ca;
       }
+      const dxB = tBHX - bShX, dyB = tBHY - bShY;
+      const distB = Math.hypot(dxB, dyB) || 0.1;
+      const maxReachB = 19.0;
+      if (distB > maxReachB) {
+        tBHX = bShX + (dxB / distB) * maxReachB;
+        tBHY = bShY + (dyB / distB) * maxReachB;
+      }
       const cdx = tBHX - bShX, cdy = tBHY - bShY;
       const cdist = Math.hypot(cdx, cdy) || 0.1;
-      const bnx = -cdy / cdist, bny = cdx / cdist;
+      let bnx = -cdy / cdist, bny = cdx / cdist;
+      if (bny < 0) { bnx = -bnx; bny = -bny; }
       const hSqB = 9.5 * 9.5 - (cdist * 0.5) * (cdist * 0.5);
       const offB = hSqB > 0 ? Math.min(Math.sqrt(hSqB), cdist * 0.65) : 0;
       const tBEX = (bShX + tBHX) * 0.5 + bnx * offB * 0.58;
       const tBEY = (bShY + tBHY) * 0.5 + bny * offB * 0.58;
-      bHandX = bHandX + (tBHX - bHandX) * bl;
-      bHandY = bHandY + (tBHY - bHandY) * bl;
-      bElbX = bElbX + (tBEX - bElbX) * bl;
-      bElbY = bElbY + (tBEY - bElbY) * bl;
+      const armBl = _swP.maGuard ? 1.0 : bl;
+      bHandX = bHandX + (tBHX - bHandX) * armBl;
+      bHandY = bHandY + (tBHY - bHandY) * armBl;
+      bElbX = bElbX + (tBEX - bElbX) * armBl;
+      bElbY = bElbY + (tBEY - bElbY) * armBl;
     }
   }
   const blink = (now * 1e-3 + (f.id ? String(f.id).length * 0.7 : 0)) % 3.8 > 3.66;
@@ -1976,7 +1997,19 @@ function drawPremiumCharacterBody(ctx2, f, now, x, y, overrideColor) {
     ctx2.stroke();
   } else if (!hasIkOffHand) {
     drawChibiLimb(bShX, bShY, bElbX, bElbY, bHandX, bHandY, 4.4, isShortSleeve ? skinShade : backSleeveCol, backSleeveCol);
-    if (typeof _drawGrippingHand === "function") {
+    if (!f.weapon && (f.jg || perk === "martial_artist")) {
+      ctx2.fillStyle = gloveColor;
+      ctx2.strokeStyle = outlineC;
+      ctx2.lineWidth = 1.6;
+      ctx2.beginPath();
+      ctx2.arc(bHandX, bHandY, 3.5, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.stroke();
+      ctx2.fillStyle = "rgba(255,255,255,0.22)";
+      ctx2.beginPath();
+      ctx2.arc(bHandX - 0.9, bHandY - 0.9, 1.0, 0, Math.PI * 2);
+      ctx2.fill();
+    } else if (typeof _drawGrippingHand === "function") {
       ctx2.save();
       ctx2.translate(bHandX, bHandY);
       ctx2.rotate(Math.atan2(bHandY - bElbY, bHandX - bElbX));
@@ -2717,7 +2750,7 @@ function drawCharacter(x, y, f, now) {
   const activeHamP = activeHamType ? Math.min(1, Math.max(0, pState.hamSmoothP ?? 0)) : 0;
   const isPunchAnimNow = f.anim === "punch" || f.anim === "heavy_punch";
   const hasKnifeWep = !f.weapon && !f._lobbyPreview && f.perk !== "martial_artist" && !f.jg;
-  const hasMaUnarmed = !f.weapon && !f._lobbyPreview && f.perk === "martial_artist" && !f.jg;
+  const hasMaUnarmed = !f.weapon && !f._lobbyPreview && (f.perk === "martial_artist" || !!f.jg);
   if (hasKnifeWep && pState.hadWeaponBefore) {
     pState.knifeDrawMs = now;
   }
@@ -2757,6 +2790,7 @@ function drawCharacter(x, y, f, now) {
     : (isPunchAnimNow ? f.anim : null);
   const activePunchP = activePunchType ? Math.min(1, Math.max(0, pState.punchSmoothP ?? 0)) : 0;
   // Full-body 2D keyframe pose for Sword, Javelin, Knife & Martial Artist!
+  if (!hasHammerWep || f._hideWeapon) pState._wasHammerReady = false;
   let swordPose = null;
   if (hasSwordWep && !f.emote) {
     if (isSwordSwinging) {
@@ -2843,12 +2877,30 @@ function drawCharacter(x, y, f, now) {
         hPoseRaw = _evalSwordKeyframes(hKeys, activeHamP);
       }
     } else {
-      // Shoulder-rested idle: front hand holds handle in front of chest while hammer head rests behind shoulder; back arm relaxes naturally
-      hPoseRaw = {
-        hx: _HAM_IDLE.hx, hy: _HAM_IDLE.hy, ba: _HAM_IDLE.ba,
-        shiftX: 0, hipDrop: 0, torsoPitch: -0.04, headPitch: 0,
-        frontFootX: 5, backFootX: -5, backHandX: -4, backHandY: 8, blend: 0
-      };
+      // Trigger heavy shoulder-heft equip animation when catching / equipping warhammer
+      if (!pState._wasHammerReady && !f._hideWeapon) {
+        pState._wasHammerReady = true;
+        pState.hamEquipAt = now;
+      }
+      const eqAge = pState.hamEquipAt ? (now - pState.hamEquipAt) : 9999;
+      const eqDur = 460;
+      if (eqAge >= 0 && eqAge < eqDur) {
+        const eqP = eqAge / eqDur;
+        hPoseRaw = _evalSwordKeyframes(_HAM_EQUIP_KEYS, eqP);
+        if (eqP < 0.66) {
+          const hHandEq = _computeHammerHandPose(hPoseRaw, crouchT, hAimPitch);
+          hPoseRaw.exactBackHand = true;
+          hPoseRaw.exactBackHandX = hHandEq.hx + Math.cos(hHandEq.bladeA) * 14;
+          hPoseRaw.exactBackHandY = hHandEq.hy + Math.sin(hHandEq.bladeA) * 14;
+        }
+      } else {
+        // Shoulder-rested idle: front hand holds handle in front of chest while hammer head rests behind shoulder; back arm relaxes naturally
+        hPoseRaw = {
+          hx: _HAM_IDLE.hx, hy: _HAM_IDLE.hy, ba: _HAM_IDLE.ba,
+          shiftX: 0, hipDrop: 0, torsoPitch: -0.04, headPitch: 0,
+          frontFootX: 5, backFootX: -5, backHandX: -4, backHandY: 8, blend: 0
+        };
+      }
     }
     if (isHamActive) {
       const hHand = _computeHammerHandPose(hPoseRaw, crouchT, hAimPitch);
@@ -2859,11 +2911,13 @@ function drawCharacter(x, y, f, now) {
     }
     swordPose = hPoseRaw;
   } else if (hasKnifeWep && !f.emote && activePunchType) {
+    pState._wasHammerReady = false;
     const kKeys = activePunchType === "heavy_punch"
       ? _KNIFE_HEAVY_KEYS
       : (pState.comboStep === 1 ? _KNIFE_SLASH2_KEYS : _KNIFE_SLASH1_KEYS);
     swordPose = _evalSwordKeyframes(kKeys, activePunchP);
   } else if (hasMaUnarmed && !f.emote) {
+    pState._wasHammerReady = false;
     let maAimPitch = facingLeft ? Math.PI - effAimAngle : effAimAngle;
     maAimPitch = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(maAimPitch), Math.cos(maAimPitch)) * 0.90));
     if (activePunchType) {
@@ -2872,11 +2926,12 @@ function drawCharacter(x, y, f, now) {
         : (pState.comboStep === 1 ? _MA_CROSS_KEYS : _MA_JAB_KEYS);
       swordPose = _evalSwordKeyframes(maKeys, activePunchP);
       swordPose.aimPitch = maAimPitch;
+      swordPose.maGuard = true;
     } else {
-      // Idle martial arts guard: keep back fist raised cleanly without overriding legs
+      // Idle martial arts guard: keep back (lead) fist cleanly forward outside torso without overriding legs
       swordPose = {
         shiftX: 0, hipDrop: 0, torsoPitch: 0.03, headPitch: 0,
-        frontFootX: 4, backFootX: -4, backHandX: 4, backHandY: 3, blend: 0, backArmOnly: true, aimPitch: maAimPitch
+        frontFootX: 4, backFootX: -4, backHandX: 15.5, backHandY: 6, blend: 0, backArmOnly: true, maGuard: true, aimPitch: maAimPitch
       };
     }
   }
@@ -3063,7 +3118,7 @@ function drawCharacter(x, y, f, now) {
       if (f._weaponBobY) ctx.translate(0, f._weaponBobY);
       ctx.rotate(effAimAngle);
       if (facingLeft) ctx.scale(1, -1);
-      drawPremiumWeaponArm(ctx, _armLenPre, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, _preSpecialRot, f._fireKick || 0, _preEquipAnim, "back", absFace);
+      drawPremiumWeaponArm(ctx, _armLenPre, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, _preSpecialRot, f._fireKick || 0, _preEquipAnim, "back", absFace, 0, f._animShoulder);
       ctx.restore();
     }
   }
@@ -3457,7 +3512,7 @@ function drawCharacter(x, y, f, now) {
       ctx.translate(-(fireRecoilX + specialOffX) - wX, -specialOffY - weaponY);
       const exactFrontArmX = wX + fireRecoilX + specialOffX;
       const armTotalAngle = effAimAngle + activeWeaponRot * (facingLeft ? -1 : 1);
-      drawPremiumWeaponArm(ctx, exactFrontArmX, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, armTotalAngle, f.emote, fireRecoilAngle + specialRot, armKick, equipAnim, "front", absFace, specialOffY);
+      drawPremiumWeaponArm(ctx, exactFrontArmX, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, armTotalAngle, f.emote, fireRecoilAngle + specialRot, armKick, equipAnim, "front", absFace, specialOffY, f._animShoulder);
       ctx.restore();
       if (typeof drawWeaponGripHands === "function") {
         ctx.save();
@@ -3474,7 +3529,7 @@ function drawCharacter(x, y, f, now) {
       ctx.rotate(-(fireRecoilAngle + specialRot));
       ctx.translate(-(fireRecoilX + specialOffX) - wX, -specialOffY - weaponY);
       const knifeArmAngle = effAimAngle + activeWeaponRot * (facingLeft ? -1 : 1);
-      drawPremiumWeaponArm(ctx, armLen, crouchT, drawColor, f.perk || "none", null, facingLeft, knifeArmAngle, f.emote, specialRot, armKick, equipAnim, "front", absFace);
+      drawPremiumWeaponArm(ctx, armLen, crouchT, drawColor, f.perk || "none", null, facingLeft, knifeArmAngle, f.emote, specialRot, armKick, equipAnim, "front", absFace, 0, f._animShoulder);
       ctx.restore();
       if (typeof drawWeaponGripHands === "function") {
         ctx.save();
@@ -3487,7 +3542,7 @@ function drawCharacter(x, y, f, now) {
       ctx.rotate(-(fireRecoilAngle + specialRot));
       ctx.translate(-(fireRecoilX + specialOffX) - wX, -specialOffY - weaponY);
       const unarmedArmAngle = effAimAngle + activeWeaponRot * (facingLeft ? -1 : 1);
-      drawPremiumWeaponArm(ctx, armLen, crouchT, drawColor, f.perk || "none", null, facingLeft, unarmedArmAngle, f.emote, specialRot, armKick, equipAnim, "front", absFace);
+      drawPremiumWeaponArm(ctx, armLen, crouchT, drawColor, f.perk || "none", null, facingLeft, unarmedArmAngle, f.emote, specialRot, armKick, equipAnim, "front", absFace, 0, f._animShoulder);
       ctx.restore();
     }
     let nozzleX = 0, hasMuzzleFlash = false, muzzleInfo = null;
@@ -3585,7 +3640,7 @@ function drawCharacter(x, y, f, now) {
     }
     const _catchWX = (isSwordOrJav ? (f.weapon && (f.weapon.type === "sword" || f.weapon.type === "melee_sword") ? 16 : 11) : 15 * wepTurnPull);
     const _catchWY = -2 + crouchT * 10;
-    drawPremiumWeaponArm(ctx, _catchWX, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, 0, 0, null, "front", absFace, 0);
+    drawPremiumWeaponArm(ctx, _catchWX, crouchT, drawColor, f.perk || "none", f.weapon, facingLeft, effAimAngle, f.emote, 0, 0, null, "front", absFace, 0, f._animShoulder);
     if (typeof drawWeaponGripHands === "function" && f.weapon) {
       ctx.save();
       ctx.translate(_catchWX, _catchWY);

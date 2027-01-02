@@ -306,13 +306,15 @@ function drawStyledIKArm(ctx, rx, ry, hx, hy, perk, weapon, isBack, kick, noHand
   }
   ctx.restore();
 }
-function drawPremiumWeaponArm(ctx, armLen, isCrouching, drawColor, perk, weapon, facingLeft, totalAngle, emote, extraRot, recoilKick, equipAnim, layer, turnFactor, extraOffY) {
+function drawPremiumWeaponArm(ctx, armLen, isCrouching, drawColor, perk, weapon, facingLeft, totalAngle, emote, extraRot, recoilKick, equipAnim, layer, turnFactor, extraOffY, animShoulder) {
   facingLeft = !!facingLeft;
   totalAngle = Number.isFinite(totalAngle) ? totalAngle : 0;
   const kick = Math.max(0, Math.min(1.4, recoilKick || 0));
   const aimSin = Math.sin(totalAngle);
   const cT = typeof isCrouching === "number" ? isCrouching : (isCrouching ? 1 : 0);
-  const shoulderY = (-7.5 + cT * 9.5) + aimSin * 1.6;
+  const baseShY = (animShoulder && Number.isFinite(animShoulder.y)) ? animShoulder.y : (-7.5 + cT * 9.5);
+  const shLeanX = (animShoulder && Number.isFinite(animShoulder.leanX)) ? animShoulder.leanX : 0;
+  const shoulderY = baseShY + aimSin * 1.6;
   const armDir = facingLeft ? -1 : 1;
   const shPull = Math.abs(aimSin) * 1.6;
   const c = Math.cos(totalAngle);
@@ -334,14 +336,14 @@ function drawPremiumWeaponArm(ctx, armLen, isCrouching, drawColor, perk, weapon,
   const tFac = Number.isFinite(turnFactor) ? Math.max(0.05, Math.min(1, turnFactor)) : 1;
   const gxScale = 0.35 + 0.65 * tFac;
   if (layer !== "front" && g.off && !ALL_EMOTES_SET.includes(emote)) {
-    const [brx, bry] = toLocalShoulder(armDir * (4.5 - shPull) * tFac, shoulderY + 2.5);
+    const [brx, bry] = toLocalShoulder(shLeanX + armDir * (4.5 - shPull) * tFac, shoulderY + 2.5);
     const ox = g.off[0] * gxScale;
     const fhX = armLen + ox * gCos - g.off[1] * gSin;
     const fhY = hy + ox * gSin + g.off[1] * gCos;
     drawSingleIKArm(brx, bry, fhX, fhY, true);
   }
   if (layer !== "back") {
-    const [rx, ry] = toLocalShoulder(-armDir * (4.5 - shPull) * tFac, shoulderY + 2.5);
+    const [rx, ry] = toLocalShoulder(shLeanX - armDir * (4.5 - shPull) * tFac, shoulderY + 2.5);
     const mxG = g.main[0] * gxScale;
     const mhX = armLen + mxG * gCos - g.main[1] * gSin;
     const mhY = hy + mxG * gSin + g.main[1] * gCos;

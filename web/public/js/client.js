@@ -3599,7 +3599,6 @@ socket.on("stageUpdate", (data) => {
   if (typeof _lightningBolts !== "undefined") _lightningBolts.length = 0;
   if (window._specialVfx) window._specialVfx.length = 0;
   if (window._surfaceDecals) window._surfaceDecals.length = 0;
-  if (window._dashGhosts) window._dashGhosts.length = 0;
   if (typeof _localPhys !== "undefined") {
     _localPhys.active = false;
     _localPhys.acc = 0;
@@ -6956,62 +6955,7 @@ function draw() {
     f._flyingPickup = _fp;
     if ((f.isDead && !f.spec) || f.pw) continue;
     if (f.x + 140 < cullLeft || f.x - 140 > cullRight || f.y + 140 < cullTop || f.y - 140 > cullBottom) continue;
-    // Dash & high-speed bumper launch afterimage ghost trail (lightweight stylized silhouette, capped pool)
-    if (window.SS_EFFECTS !== "clean" && window.SS_QUALITY !== "low") {
-      const fvx = (f._prevGhostX !== void 0 && dt > 0.001) ? (f.x - f._prevGhostX) / (dt * 60) : (f.dx || 0);
-      const fvy = (f._prevGhostY !== void 0 && dt > 0.001) ? (f.y - f._prevGhostY) / (dt * 60) : (f.dy || 0);
-      f._prevGhostX = f.x;
-      f._prevGhostY = f.y;
-      const spdSq = fvx * fvx + fvy * fvy;
-      const wantGhost = !!(f.isDashing || (spdSq > 175 && spdSq < 2500));
-      if (wantGhost && (!f._lastGhostAt || now - f._lastGhostAt >= 26)) {
-        f._lastGhostAt = now;
-        if (!window._dashGhosts) window._dashGhosts = [];
-        if (window._dashGhosts.length < 28) {
-          const gCol = f.team === "red" ? "#f87171" : f.team === "blue" ? "#60a5fa" : (f.isDashing ? "#38bdf8" : (f.color || "#93c5fd"));
-          window._dashGhosts.push({
-            x: f.x, y: f.y, jg: !!f.jg, c: !!(f.isCrouching || f.anim === "crouch"),
-            col: gCol, lean: Math.max(-0.28, Math.min(0.28, fvx * 0.018)), life: 1
-          });
-        }
-      }
-    }
     drawCharacter(f.x, f.y, f, frameNow);
-  }
-  if (window._dashGhosts && window._dashGhosts.length > 0) {
-    ctx.save();
-    for (let gi = window._dashGhosts.length - 1; gi >= 0; gi--) {
-      const g = window._dashGhosts[gi];
-      g.life -= dt * 5.2;
-      if (g.life <= 0) {
-        window._dashGhosts[gi] = window._dashGhosts[window._dashGhosts.length - 1];
-        window._dashGhosts.pop();
-        continue;
-      }
-      const sc = g.jg ? 1.5 : 1;
-      const cx = g.x + (g.jg ? 18 : 12);
-      const cy = g.y + (g.c ? 18 : 26) * sc;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(g.lean);
-      ctx.globalAlpha = g.life * 0.36;
-      ctx.fillStyle = g.col;
-      // Head silhouette
-      ctx.beginPath();
-      ctx.arc(0, (g.c ? -18 : -22) * sc, 8.5 * sc, 0, Math.PI * 2);
-      ctx.fill();
-      // Torso capsule
-      ctx.beginPath();
-      ctx.roundRect(-6.5 * sc, (g.c ? -9 : -13) * sc, 13 * sc, (g.c ? 17 : 24) * sc, 5 * sc);
-      ctx.fill();
-      // Swept legs
-      ctx.beginPath();
-      ctx.roundRect(-5.5 * sc, (g.c ? 6 : 9) * sc, 4.5 * sc, (g.c ? 10 : 17) * sc, 2 * sc);
-      ctx.roundRect(1.5 * sc, (g.c ? 6 : 9) * sc, 4.5 * sc, (g.c ? 10 : 17) * sc, 2 * sc);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
   }
   if (typeof renderMeleeSlashes === "function") renderMeleeSlashes(ctx, frameNow);
   const _pPart0 = _profOn ? performance.now() : 0;
