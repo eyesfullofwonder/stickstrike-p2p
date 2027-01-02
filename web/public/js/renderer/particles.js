@@ -67,7 +67,8 @@ function renderExplosions(ctx, explosions) {
     if (ex.type === "explosion") scl = 1.8;
     else if (ex.type === "freeze") scl = 1.5;
     else if (ex.type === "grenade") scl = 1.3;
-    ctx.scale(scl, scl);
+    const finalScl = scl * (ex.sclMul || 1);
+    ctx.scale((ex.flipX || 1) * finalScl, finalScl);
     const spriteSrc = ex.type === "freeze" ? getBlueBoomSprite() || boomSprite : boomSprite;
     if (spriteSrc && (spriteSrc instanceof HTMLCanvasElement || (typeof ImageBitmap !== "undefined" && spriteSrc instanceof ImageBitmap) || spriteSrc.complete && spriteSrc.naturalWidth !== 0)) {
       const frame = Math.max(0, Math.min(63, 64 - ex.life));
@@ -81,6 +82,24 @@ function renderExplosions(ctx, explosions) {
       const glowAlpha = rem > 0.7 ? 0.82 : Math.pow(rem / 0.7, 1.35) * 0.82;
       const glowRad = 96 + (1 - rem) * 58;
       window.SSGlow.drawRadial(ctx, ex.type === "freeze" ? "cyan" : "fire", 0, 0, glowRad, glowAlpha);
+    }
+    // Crisp fast-expanding shockwave pressure ring in the first 14 frames (1 stroke, 0 gradients)
+    {
+      const maxL = ex.maxLife || 64;
+      const age = maxL - ex.life;
+      if (age >= 0 && age < 14) {
+        const t = age / 14;
+        const ease = 1 - (1 - t) * (1 - t);
+        const ringR = 18 + ease * 112;
+        const ringAlpha = (1 - t) * 0.72;
+        ctx.strokeStyle = ex.type === "freeze"
+          ? `rgba(186, 230, 253, ${ringAlpha.toFixed(3)})`
+          : `rgba(255, 237, 213, ${ringAlpha.toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.2, (1 - t) * 5.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
     ex.life--;
@@ -116,16 +135,31 @@ function spawnParticles(x, y, color, count = 5, type = "hit") {
   if (type === "hit") {
     if (color === "wall") {
       for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 3.8 + Math.random() * 7.2;
         particles.push({
           x,
           y,
-          color: i < 2 ? "#ffffff" : "#cccccc",
-          dx: (Math.random() - 0.5) * 12,
-          dy: (Math.random() - 0.5) * 12,
-          life: 5 + Math.random() * 10,
-          maxLife: 15,
-          size: Math.random() * 3 + 1,
-          type: "spark"
+          color: i < 2 ? "#fffbeb" : (i < 4 ? "#fde047" : "#fb923c"),
+          dx: Math.cos(a) * spd,
+          dy: Math.sin(a) * spd - 1.2,
+          life: 8 + Math.floor(Math.random() * 8),
+          maxLife: 16,
+          size: 1.5 + Math.random() * 1.1,
+          type: "spark_streak"
+        });
+      }
+      for (let i = 0; i < 2; i++) {
+        particles.push({
+          x,
+          y,
+          color: "rgba(203, 213, 225, 0.55)",
+          dx: (Math.random() - 0.5) * 2.4,
+          dy: -(0.8 + Math.random() * 1.6),
+          life: 12 + Math.floor(Math.random() * 6),
+          maxLife: 18,
+          size: 3.2 + Math.random() * 2.4,
+          type: "smoke"
         });
       }
     } else {

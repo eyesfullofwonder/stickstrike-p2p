@@ -1139,7 +1139,7 @@ function drawPreview() {
     pctx.fillText(cd.name, heroX, labelY);
     pctx.font = `600 ${Math.round(13 * pdpr)}px Inter, sans-serif`;
     pctx.fillStyle = "#7dd3fc";
-    pctx.fillText("\u26A1 " + cd.perk, heroX, labelY + 22 * pdpr);
+    pctx.fillText(cd.perk, heroX, labelY + 22 * pdpr);
     pctx.restore();
   }
 
@@ -2219,7 +2219,8 @@ socket.on("vfx", (data) => {
     }
   }
   if (data.type === "explosion") {
-    if (explosions.length < 24) explosions.push({ x: data.x, y: data.y, life: 64, maxLife: 64, type: "explosion", rot: (Math.random() * 360 - 180) * Math.PI / 180 });
+    if (explosions.length < 24) explosions.push({ x: data.x, y: data.y, life: 64, maxLife: 64, type: "explosion", rot: Math.floor(Math.random() * 4) * (Math.PI * 0.5), flipX: Math.random() < 0.5 ? -1 : 1, sclMul: 0.92 + Math.random() * 0.2 });
+    if (typeof window.spawnSurfaceDecal === "function") window.spawnSurfaceDecal(data.x, data.y, "scorch", 1.15);
     const myPlayer = gameState.fighters.find((f) => f.id === myId);
     if (myPlayer) {
       const dist = Math.hypot(data.x - myPlayer.x, data.y - myPlayer.y);
@@ -2230,7 +2231,8 @@ socket.on("vfx", (data) => {
     }
   }
   if (data.type === "grenade_explosion") {
-    if (explosions.length < 24) explosions.push({ x: data.x, y: data.y, life: 64, maxLife: 64, type: "grenade", rot: (Math.random() * 360 - 180) * Math.PI / 180 });
+    if (explosions.length < 24) explosions.push({ x: data.x, y: data.y, life: 64, maxLife: 64, type: "grenade", rot: Math.floor(Math.random() * 4) * (Math.PI * 0.5), flipX: Math.random() < 0.5 ? -1 : 1, sclMul: 0.92 + Math.random() * 0.2 });
+    if (typeof window.spawnSurfaceDecal === "function") window.spawnSurfaceDecal(data.x, data.y, "scorch", 0.9);
     const myPlayer = gameState.fighters.find((f) => f.id === myId);
     if (myPlayer) {
       const dist = Math.hypot(data.x - myPlayer.x, data.y - myPlayer.y);
@@ -2239,7 +2241,8 @@ socket.on("vfx", (data) => {
   }
   if (data.type === "freeze_explosion") {
     spawnParticles(data.x, data.y, "#38bdf8", 28, "frost");
-    if (explosions.length < 24) explosions.push({ x: data.x, y: data.y, life: 64, maxLife: 64, type: "freeze", rot: (Math.random() * 360 - 180) * Math.PI / 180 });
+    if (explosions.length < 24) explosions.push({ x: data.x, y: data.y, life: 64, maxLife: 64, type: "freeze", rot: Math.floor(Math.random() * 4) * (Math.PI * 0.5), flipX: Math.random() < 0.5 ? -1 : 1, sclMul: 0.92 + Math.random() * 0.18 });
+    if (typeof window.spawnSurfaceDecal === "function") window.spawnSurfaceDecal(data.x, data.y, "freeze", 1.05);
   }
   if (data.type === "parry") {
     spawnParticles(data.x, data.y, "#00ffff", 15, "sparkle");
@@ -3594,6 +3597,8 @@ socket.on("stageUpdate", (data) => {
   if (window._initClientIce) window._initClientIce(WORLD_W, WORLD_H, data.platforms, data.iceCarves);
   if (typeof _lightningBolts !== "undefined") _lightningBolts.length = 0;
   if (window._specialVfx) window._specialVfx.length = 0;
+  if (window._surfaceDecals) window._surfaceDecals.length = 0;
+  if (window._dashGhosts) window._dashGhosts.length = 0;
   if (typeof _localPhys !== "undefined") {
     _localPhys.active = false;
     _localPhys.acc = 0;
@@ -5550,6 +5555,124 @@ function draw() {
   _cullBox.right = cullRight + 140;
   _cullBox.top = cullTop - 140;
   _cullBox.bottom = cullBottom + 140;
+  // Per-theme live atmosphere particles (behind platforms/fighters, zero allocations, 144 FPS safe)
+  if (!window.SS_ATMOS_OFF && window.SS_EFFECTS !== "clean" && window.SS_QUALITY !== "low") {
+    const ath = (typeof resolveBgTheme === "function" ? resolveBgTheme(gameState.stageTheme || gameState.theme, gameState.stageId) : (gameState.stageTheme || gameState.theme || "default"));
+    const atSec = now * 0.001;
+    const aw = currentWorldW || 1600;
+    const ah = currentWorldH || 800;
+    const aGlow = !!(window.SSGlow && window.SSGlow.isEnabled());
+    ctx.save();
+    if (ath === "volcano") {
+      for (let i = 0; i < 24; i++) {
+        const sp = 0.09 + (i % 4) * 0.035;
+        const p = (atSec * sp + i * 0.271) % 1;
+        const x = ((i * 173.1 + Math.sin(atSec * 1.3 + i * 1.9) * 38) % aw + aw) % aw;
+        const y = ah - p * (ah + 60) + 20;
+        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+        const al = (p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85) * 0.78;
+        const isEmber = i % 3 !== 0;
+        const sz = isEmber ? (2.2 + (i % 2) * 1.1) : 2.6;
+        ctx.globalAlpha = al;
+        ctx.fillStyle = isEmber ? (i % 2 === 0 ? "#fef08a" : "#fb923c") : "#475569";
+        ctx.fillRect(x, y, sz, sz);
+        if (aGlow && isEmber && i % 4 === 0) {
+          window.SSGlow.drawRadial(ctx, "orange", x + sz * 0.5, y + sz * 0.5, 13, al * 0.42);
+        }
+      }
+    } else if (ath === "ice") {
+      for (let i = 0; i < 28; i++) {
+        const far = i % 2 === 0;
+        const sp = far ? 0.065 : 0.11;
+        const p = (atSec * sp + i * 0.237) % 1;
+        const x = ((i * 139.7 + atSec * (far ? 18 : 32) + Math.sin(atSec * 1.8 + i) * 18) % aw + aw) % aw;
+        const y = -20 + p * (ah + 40);
+        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+        ctx.globalAlpha = far ? 0.38 : 0.72;
+        ctx.fillStyle = far ? "#bae6fd" : "#f0f9ff";
+        const sz = far ? 2.2 : 3.4;
+        ctx.fillRect(x, y, sz, sz);
+      }
+    } else if (ath === "neon" || ath === "night_town" || ath === "urban") {
+      ctx.strokeStyle = ath === "neon" ? "rgba(56, 189, 248, 0.24)" : "rgba(186, 230, 253, 0.20)";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let i = 0; i < 26; i++) {
+        const sp = 0.58 + (i % 3) * 0.14;
+        const p = (atSec * sp + i * 0.313) % 1;
+        const x = ((i * 163.3 - p * 180) % aw + aw) % aw;
+        const y = -30 + p * (ah + 60);
+        if (x < cullLeft - 20 || x > cullRight + 20 || y < cullTop - 20 || y > cullBottom + 20) continue;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 6, y + 20);
+      }
+      ctx.stroke();
+    } else if (ath === "nature" || ath === "haunted_forest") {
+      const haunted = ath === "haunted_forest";
+      for (let i = 0; i < 20; i++) {
+        const x = ((i * 191.3 + Math.sin(atSec * (0.45 + (i % 3) * 0.15) + i * 2.1) * 55) % aw + aw) % aw;
+        const y = 70 + ((i * 97.7 + Math.cos(atSec * (0.38 + (i % 4) * 0.12) + i * 1.4) * 36) % (ah - 140) + (ah - 140)) % (ah - 140);
+        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+        const pulse = 0.28 + 0.62 * (0.5 + 0.5 * Math.sin(atSec * (2.2 + (i % 3) * 0.6) + i * 1.7));
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = haunted ? (i % 2 === 0 ? "#bef264" : "#67e8f9") : "#fef08a";
+        ctx.fillRect(x, y, 2.8, 2.8);
+        if (aGlow && i % 3 === 0) {
+          window.SSGlow.drawRadial(ctx, haunted ? "green" : "gold", x + 1.4, y + 1.4, 15, pulse * 0.36);
+        }
+      }
+    } else if (ath === "desert" || ath === "rocky_pass") {
+      ctx.fillStyle = "#fde68a";
+      for (let i = 0; i < 22; i++) {
+        const sp = 0.11 + (i % 3) * 0.045;
+        const p = (atSec * sp + i * 0.289) % 1;
+        const x = p * aw;
+        const y = 60 + ((i * 83.1 + Math.sin(atSec * 1.4 + i) * 24) % (ah - 100) + (ah - 100)) % (ah - 100);
+        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+        ctx.globalAlpha = 0.26 + (i % 3) * 0.10;
+        ctx.fillRect(x, y, 3.5 + (i % 2) * 2, 1.8);
+      }
+    } else if (ath === "space" || ath === "sky") {
+      for (let i = 0; i < 24; i++) {
+        const x = ((i * 157.9 + atSec * (ath === "sky" ? 14 : 6)) % aw + aw) % aw;
+        const y = 40 + ((i * 91.3 + Math.sin(atSec * 0.9 + i) * 14) % (ah - 80) + (ah - 80)) % (ah - 80);
+        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+        const tw = 0.22 + 0.55 * (0.5 + 0.5 * Math.sin(atSec * (1.8 + (i % 4) * 0.5) + i * 2.3));
+        ctx.globalAlpha = tw;
+        ctx.fillStyle = ath === "sky" ? "#fef3c7" : (i % 3 === 0 ? "#c4b5fd" : "#e0f2fe");
+        const sz = i % 4 === 0 ? 2.8 : 2;
+        ctx.fillRect(x, y, sz, sz);
+      }
+      // If black hole is active, spiral ambient star-dust inward into the singularity
+      if (gameState.blackHole) {
+        const bh = gameState.blackHole;
+        const maxR = Math.min(340, (bh.pr || 460) * 0.72);
+        const minR = (bh.r || 30) + 6;
+        for (let i = 0; i < 16; i++) {
+          const p = (atSec * (0.34 + (i % 3) * 0.08) + i * 0.317) % 1;
+          const dist = maxR * (1 - p) + minR * p;
+          const ang = i * 1.17 + atSec * 1.1 + p * 4.2;
+          const sx = bh.x + Math.cos(ang) * dist;
+          const sy = bh.y + Math.sin(ang) * dist;
+          const al = Math.sin(p * Math.PI) * 0.72;
+          ctx.globalAlpha = al;
+          ctx.fillStyle = i % 2 === 0 ? "#e879f9" : "#a5f3fc";
+          ctx.fillRect(sx - 1.3, sy - 1.3, 2.6, 2.6);
+        }
+      }
+    } else {
+      // industrial / dungeon / scifi_lab / default: subtle floating ambient dust motes
+      ctx.fillStyle = ath === "scifi_lab" ? "#99f6e4" : "#cbd5e1";
+      for (let i = 0; i < 18; i++) {
+        const x = ((i * 181.7 + atSec * 10 + Math.sin(atSec * 0.7 + i) * 20) % aw + aw) % aw;
+        const y = 60 + ((i * 107.3 + Math.cos(atSec * 0.6 + i * 1.3) * 22) % (ah - 120) + (ah - 120)) % (ah - 120);
+        if (x < cullLeft || x > cullRight || y < cullTop || y > cullBottom) continue;
+        ctx.globalAlpha = 0.18 + (i % 3) * 0.07;
+        ctx.fillRect(x, y, 2.2, 2.2);
+      }
+    }
+    ctx.restore();
+  }
   const frameNow = Date.now();
   if (!window._platBmpCache) {
     window._platBmpCache = { key: "", map: new Map() };
@@ -6075,6 +6198,79 @@ function draw() {
   }
   if (typeof drawBackDecors === "function") {
     drawBackDecors(ctx, gameState.decors, gameState.stageTheme || gameState.theme, cullLeft, cullRight, now, gameState.platforms, gameState.stageId);
+  }
+  // Surface scorch & frost decals on platforms (pre-baked ImageBitmap, 0 per-frame gradients)
+  if (!window.spawnSurfaceDecal) {
+    window._surfaceDecals = [];
+    window.spawnSurfaceDecal = (x, y, kind = "scorch", scl = 1) => {
+      if (window.SS_EFFECTS === "clean" || window.SS_QUALITY === "low") return;
+      const plats = gameState && gameState.platforms;
+      if (!plats || !plats.length) return;
+      let bestP = null, bestDy = 115;
+      for (let i = 0; i < plats.length; i++) {
+        const p = plats[i];
+        if (!p || p._gone || p.type === "bumper" || p.type === "rotating" || p.type === "cloud" || p.type === "bounce") continue;
+        if (x < p.x - 24 || x > p.x + p.w + 24) continue;
+        const dy = Math.abs(p.y - y);
+        if (dy < bestDy) { bestDy = dy; bestP = p; }
+      }
+      if (!bestP) return;
+      const rawW = Math.round(96 * (scl || 1));
+      const left = Math.max(bestP.x + 2, x - rawW * 0.5);
+      const right = Math.min(bestP.x + bestP.w - 2, x + rawW * 0.5);
+      const w = right - left;
+      if (w < 14) return;
+      const h = Math.min(bestP.h || 20, Math.round(18 * (scl || 1)));
+      if (window._surfaceDecals.length >= 24) window._surfaceDecals.shift();
+      window._surfaceDecals.push({ x: left, y: bestP.y, w, h, kind, life: 6.5, maxLife: 6.5, plat: bestP });
+    };
+  }
+  if (window._surfaceDecals && window._surfaceDecals.length > 0) {
+    if (!window._decalSprites) {
+      const makeDecal = (isFreeze) => {
+        const c = document.createElement("canvas");
+        c.width = 128; c.height = 28;
+        const g = c.getContext("2d");
+        const rg = g.createRadialGradient(64, 4, 4, 64, 6, 62);
+        if (isFreeze) {
+          rg.addColorStop(0, "rgba(224, 242, 254, 0.90)");
+          rg.addColorStop(0.45, "rgba(56, 189, 248, 0.58)");
+          rg.addColorStop(1, "rgba(14, 165, 233, 0)");
+        } else {
+          rg.addColorStop(0, "rgba(8, 6, 10, 0.92)");
+          rg.addColorStop(0.55, "rgba(24, 16, 18, 0.65)");
+          rg.addColorStop(1, "rgba(15, 10, 12, 0)");
+        }
+        g.fillStyle = rg;
+        g.fillRect(0, 0, 128, 28);
+        // Subtle top rim detail (ember glow for scorch, crystalline glint for freeze)
+        g.fillStyle = isFreeze ? "rgba(255, 255, 255, 0.72)" : "rgba(234, 88, 12, 0.28)";
+        g.fillRect(26, 1, 76, 2.5);
+        return c;
+      };
+      const scC = makeDecal(false), frC = makeDecal(true);
+      const entry = { scorch: scC, freeze: frC };
+      window._decalSprites = entry;
+      if (typeof createImageBitmap === "function") {
+        createImageBitmap(scC).then((b) => { entry.scorch = b; }).catch(() => {});
+        createImageBitmap(frC).then((b) => { entry.freeze = b; }).catch(() => {});
+      }
+    }
+    const ds = window._decalSprites;
+    ctx.save();
+    for (let di = window._surfaceDecals.length - 1; di >= 0; di--) {
+      const d = window._surfaceDecals[di];
+      d.life -= dt;
+      if (d.life <= 0 || (d.plat && d.plat._gone)) {
+        window._surfaceDecals[di] = window._surfaceDecals[window._surfaceDecals.length - 1];
+        window._surfaceDecals.pop();
+        continue;
+      }
+      if (d.x + d.w < cullLeft || d.x > cullRight || d.y + d.h < cullTop || d.y > cullBottom) continue;
+      ctx.globalAlpha = d.life < 2.0 ? (d.life / 2.0) * 0.9 : 0.9;
+      ctx.drawImage(d.kind === "freeze" ? ds.freeze : ds.scorch, d.x, d.y, d.w, d.h);
+    }
+    ctx.restore();
   }
   if (gameState.blackHole) {
     const bh = gameState.blackHole;
@@ -6757,36 +6953,64 @@ function draw() {
     f._flyingPickup = _fp;
     if (f.isDead && !f.spec) continue;
     if (f.x + 140 < cullLeft || f.x - 140 > cullRight || f.y + 140 < cullTop || f.y - 140 > cullBottom) continue;
+    // Dash & high-speed bumper launch afterimage ghost trail (lightweight stylized silhouette, capped pool)
+    if (window.SS_EFFECTS !== "clean" && window.SS_QUALITY !== "low") {
+      const fvx = (f._prevGhostX !== void 0 && dt > 0.001) ? (f.x - f._prevGhostX) / (dt * 60) : (f.dx || 0);
+      const fvy = (f._prevGhostY !== void 0 && dt > 0.001) ? (f.y - f._prevGhostY) / (dt * 60) : (f.dy || 0);
+      f._prevGhostX = f.x;
+      f._prevGhostY = f.y;
+      const spdSq = fvx * fvx + fvy * fvy;
+      const wantGhost = !!(f.isDashing || (spdSq > 175 && spdSq < 2500));
+      if (wantGhost && (!f._lastGhostAt || now - f._lastGhostAt >= 26)) {
+        f._lastGhostAt = now;
+        if (!window._dashGhosts) window._dashGhosts = [];
+        if (window._dashGhosts.length < 28) {
+          const gCol = f.team === "red" ? "#f87171" : f.team === "blue" ? "#60a5fa" : (f.isDashing ? "#38bdf8" : (f.color || "#93c5fd"));
+          window._dashGhosts.push({
+            x: f.x, y: f.y, jg: !!f.jg, c: !!(f.isCrouching || f.anim === "crouch"),
+            col: gCol, lean: Math.max(-0.28, Math.min(0.28, fvx * 0.018)), life: 1
+          });
+        }
+      }
+    }
     drawCharacter(f.x, f.y, f, frameNow);
   }
-  if (typeof renderMeleeSlashes === "function") renderMeleeSlashes(ctx, frameNow);
-  if (gameState.stageHazard === "poison_rise" && gameState.hazards && gameState.hazards.poisonY !== void 0) {
-    const rawPy = gameState.hazards.poisonY;
-    if (typeof window._dispPoisonY !== "number" || Math.abs(rawPy - window._dispPoisonY) > 120) {
-      window._dispPoisonY = rawPy;
-    } else {
-      window._dispPoisonY += (rawPy - window._dispPoisonY) * (1 - Math.exp(-16 * dt));
-    }
-    const py = window._dispPoisonY;
-    const dw = WORLD_W || 1600;
-    const dh = WORLD_H || 800;
-    if (window.SSGlow && window.SSGlow.isEnabled()) {
-      const pPulse = 0.65 + Math.sin(now * 0.004) * 0.12;
-      window.SSGlow.drawRect(ctx, "strip_green", 100, py - 76, dw - 200, 78, pPulse);
-    }
-    ctx.fillStyle = "rgba(34, 197, 94, 0.42)";
-    ctx.fillRect(100, py, dw - 200, dh);
-    ctx.fillStyle = "rgba(134, 239, 172, 0.72)";
-    ctx.fillRect(100, py, dw - 200, 6);
-    ctx.fillStyle = "rgba(163, 230, 53, 0.75)";
-    for (let bi = 0; bi < 16; bi++) {
-      const bx = 140 + (bi * 91 + Math.sin(now * 2e-3 + bi) * 20) % (dw - 280);
-      const by = py + 12 + (now * 0.04 + bi * 37) % 90;
+  if (window._dashGhosts && window._dashGhosts.length > 0) {
+    ctx.save();
+    for (let gi = window._dashGhosts.length - 1; gi >= 0; gi--) {
+      const g = window._dashGhosts[gi];
+      g.life -= dt * 5.2;
+      if (g.life <= 0) {
+        window._dashGhosts[gi] = window._dashGhosts[window._dashGhosts.length - 1];
+        window._dashGhosts.pop();
+        continue;
+      }
+      const sc = g.jg ? 1.5 : 1;
+      const cx = g.x + (g.jg ? 18 : 12);
+      const cy = g.y + (g.c ? 18 : 26) * sc;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(g.lean);
+      ctx.globalAlpha = g.life * 0.36;
+      ctx.fillStyle = g.col;
+      // Head silhouette
       ctx.beginPath();
-      ctx.arc(bx, by, 3.5 + bi % 3 * 1.8, 0, Math.PI * 2);
+      ctx.arc(0, (g.c ? -18 : -22) * sc, 8.5 * sc, 0, Math.PI * 2);
       ctx.fill();
+      // Torso capsule
+      ctx.beginPath();
+      ctx.roundRect(-6.5 * sc, (g.c ? -9 : -13) * sc, 13 * sc, (g.c ? 17 : 24) * sc, 5 * sc);
+      ctx.fill();
+      // Swept legs
+      ctx.beginPath();
+      ctx.roundRect(-5.5 * sc, (g.c ? 6 : 9) * sc, 4.5 * sc, (g.c ? 10 : 17) * sc, 2 * sc);
+      ctx.roundRect(1.5 * sc, (g.c ? 6 : 9) * sc, 4.5 * sc, (g.c ? 10 : 17) * sc, 2 * sc);
+      ctx.fill();
+      ctx.restore();
     }
+    ctx.restore();
   }
+  if (typeof renderMeleeSlashes === "function") renderMeleeSlashes(ctx, frameNow);
   const _pPart0 = _profOn ? performance.now() : 0;
   renderParticles(ctx, particles, _cullBox);
   const _pPart1 = _profOn ? performance.now() : 0;
@@ -7268,7 +7492,7 @@ function draw() {
           ctx.font = "900 12px Orbitron";
           ctx.textAlign = "center";
           ctx.fillStyle = urgency > 0.68 ? "#fef08a" : "#bae6fd";
-          ctx.fillText("\u26A1 STRIKE \u26A1", lx, 95);
+          ctx.fillText(">> STRIKE <<", lx, 95);
         }
       } else {
         // Multi-stage strike envelope: blinding initial flash -> double re-strike flicker -> smooth plasma decay
@@ -8424,193 +8648,223 @@ function draw() {
     window._dispSawL = void 0;
     window._dispSawR = void 0;
   }
-  if (gameState.stageHazard === "lava" && gameState.hazards) {
-    const rawLavaY = gameState.hazards.lavaY;
-    if (typeof window._dispLavaY !== "number" || Math.abs(rawLavaY - window._dispLavaY) > 120) {
-      window._dispLavaY = rawLavaY;
+  const isLavaHz = gameState.stageHazard === "lava" && gameState.hazards;
+  const isAcidHz = gameState.stageHazard === "poison_rise" && gameState.hazards && gameState.hazards.poisonY !== void 0;
+  if (!isLavaHz) window._dispLavaY = void 0;
+  if (!isAcidHz) window._dispPoisonY = void 0;
+  if (isLavaHz || isAcidHz) {
+    const rawY = isLavaHz ? gameState.hazards.lavaY : gameState.hazards.poisonY;
+    const dispKey = isLavaHz ? "_dispLavaY" : "_dispPoisonY";
+    if (typeof window[dispKey] !== "number" || Math.abs(rawY - window[dispKey]) > 120) {
+      window[dispKey] = rawY;
     } else {
-      window._dispLavaY += (rawLavaY - window._dispLavaY) * (1 - Math.exp(-16 * dt));
+      window[dispKey] += (rawY - window[dispKey]) * (1 - Math.exp(-16 * dt));
     }
-    const lavaY = window._dispLavaY;
+    const surfY = window[dispKey];
     const dw = WORLD_W || 1600;
     const dh = WORLD_H || 800;
-    if (lavaY < dh + 220) {
-      const lavaGlowOn = !!(window.SSGlow && window.SSGlow.isEnabled());
-      const visL = Math.max(-400, (cullLeft || 0) - 120);
-      const visR = Math.min(dw + 400, (cullRight || dw) + 120);
-      const visBottom = dh + 140;
+    if (surfY < dh + 220) {
+      const isToxicCage = !isLavaHz && gameState.stageId === "toxic_cage";
+      const pal = isLavaHz ? {
+        strip: "strip_fire", glowKind: "orange", fallbackAura: "rgba(251, 146, 60, 0.22)",
+        bandA: "rgba(220, 48, 22, 0.90)", bandB: "rgba(148, 20, 22, 0.92)", bandC: "rgba(58, 10, 14, 0.95)",
+        rimB: "rgba(251, 146, 60, 0.48)", rimC: "rgba(220, 38, 38, 0.36)",
+        crestOuter: "#f97316", crestCore: "#fef08a",
+        bubFill: "#ea580c", bubStroke: "#fde047", bubSpec: "#fef9c3", dropCol: "#fb923c",
+        emberA: "#fef08a", emberB: "#fb923c", debugCol: "#ef4444",
+        boundL: -400, boundR: dw + 400, maxBottom: dh + 140
+      } : {
+        strip: "strip_green", glowKind: "green", fallbackAura: "rgba(74, 222, 128, 0.20)",
+        bandA: "rgba(34, 197, 94, 0.76)", bandB: "rgba(21, 128, 61, 0.84)", bandC: "rgba(6, 52, 26, 0.90)",
+        rimB: "rgba(134, 239, 172, 0.48)", rimC: "rgba(34, 197, 94, 0.34)",
+        crestOuter: "#4ade80", crestCore: "#ecfccb",
+        bubFill: "#22c55e", bubStroke: "#bef264", bubSpec: "#f7fee7", dropCol: "#86efac",
+        emberA: "#d9f99d", emberB: "#4ade80", debugCol: "#22c55e",
+        boundL: isToxicCage ? 136 : -400,
+        boundR: isToxicCage ? dw - 136 : dw + 400,
+        maxBottom: isToxicCage ? 650 : dh + 140
+      };
+      const glowOn = !!(window.SSGlow && window.SSGlow.isEnabled());
+      const visL = Math.max(pal.boundL, (cullLeft || 0) - 120);
+      const visR = Math.min(pal.boundR, (cullRight || dw) + 120);
+      const visBottom = pal.maxBottom;
       const tSec = now * 0.001;
 
-      // 1. Rising heat aura above the surface (batched single-pass SSGlow)
-      if (lavaGlowOn) {
-        const lavaPulse = 0.72 + Math.sin(tSec * 4.5) * 0.14;
-        window.SSGlow.drawRect(ctx, "strip_fire", visL, lavaY - 104, visR - visL, 108, lavaPulse);
-      } else {
-        ctx.fillStyle = "rgba(251, 146, 60, 0.22)";
-        ctx.fillRect(visL, lavaY - 18, visR - visL, 18);
-      }
+      if (visR > visL && surfY < visBottom + 12) {
+        // 1. Rising aura above the surface (batched single-pass SSGlow)
+        if (glowOn) {
+          const pulse = 0.68 + Math.sin(tSec * 4.5) * 0.14;
+          window.SSGlow.drawRect(ctx, pal.strip, visL, surfY - 100, visR - visL, 104, pulse);
+        } else {
+          ctx.fillStyle = pal.fallbackAura;
+          ctx.fillRect(visL, surfY - 18, visR - visL, 18);
+        }
 
-      // 2. Three non-overlapping undulating magma bands (ZERO ctx.clip(), 1x fill-rate!)
-      const waveY = (wx) => lavaY + Math.sin(wx * 0.022 + tSec * 3.1) * 3.0 + Math.sin(wx * 0.053 - tSec * 2.2) * 1.4;
-      const wave2Y = (wx) => lavaY + 24 + Math.sin(wx * 0.016 - tSec * 2.1) * 5.5 + Math.sin(wx * 0.039 + tSec * 1.5) * 2.4;
-      const wave3Y = (wx) => lavaY + 68 + Math.sin(wx * 0.011 + tSec * 1.3) * 7.5 + Math.cos(wx * 0.027 - tSec * 1.0) * 3.2;
-      const step = 48;
-      const x0 = Math.floor(visL / step) * step;
-      const x1 = Math.ceil(visR / step) * step;
+        // 2. Three non-overlapping undulating liquid bands (ZERO ctx.clip(), 1x fill-rate!)
+        const waveY = (wx) => surfY + Math.sin(wx * 0.022 + tSec * 3.1) * 3.0 + Math.sin(wx * 0.053 - tSec * 2.2) * 1.4;
+        const wave2Y = (wx) => surfY + 24 + Math.sin(wx * 0.016 - tSec * 2.1) * 5.5 + Math.sin(wx * 0.039 + tSec * 1.5) * 2.4;
+        const wave3Y = (wx) => surfY + 68 + Math.sin(wx * 0.011 + tSec * 1.3) * 7.5 + Math.cos(wx * 0.027 - tSec * 1.0) * 3.2;
+        const step = 48;
+        const x0 = Math.max(pal.boundL, Math.floor(visL / step) * step);
+        const x1 = Math.min(pal.boundR, Math.ceil(visR / step) * step);
 
-      // Precompute wave Y samples once (reused for bands + crest strokes, zero heap alloc via cached arrays)
-      if (!window._lavaWaveBuf) window._lavaWaveBuf = { x: [], y1: [], y2: [], y3: [] };
-      const wb = window._lavaWaveBuf;
-      let wn = 0;
-      for (let wx = x0; wx <= x1; wx += step) {
-        wb.x[wn] = wx;
-        wb.y1[wn] = waveY(wx);
-        wb.y2[wn] = wave2Y(wx);
-        wb.y3[wn] = wave3Y(wx);
+        if (!window._lavaWaveBuf) window._lavaWaveBuf = { x: [], y1: [], y2: [], y3: [] };
+        const wb = window._lavaWaveBuf;
+        let wn = 0;
+        for (let wx = x0; wx < x1; wx += step) {
+          wb.x[wn] = wx;
+          wb.y1[wn] = Math.min(visBottom, waveY(wx));
+          wb.y2[wn] = Math.min(visBottom, wave2Y(wx));
+          wb.y3[wn] = Math.min(visBottom, wave3Y(wx));
+          wn++;
+        }
+        wb.x[wn] = x1;
+        wb.y1[wn] = Math.min(visBottom, waveY(x1));
+        wb.y2[wn] = Math.min(visBottom, wave2Y(x1));
+        wb.y3[wn] = Math.min(visBottom, wave3Y(x1));
         wn++;
-      }
 
-      ctx.save();
-      // Band A: Hot molten orange-red upper ribbon (wave1 -> wave2)
-      ctx.beginPath();
-      ctx.moveTo(wb.x[0], wb.y1[0]);
-      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y1[i]);
-      for (let i = wn - 1; i >= 0; i--) ctx.lineTo(wb.x[i], wb.y2[i] + 3);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(220, 48, 22, 0.90)";
-      ctx.fill();
+        ctx.save();
+        // Band A: Upper hot/bright ribbon (wave1 -> wave2)
+        ctx.beginPath();
+        ctx.moveTo(wb.x[0], wb.y1[0]);
+        for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y1[i]);
+        for (let i = wn - 1; i >= 0; i--) ctx.lineTo(wb.x[i], Math.min(visBottom, wb.y2[i] + 3));
+        ctx.closePath();
+        ctx.fillStyle = pal.bandA;
+        ctx.fill();
 
-      // Band B: Churning crimson mid-current ribbon (wave2 -> wave3)
-      ctx.beginPath();
-      ctx.moveTo(wb.x[0], wb.y2[0]);
-      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y2[i]);
-      for (let i = wn - 1; i >= 0; i--) ctx.lineTo(wb.x[i], wb.y3[i] + 3);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(148, 20, 22, 0.92)";
-      ctx.fill();
+        // Band B: Churning mid-current ribbon (wave2 -> wave3)
+        ctx.beginPath();
+        ctx.moveTo(wb.x[0], wb.y2[0]);
+        for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y2[i]);
+        for (let i = wn - 1; i >= 0; i--) ctx.lineTo(wb.x[i], Math.min(visBottom, wb.y3[i] + 3));
+        ctx.closePath();
+        ctx.fillStyle = pal.bandB;
+        ctx.fill();
 
-      // Band C: Deep volcanic core (wave3 -> bottom of viewport)
-      ctx.beginPath();
-      ctx.moveTo(wb.x[0], wb.y3[0]);
-      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y3[i]);
-      ctx.lineTo(wb.x[wn - 1], visBottom);
-      ctx.lineTo(wb.x[0], visBottom);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(58, 10, 14, 0.95)";
-      ctx.fill();
+        // Band C: Deep core (wave3 -> bottom of viewport)
+        ctx.beginPath();
+        ctx.moveTo(wb.x[0], wb.y3[0]);
+        for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y3[i]);
+        ctx.lineTo(wb.x[wn - 1], visBottom);
+        ctx.lineTo(wb.x[0], visBottom);
+        ctx.closePath();
+        ctx.fillStyle = pal.bandC;
+        ctx.fill();
 
-      // Subtle glowing current crests on Band B & Band C
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(wb.x[0], wb.y2[0]);
-      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y2[i]);
-      ctx.strokeStyle = "rgba(251, 146, 60, 0.48)";
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
+        // Subtle glowing current crests on Band B & Band C
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(wb.x[0], wb.y2[0]);
+        for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y2[i]);
+        ctx.strokeStyle = pal.rimB;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
 
-      ctx.beginPath();
-      ctx.moveTo(wb.x[0], wb.y3[0]);
-      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y3[i]);
-      ctx.strokeStyle = "rgba(220, 38, 38, 0.36)";
-      ctx.lineWidth = 4;
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(wb.x[0], wb.y3[0]);
+        for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y3[i]);
+        ctx.strokeStyle = pal.rimC;
+        ctx.lineWidth = 4;
+        ctx.stroke();
 
-      // 3. Incandescent molten surface crest (orange rim + white-hot core)
-      ctx.beginPath();
-      ctx.moveTo(wb.x[0], wb.y1[0]);
-      for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y1[i]);
-      ctx.strokeStyle = "#f97316";
-      ctx.lineWidth = 7;
-      ctx.stroke();
-      ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
+        // 3. Bright surface crest
+        ctx.beginPath();
+        ctx.moveTo(wb.x[0], wb.y1[0]);
+        for (let i = 1; i < wn; i++) ctx.lineTo(wb.x[i], wb.y1[i]);
+        ctx.strokeStyle = pal.crestOuter;
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.strokeStyle = pal.crestCore;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
 
-      // Subtle drifting subsurface magma glow pockets (batched SSGlow, zero clip/overdraw)
-      if (lavaGlowOn) {
-        for (let i = 0; i < 6; i++) {
-          const gx = ((i * 290 + tSec * (18 + (i % 3) * 7)) % (dw + 160)) - 80;
-          if (gx < visL - 80 || gx > visR + 80) continue;
-          const gy = lavaY + 48 + (i % 3) * 44 + Math.sin(tSec * 1.4 + i * 2.1) * 10;
-          if (gy < visBottom) {
-            window.SSGlow.drawRadial(ctx, "orange", gx, gy, 54 + (i % 2) * 18, 0.24);
+        // Subtle drifting subsurface glow pockets (batched SSGlow)
+        const spanMin = Math.max(80, pal.boundL + 20);
+        const spanW = Math.max(400, Math.min(dw - 80, pal.boundR - 20) - spanMin);
+        if (glowOn) {
+          for (let i = 0; i < 6; i++) {
+            const gx = spanMin + ((i * 290 + tSec * (18 + (i % 3) * 7)) % spanW);
+            if (gx < visL - 60 || gx > visR + 60) continue;
+            const gy = surfY + 48 + (i % 3) * 44 + Math.sin(tSec * 1.4 + i * 2.1) * 10;
+            if (gy < visBottom) {
+              window.SSGlow.drawRadial(ctx, pal.glowKind, gx, gy, 54 + (i % 2) * 18, 0.24);
+            }
           }
         }
-      }
 
-      // 4. Deterministic surface magma bubbles (0 allocations)
-      const bubbleCount = 10;
-      const spanW = Math.max(400, dw - 160);
-      for (let i = 0; i < bubbleCount; i++) {
-        const phase = (tSec * (0.42 + (i % 3) * 0.11) + i * 0.371) % 1;
-        const bx = 80 + ((i * 197.3 + Math.floor(tSec * (0.42 + (i % 3) * 0.11) + i * 0.371) * 131) % spanW);
-        if (bx < visL || bx > visR) continue;
-        const by = waveY(bx) + 2;
-        if (phase < 0.72) {
-          const grow = phase / 0.72;
-          const br = 2.5 + Math.sin(grow * Math.PI * 0.5) * (6.5 + (i % 3) * 2);
-          ctx.fillStyle = "#ea580c";
-          ctx.beginPath();
-          ctx.arc(bx, by - br * 0.35, br, Math.PI, 0);
-          ctx.fill();
-          ctx.strokeStyle = "#fde047";
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-          ctx.fillStyle = "#fef9c3";
-          ctx.beginPath();
-          ctx.arc(bx - br * 0.32, by - br * 0.65, Math.max(1.2, br * 0.22), 0, Math.PI * 2);
-          ctx.fill();
-        } else if (phase < 0.92) {
-          const pop = (phase - 0.72) / 0.20;
-          const pr = 7 + pop * 12;
-          ctx.globalAlpha = 1 - pop;
-          ctx.strokeStyle = "#fde047";
-          ctx.lineWidth = 1.8 * (1 - pop * 0.6);
-          ctx.beginPath();
-          ctx.arc(bx, by - 3, pr, Math.PI * 1.1, Math.PI * 1.9);
-          ctx.stroke();
-          // Tiny popping droplets
-          const dyDrop = -6 - pop * 18 + pop * pop * 22;
-          ctx.fillStyle = "#fb923c";
-          ctx.fillRect(bx - 5 - pop * 9, by + dyDrop, 3, 3);
-          ctx.fillRect(bx + 4 + pop * 9, by + dyDrop * 0.85, 2.5, 2.5);
-          ctx.globalAlpha = 1;
+        // 4. Deterministic surface bubbles (0 allocations)
+        const bubbleCount = 10;
+        for (let i = 0; i < bubbleCount; i++) {
+          const spd = 0.42 + (i % 3) * 0.11;
+          const phase = (tSec * spd + i * 0.371) % 1;
+          const bx = spanMin + ((i * 197.3 + Math.floor(tSec * spd + i * 0.371) * 131) % spanW);
+          if (bx < visL || bx > visR) continue;
+          const by = waveY(bx) + 2;
+          if (phase < 0.72) {
+            const grow = phase / 0.72;
+            const br = 2.5 + Math.sin(grow * Math.PI * 0.5) * (6.5 + (i % 3) * 2);
+            ctx.fillStyle = pal.bubFill;
+            ctx.beginPath();
+            ctx.arc(bx, by - br * 0.35, br, Math.PI, 0);
+            ctx.fill();
+            ctx.strokeStyle = pal.bubStroke;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = pal.bubSpec;
+            ctx.beginPath();
+            ctx.arc(bx - br * 0.32, by - br * 0.65, Math.max(1.2, br * 0.22), 0, Math.PI * 2);
+            ctx.fill();
+          } else if (phase < 0.92) {
+            const pop = (phase - 0.72) / 0.20;
+            const pr = 7 + pop * 12;
+            ctx.globalAlpha = 1 - pop;
+            ctx.strokeStyle = pal.bubStroke;
+            ctx.lineWidth = 1.8 * (1 - pop * 0.6);
+            ctx.beginPath();
+            ctx.arc(bx, by - 3, pr, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.stroke();
+            const dyDrop = -6 - pop * 18 + pop * pop * 22;
+            ctx.fillStyle = pal.dropCol;
+            ctx.fillRect(bx - 5 - pop * 9, by + dyDrop, 3, 3);
+            ctx.fillRect(bx + 4 + pop * 9, by + dyDrop * 0.85, 2.5, 2.5);
+            ctx.globalAlpha = 1;
+          }
         }
-      }
 
-      // 5. Rising glowing embers (0 allocations)
-      const emberCount = 14;
-      for (let i = 0; i < emberCount; i++) {
-        const ep = (tSec * (0.32 + (i % 4) * 0.08) + i * 0.293) % 1;
-        const ex = 60 + ((i * 149.7 + Math.sin(tSec * 2.1 + i * 1.7) * 26) % spanW);
-        if (ex < visL || ex > visR) continue;
-        const ey = lavaY - 6 - ep * (75 + (i % 3) * 28);
-        const alpha = ep < 0.15 ? ep / 0.15 : 1 - (ep - 0.15) / 0.85;
-        const sz = (1 - ep * 0.55) * (2.2 + (i % 2) * 1.2);
-        ctx.globalAlpha = alpha * 0.9;
-        ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#fb923c";
-        ctx.fillRect(ex - sz * 0.5, ey - sz * 0.5, sz, sz);
-        if (lavaGlowOn && i % 3 === 0) {
-          window.SSGlow.drawRadial(ctx, "orange", ex, ey, 14, alpha * 0.45);
+        // 5. Rising embers / toxic droplets (0 allocations)
+        const emberCount = 14;
+        for (let i = 0; i < emberCount; i++) {
+          const ep = (tSec * (0.32 + (i % 4) * 0.08) + i * 0.293) % 1;
+          const ex = spanMin + ((i * 149.7 + Math.sin(tSec * 2.1 + i * 1.7) * 26) % spanW);
+          if (ex < visL || ex > visR) continue;
+          const ey = surfY - 6 - ep * (75 + (i % 3) * 28);
+          const alpha = ep < 0.15 ? ep / 0.15 : 1 - (ep - 0.15) / 0.85;
+          const sz = (1 - ep * 0.55) * (2.2 + (i % 2) * 1.2);
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.fillStyle = i % 2 === 0 ? pal.emberA : pal.emberB;
+          ctx.fillRect(ex - sz * 0.5, ey - sz * 0.5, sz, sz);
+          if (glowOn && i % 3 === 0) {
+            window.SSGlow.drawRadial(ctx, pal.glowKind, ex, ey, 14, alpha * 0.45);
+          }
         }
-      }
-      ctx.restore();
-
-      if (window.SS_HITBOX_DEBUG) {
-        ctx.save();
-        ctx.strokeStyle = "#ef4444";
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-        ctx.beginPath();
-        ctx.moveTo(visL, lavaY);
-        ctx.lineTo(visR, lavaY);
-        ctx.stroke();
         ctx.restore();
+
+        if (window.SS_HITBOX_DEBUG) {
+          ctx.save();
+          ctx.strokeStyle = pal.debugCol;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(x0, surfY);
+          ctx.lineTo(x1, surfY);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
-  } else {
-    window._dispLavaY = void 0;
   }
   if (window.SSGlow && window.SSGlow.flush) window.SSGlow.flush(ctx);
   if (window.SS_HITBOX_DEBUG && gameState.fighters) {
@@ -8959,10 +9213,14 @@ function draw() {
     ctx.fillText(tLabel, -pillW / 2 + 14, 31.5);
     ctx.textAlign = "right";
     ctx.fillStyle = "#f8fafc";
-    ctx.fillText(`\uD83D\uDC51 ${leadTxt}`, pillW / 2 - 14, 31.5);
+    ctx.fillText(`#1 ${leadTxt}`, pillW / 2 - 14, 31.5);
     if (dm.ev && dm.evT > 0) {
-      const evLabel = `\u26A1 ${String(dm.ev).replace(/_/g, " ")} (${dm.evT}s)`;
-      const ew = ctx.measureText(evLabel).width + 26;
+      const evLabel = `${String(dm.ev).replace(/_/g, " ")} (${dm.evT}s)`;
+      if (window._dmEvKey !== evLabel) {
+        window._dmEvKey = evLabel;
+        window._dmEvW = ctx.measureText(evLabel).width + 26;
+      }
+      const ew = window._dmEvW || 180;
       ctx.fillStyle = "rgba(30, 16, 48, 0.88)";
       ctx.beginPath();
       ctx.roundRect(-ew / 2, 52, ew, 24, 8);
@@ -9134,41 +9392,263 @@ function draw() {
     renderLightingOverlay(ctx, dctx, darkCanvas, scale, offsetX, offsetY, effDpr, myPlayer, gameState.projectiles, explosions, gameState.fighters, frameNow, particles);
   }
   if (myPlayer && !myPlayer.isDead && !myPlayer.spec && myPlayer.health > 0) {
-    const hpRatio = myPlayer.health / (myPlayer.maxHealth || 100);
-    if (hpRatio <= 0.25) {
-      const pulse = 0.14 + Math.sin(now * 0.01) * 0.08;
-      ctx.fillStyle = `rgba(237, 66, 69, ${pulse.toFixed(3)})`;
-      const bw = Math.round(12 * hudScale);
-      const hudSpanW = hudRight - hudLeft;
-      const hudSpanH = hudBottom - hudTop;
-      ctx.fillRect(hudLeft, hudTop, hudSpanW, bw);
-      ctx.fillRect(hudLeft, hudBottom - bw, hudSpanW, bw);
-      ctx.fillRect(hudLeft, hudTop + bw, bw, hudSpanH - bw * 2);
-      ctx.fillRect(hudRight - bw, hudTop + bw, bw, hudSpanH - bw * 2);
+    const maxHp = myPlayer.maxHealth || 100;
+    const hpRatio = myPlayer.health / maxHp;
+    if (typeof window._prevMyHp === "number" && myPlayer.health < window._prevMyHp - 1) {
+      const lostRatio = Math.min(1, (window._prevMyHp - myPlayer.health) / maxHp);
+      window._dmgVigAlpha = Math.min(0.65, (window._dmgVigAlpha || 0) + 0.22 + lostRatio * 0.45);
     }
+    window._prevMyHp = myPlayer.health;
+    if (window._dmgVigAlpha > 0.005) {
+      window._dmgVigAlpha *= Math.exp(-9 * dt);
+    } else {
+      window._dmgVigAlpha = 0;
+    }
+    let lowHpAlpha = 0;
+    if (hpRatio <= 0.30) {
+      const sev = Math.max(0, Math.min(1, (0.30 - hpRatio) / 0.30));
+      // Smooth heartbeat double-pulse (subtle at 30%, stronger near 5%)
+      const beatPhase = (now * 0.00145) % 1;
+      const beat = beatPhase < 0.14 ? Math.sin(beatPhase / 0.14 * Math.PI) : (beatPhase > 0.22 && beatPhase < 0.36 ? Math.sin((beatPhase - 0.22) / 0.14 * Math.PI) * 0.65 : 0);
+      lowHpAlpha = (0.22 + sev * 0.38) + beat * (0.14 + sev * 0.20);
+    }
+    const isHotPotatoMe = !!(gameState.hotPotato && gameState.hotPotato.id === myId);
+    let hotPotatoAlpha = 0;
+    if (isHotPotatoMe) {
+      const secs = Math.max(0, gameState.hotPotato.t || 0);
+      const speed = secs <= 2 ? 0.022 : secs <= 4 ? 0.014 : 0.008;
+      const base = secs <= 2 ? 0.42 : secs <= 4 ? 0.28 : 0.16;
+      hotPotatoAlpha = base + (0.5 + 0.5 * Math.sin(now * speed)) * (secs <= 2 ? 0.34 : 0.20);
+    }
+    const hudSpanW = hudRight - hudLeft;
+    const hudSpanH = hudBottom - hudTop;
+
+    // Edge-only 1D fade strips (only touches ~12% of screen pixels instead of 100% full-screen fill-rate!)
+    if (!window._edgeStrips) {
+      const makeStripSet = (r, g, b) => {
+        const mk = (horiz) => {
+          const c = document.createElement("canvas");
+          c.width = horiz ? 1 : 64;
+          c.height = horiz ? 64 : 1;
+          const sg = c.getContext("2d");
+          const lg = horiz ? sg.createLinearGradient(0, 0, 0, 64) : sg.createLinearGradient(0, 0, 64, 0);
+          lg.addColorStop(0, `rgba(${r},${g},${b},0.82)`);
+          lg.addColorStop(0.35, `rgba(${r},${g},${b},0.34)`);
+          lg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          sg.fillStyle = lg;
+          sg.fillRect(0, 0, c.width, c.height);
+          return c;
+        };
+        const hC = mk(true), vC = mk(false);
+        const s = { h: hC, v: vC };
+        if (typeof createImageBitmap === "function") {
+          createImageBitmap(hC).then((bmp) => { s.h = bmp; }).catch(() => {});
+          createImageBitmap(vC).then((bmp) => { s.v = bmp; }).catch(() => {});
+        }
+        return s;
+      };
+      window._edgeStrips = {
+        red: makeStripSet(200, 28, 34),
+        purple: makeStripSet(147, 51, 234),
+        ice: makeStripSet(56, 189, 248)
+      };
+    }
+    const drawEdgeGlow = (stripSet, alpha, depthPx) => {
+      if (!stripSet || alpha <= 0.01) return;
+      const d = Math.round(depthPx * hudScale);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // Top edge
+      ctx.drawImage(stripSet.h, hudLeft, hudTop, hudSpanW, d);
+      // Bottom edge (flipped Y)
+      ctx.save();
+      ctx.translate(hudLeft, hudBottom);
+      ctx.scale(1, -1);
+      ctx.drawImage(stripSet.h, 0, 0, hudSpanW, d);
+      ctx.restore();
+      // Left edge
+      ctx.drawImage(stripSet.v, hudLeft, hudTop, d, hudSpanH);
+      // Right edge (flipped X)
+      ctx.save();
+      ctx.translate(hudRight, hudTop);
+      ctx.scale(-1, 1);
+      ctx.drawImage(stripSet.v, 0, 0, d, hudSpanH);
+      ctx.restore();
+      ctx.restore();
+    };
+
+    const vigAlpha = Math.min(0.85, Math.max(lowHpAlpha, window._dmgVigAlpha || 0, hotPotatoAlpha));
+    if (vigAlpha > 0.01) {
+      drawEdgeGlow(window._edgeStrips.red, vigAlpha, 58);
+    }
+
+    // Crisp pixel-art frost corners + edge glow when frozen (zero full-screen overdraw, zero blur!)
+    const isFrozen = !!myPlayer.ice;
+    window._frostVigAlpha = isFrozen
+      ? (window._frostVigAlpha || 0) + (1 - (window._frostVigAlpha || 0)) * (1 - Math.exp(-14 * dt))
+      : (window._frostVigAlpha || 0) * Math.exp(-6 * dt);
+    if (window._frostVigAlpha > 0.01) {
+      if (!window._frostCornerBmp) {
+        // Crisp 48x48 pixel-art ice crystal & icicle corner tile (rendered at 3x with imageSmoothingEnabled=false)
+        const fc = document.createElement("canvas");
+        fc.width = 48;
+        fc.height = 48;
+        const fg = fc.getContext("2d");
+        const px = (x, y, w, h, c) => { fg.fillStyle = c; fg.fillRect(x, y, w, h); };
+        // Outer frosty ice rim along top & left
+        px(0, 0, 48, 3, "#e0f2fe");
+        px(0, 3, 40, 3, "#7dd3fc");
+        px(0, 6, 26, 3, "#38bdf8");
+        px(0, 0, 3, 48, "#e0f2fe");
+        px(3, 0, 3, 40, "#7dd3fc");
+        px(6, 0, 3, 26, "#38bdf8");
+        // Stepped diagonal pixel crystal cluster in the corner
+        px(6, 6, 10, 10, "rgba(186, 230, 253, 0.85)");
+        px(9, 9, 9, 9, "rgba(56, 189, 248, 0.65)");
+        px(15, 12, 6, 6, "rgba(186, 230, 253, 0.55)");
+        px(12, 15, 6, 6, "rgba(125, 211, 252, 0.50)");
+        px(18, 18, 4, 4, "rgba(224, 242, 254, 0.45)");
+        // Hanging pixel icicles along top edge
+        const icicles = [[10, 14], [17, 10], [24, 15], [32, 9], [39, 11]];
+        for (const [ix, ilen] of icicles) {
+          px(ix, 3, 3, Math.floor(ilen * 0.55), "#bae6fd");
+          px(ix + 1, 3, 1, ilen, "#f0f9ff");
+          px(ix, 3 + Math.floor(ilen * 0.55), 2, Math.ceil(ilen * 0.3), "#38bdf8");
+        }
+        // Horizontal crystal spikes along left edge
+        const spikes = [[10, 14], [18, 10], [26, 15], [34, 9], [40, 11]];
+        for (const [iy, slen] of spikes) {
+          px(3, iy, Math.floor(slen * 0.55), 3, "#bae6fd");
+          px(3, iy + 1, slen, 1, "#f0f9ff");
+          px(3 + Math.floor(slen * 0.55), iy, Math.ceil(slen * 0.3), 2, "#38bdf8");
+        }
+        // Crisp white specular pixel glints
+        px(2, 2, 4, 4, "#ffffff");
+        px(8, 7, 2, 2, "#ffffff");
+        px(14, 13, 2, 2, "#ffffff");
+        const entry = { img: fc };
+        window._frostCornerBmp = entry;
+        if (typeof createImageBitmap === "function") {
+          createImageBitmap(fc).then((b) => { entry.img = b; }).catch(() => {});
+        }
+      }
+      const fa = Math.min(0.92, window._frostVigAlpha);
+      drawEdgeGlow(window._edgeStrips.ice, fa * 0.55, 44);
+      const cSz = Math.round(144 * hudScale);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = fa;
+      const fImg = window._frostCornerBmp.img;
+      // Top-left
+      ctx.drawImage(fImg, hudLeft, hudTop, cSz, cSz);
+      // Top-right
+      ctx.save(); ctx.translate(hudRight, hudTop); ctx.scale(-1, 1); ctx.drawImage(fImg, 0, 0, cSz, cSz); ctx.restore();
+      // Bottom-left
+      ctx.save(); ctx.translate(hudLeft, hudBottom); ctx.scale(1, -1); ctx.drawImage(fImg, 0, 0, cSz, cSz); ctx.restore();
+      // Bottom-right
+      ctx.save(); ctx.translate(hudRight, hudBottom); ctx.scale(-1, -1); ctx.drawImage(fImg, 0, 0, cSz, cSz); ctx.restore();
+      ctx.restore();
+    }
+
+    // Confusion (inverted controls) edge-only purple pulse (8x less GPU fill-rate!)
+    const isConfused = !!myPlayer.confusion;
+    window._confVigAlpha = isConfused
+      ? (window._confVigAlpha || 0) + (1 - (window._confVigAlpha || 0)) * (1 - Math.exp(-10 * dt))
+      : (window._confVigAlpha || 0) * Math.exp(-7 * dt);
+    if (window._confVigAlpha > 0.01) {
+      drawEdgeGlow(window._edgeStrips.purple, Math.min(0.82, window._confVigAlpha * (0.55 + Math.sin(now * 0.011) * 0.22)), 50);
+    }
+  } else {
+    window._prevMyHp = void 0;
+    window._dmgVigAlpha = 0;
+    window._frostVigAlpha = 0;
+    window._confVigAlpha = 0;
   }
   if (_mapBanner.life > 0) {
     _mapBanner.life = 0;
   }
   if (gameState.windDir) {
-    const dir = gameState.windDir;
-    ctx.strokeStyle = "rgba(186, 230, 253, 0.45)";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    for (let i = 0; i < 38; i++) {
-      const wy = i * 59 % uiH;
-      const wx = ((now * 1.45 * dir + i * 167) % (uiW + 240) + (uiW + 240)) % (uiW + 240) - 120;
-      ctx.moveTo(wx, wy);
-      ctx.lineTo(wx + dir * 110, wy);
-    }
-    ctx.stroke();
+    window._windLastDir = gameState.windDir;
+    window._windVisAlpha = (window._windVisAlpha || 0) + (1 - (window._windVisAlpha || 0)) * (1 - Math.exp(-6 * dt));
+  } else if (window._windVisAlpha > 0.005) {
+    window._windVisAlpha *= Math.exp(-5 * dt);
+  } else {
+    window._windVisAlpha = 0;
+  }
+  if (window._windVisAlpha > 0.01) {
+    const dir = gameState.windDir || window._windLastDir || 1;
+    const wAlpha = window._windVisAlpha;
+    const wSec = now * 0.001;
+    const spanX = uiW + 420;
     ctx.save();
-    ctx.translate(uiW / 2, 0);
-    ctx.scale(hudScale, hudScale);
-    ctx.font = "800 13px Orbitron";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillText(dir > 0 ? ">>> GALE FORCE WIND (CROUCH TO ANCHOR) >>>" : "<<< GALE FORCE WIND (CROUCH TO ANCHOR) <<<", 0, 108);
+
+    // Layer 1: Crisp tapered directional gale streaks (sharp leading edge, needle tail — no squiggly threads!)
+    ctx.fillStyle = "#e0f2fe";
+    ctx.globalAlpha = wAlpha * 0.26;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const spd = 1250 + (i % 4) * 260;
+      const wx = ((wSec * spd * dir + i * 269) % spanX + spanX) % spanX - 210;
+      const wy = ((i * 73 + Math.floor(wSec * 0.3 + i) * 19) % uiH + uiH) % uiH;
+      const len = (115 + (i % 4) * 48) * dir;
+      const tilt = 4 + (i % 3) * 2;
+      const halfH = i % 3 === 0 ? 2.1 : 1.3;
+      // Tapered aerodynamic needle streak (thick head -> razor tail)
+      ctx.moveTo(wx + len, wy + tilt);
+      ctx.lineTo(wx + len * 0.84, wy + tilt * 0.84 - halfH);
+      ctx.lineTo(wx, wy);
+      ctx.lineTo(wx + len * 0.84, wy + tilt * 0.84 + halfH);
+      ctx.closePath();
+    }
+    ctx.fill();
+
+    // Layer 2: Fast near-field wind gusts (wider, slightly brighter tapered streaks)
+    ctx.fillStyle = "#f0f9ff";
+    ctx.globalAlpha = wAlpha * 0.38;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const spd = 1850 + (i % 3) * 320;
+      const wx = ((wSec * spd * dir + i * 383) % spanX + spanX) % spanX - 210;
+      const wy = ((i * 131 + 42) % uiH + uiH) % uiH;
+      const len = (170 + (i % 3) * 55) * dir;
+      const tilt = 6 + (i % 2) * 3;
+      ctx.moveTo(wx + len, wy + tilt);
+      ctx.lineTo(wx + len * 0.88, wy + tilt * 0.88 - 2.6);
+      ctx.lineTo(wx, wy);
+      ctx.lineTo(wx + len * 0.88, wy + tilt * 0.88 + 2.6);
+      ctx.closePath();
+    }
+    ctx.fill();
+
+    // Layer 3: Windblown dust & small tumbling canyon grit flecks
+    ctx.fillStyle = "#cbd5e1";
+    ctx.globalAlpha = wAlpha * 0.48;
+    for (let i = 0; i < 20; i++) {
+      const spd = 950 + (i % 5) * 210;
+      const px = ((wSec * spd * dir + i * 197) % spanX + spanX) % spanX - 210;
+      const py = ((i * 67 + Math.sin(wSec * 4.2 + i * 2.1) * 14) % uiH + uiH) % uiH;
+      const sz = i % 3 === 0 ? 3.5 : 2.2;
+      ctx.fillRect(px, py, sz * 1.8, sz * 0.85);
+    }
+
+    if (gameState.windDir) {
+      ctx.globalAlpha = wAlpha;
+      ctx.translate(uiW / 2, 0);
+      ctx.scale(hudScale, hudScale);
+      const wTxt = dir > 0 ? ">>> GALE FORCE WIND (CROUCH TO ANCHOR) >>>" : "<<< GALE FORCE WIND (CROUCH TO ANCHOR) <<<";
+      ctx.font = "800 12px Orbitron";
+      const wtw = ctx.measureText(wTxt).width + 26;
+      ctx.fillStyle = "rgba(10, 16, 28, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(-wtw * 0.5, 92, wtw, 24, 12);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.52)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillText(wTxt, 0, 108);
+    }
     ctx.restore();
   }
   if (window._lightningFlash > 0.01) {
@@ -9192,18 +9672,22 @@ function draw() {
     ctx.font = "800 13px Orbitron";
     ctx.textAlign = "center";
     ctx.fillStyle = "#c084fc";
-    ctx.fillText("\u26A1 CONTROLS INVERTED! \u26A1", 0, 128);
+    ctx.fillText("<< CONTROLS INVERTED >>", 0, 128);
     ctx.restore();
   }
   if (gameState.hotPotato && gameState.hotPotato.id) {
     const isMeBomb = gameState.hotPotato.id === myId;
     const secs = Math.max(0, gameState.hotPotato.t || 0);
-    const hpLabel = isMeBomb ? `\u{1F4A3} YOU HAVE THE BOMB! TOUCH SOMEONE TO PASS IT! (${secs}s)` : `\u{1F4A3} HOT POTATO \u2014 RUN FROM THE BOMB CARRIER! (${secs}s)`;
+    const hpLabel = isMeBomb ? `BOMB! TOUCH SOMEONE TO PASS IT! (${secs}s)` : `HOT POTATO - RUN FROM THE BOMB CARRIER! (${secs}s)`;
     ctx.save();
     ctx.translate(uiW / 2, 0);
     ctx.scale(hudScale, hudScale);
     ctx.font = "800 13px Orbitron";
-    const tw = ctx.measureText(hpLabel).width + 28;
+    if (window._hpLblKey !== hpLabel) {
+      window._hpLblKey = hpLabel;
+      window._hpLblW = ctx.measureText(hpLabel).width + 28;
+    }
+    const tw = window._hpLblW || 340;
     ctx.fillStyle = isMeBomb ? "rgba(220, 38, 38, 0.88)" : "rgba(15, 17, 26, 0.85)";
     ctx.beginPath();
     ctx.roundRect(-tw / 2, 56, tw, 28, 8);

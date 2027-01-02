@@ -42,19 +42,31 @@ function _getProjSprite(kind) {
     });
   } else if (kind === "bullet" || kind === "bolt") {
     const isBolt = kind === "bolt";
-    const traceLength = isBolt ? 56 : 28;
-    const w = traceLength + 16;
-    const ox = traceLength + 4;
+    const traceLength = isBolt ? 68 : 34;
+    const w = traceLength + 18;
+    const ox = traceLength + 5;
     s = _makeProjSprite(w, 12, ox, 6, (g) => {
-      const bg = g.createLinearGradient(-traceLength, 0, 3, 0);
+      const bg = g.createLinearGradient(-traceLength, 0, 4, 0);
       bg.addColorStop(0, isBolt ? "rgba(56, 189, 248, 0)" : "rgba(249, 115, 22, 0)");
-      bg.addColorStop(0.5, isBolt ? "rgba(56, 189, 248, 0.65)" : "rgba(250, 204, 21, 0.55)");
+      bg.addColorStop(0.45, isBolt ? "rgba(56, 189, 248, 0.55)" : "rgba(250, 204, 21, 0.48)");
+      bg.addColorStop(0.88, isBolt ? "rgba(186, 230, 253, 0.90)" : "rgba(254, 240, 138, 0.88)");
       bg.addColorStop(1, "#ffffff");
       g.fillStyle = bg;
       g.beginPath();
       g.moveTo(4, 0);
-      g.lineTo(-traceLength, isBolt ? -2.2 : -1.7);
-      g.lineTo(-traceLength, isBolt ? 2.2 : 1.7);
+      g.lineTo(-traceLength, isBolt ? -2.3 : -1.8);
+      g.lineTo(-traceLength, isBolt ? 2.3 : 1.8);
+      g.closePath();
+      g.fill();
+      // Crisp white-hot inner tracer core
+      const cg = g.createLinearGradient(-traceLength * 0.65, 0, 3, 0);
+      cg.addColorStop(0, "rgba(255, 255, 255, 0)");
+      cg.addColorStop(1, "rgba(255, 255, 255, 0.92)");
+      g.fillStyle = cg;
+      g.beginPath();
+      g.moveTo(3, 0);
+      g.lineTo(-traceLength * 0.65, -0.75);
+      g.lineTo(-traceLength * 0.65, 0.75);
       g.closePath();
       g.fill();
       const noseX = isBolt ? 6.5 : 4.8;
